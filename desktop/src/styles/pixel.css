@@ -153,3 +153,44 @@ canvas.pixel-canvas,
   background: var(--pf-secondary);
   border: 1px solid var(--pf-border);
 }
+
+html.pf-overlay-mode,
+body.pf-overlay-mode {
+  background: transparent !important;
+  background-image: none !important;
+  overflow: hidden;
+}
+
+.pf-overlay-veil {
+  background-color: rgba(241, 250, 238, 0.80);
+  background-image: repeating-linear-gradient(
+    -45deg,
+    rgba(29, 53, 87, 0.06) 0px,
+    rgba(29, 53, 87, 0.06) 2px,
+    transparent 2px,
+    transparent 8px
+  );
+  backdrop-filter: blur(4px);
+}
+
+[data-theme='new-year'][data-scheme='dark'] .pf-overlay-veil {
+  background-color: rgba(29, 53, 87, 0.82);
+  background-image: repeating-linear-gradient(
+    -45deg,
+    rgba(241, 250, 238, 0.06) 0px,
+    rgba(241, 250, 238, 0.06) 2px,
+    transparent 2px,
+    transparent 8px
+  );
+}
+
+[data-theme='tropical-forest'][data-scheme='dark'] .pf-overlay-veil {
+  background-color: rgba(40, 54, 24, 0.82);
+  background-image: repeating-linear-gradient(
+    -45deg,
+    rgba(254, 250, 224, 0.06) 0px,
+    rgba(254, 250, 224, 0.06) 2px,
+    transparent 2px,
+    transparent 8px
+  );
+}

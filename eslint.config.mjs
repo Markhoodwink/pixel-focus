@@ -13,6 +13,7 @@ export default tseslint.config(
       '**/node_modules/**',
       '**/data/**',
       '**/*.cjs',
+      'android/**',
     ],
   },
   js.configs.recommended,

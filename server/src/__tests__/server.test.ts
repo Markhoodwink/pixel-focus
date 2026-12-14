@@ -81,7 +81,7 @@ describe('PixelFocus sync server integration', () => {
       connectedClients: number;
     };
     expect(health.ok).toBe(true);
-    expect(APP_VERSION).toBe('0.1.1');
+    expect(APP_VERSION).toBe('0.2.0');
     expect(health.version).toBe(APP_VERSION);
 
     // 2. Protected state endpoint rejects missing or wrong token

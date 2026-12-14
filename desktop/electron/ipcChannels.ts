@@ -5,6 +5,7 @@ import {
   SyncConnectionStatus,
   SyncMutation,
 } from '@pixel-focus/shared';
+import type { WindowBounds } from './distractionMatcher.js';
 
 export const IPC_CHANNELS = {
   GET_SNAPSHOT: 'pf:get-snapshot',
@@ -25,6 +26,8 @@ export interface DistractionAlert {
   processName: string;
   windowTitle: string;
   hwnd: number;
+  bounds?: WindowBounds | null;
+  isMaximized?: boolean;
   snoozeMinutes: number;
 }
 

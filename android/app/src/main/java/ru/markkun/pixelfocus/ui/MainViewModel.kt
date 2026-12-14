@@ -1,0 +1,126 @@
+package ru.markkun.pixelfocus.ui
+
+import android.app.Application
+import androidx.lifecycle.AndroidViewModel
+import androidx.lifecycle.viewModelScope
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.SharingStarted
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.stateIn
+import kotlinx.coroutines.isActive
+import kotlinx.coroutines.launch
+import ru.markkun.pixelfocus.PixelFocusApplication
+import ru.markkun.pixelfocus.data.FocusMode
+import ru.markkun.pixelfocus.data.FocusStatsSummary
+import ru.markkun.pixelfocus.data.LocalAndroidConfig
+import ru.markkun.pixelfocus.data.PublicSyncState
+import ru.markkun.pixelfocus.data.StateReducer
+import ru.markkun.pixelfocus.data.StatsCalculator
+import ru.markkun.pixelfocus.data.SyncStatusInfo
+
+data class MainUiState(
+    val syncState: PublicSyncState = PublicSyncState(),
+    val localConfig: LocalAndroidConfig = LocalAndroidConfig(clientId = ""),
+    val syncStatus: SyncStatusInfo = SyncStatusInfo(),
+    val pendingCount: Int = 0,
+    val nowMs: Long = System.currentTimeMillis(),
+    val stats: FocusStatsSummary = StatsCalculator.computeFocusStats(emptyList(), emptyList(), emptyList()),
+)
+
+class MainViewModel(application: Application) : AndroidViewModel(application) {
+    private val repository = (application as PixelFocusApplication).repository
+    private val nowMsFlow = MutableStateFlow(System.currentTimeMillis())
+
+    val uiState: StateFlow<MainUiState> = combine(
+        repository.state,
+        repository.localConfig,
+        repository.syncStatus,
+        repository.pendingCount,
+        nowMsFlow,
+    ) { syncState, localConfig, syncStatus, pendingCount, nowMs ->
+        MainUiState(
+            syncState = syncState,
+            localConfig = localConfig,
+            syncStatus = syncStatus,
+            pendingCount = pendingCount,
+            nowMs = nowMs,
+            stats = StatsCalculator.computeFocusStats(
+                sessions = syncState.sessions,
+                distractionEvents = syncState.distractionEvents,
+                modes = syncState.modes,
+            ),
+        )
+    }.stateIn(
+        scope = viewModelScope,
+        started = SharingStarted.WhileSubscribed(5000),
+        initialValue = MainUiState(
+            syncState = repository.state.value,
+            localConfig = repository.localConfig.value,
+            syncStatus = repository.syncStatus.value,
+            pendingCount = repository.pendingCount.value,
+        ),
+    )
+
+    init {
+        viewModelScope.launch {
+            while (isActive) {
+                val now = System.currentTimeMillis()
+                nowMsFlow.value = now
+                checkAutoComplete(now)
+                delay(500L)
+            }
+        }
+    }
+
+    private fun checkAutoComplete(nowMs: Long) {
+        val active = repository.state.value.activeSession ?: return
+        if (active.status != "running" || active.timerKind != "timer") return
+        val remaining = StateReducer.computeRemainingSec(active, nowMs)
+        if (remaining != null && remaining <= 0) {
+            repository.finishActiveSession("completed", nowMs)
+        }
+    }
+
+    fun createMode(name: String, icon: String, timerKind: String, durationMinutes: Int): FocusMode =
+        repository.createMode(name, icon, timerKind, durationMinutes)
+
+    fun updateMode(id: String, name: String, icon: String, timerKind: String, durationMinutes: Int) =
+        repository.updateMode(id, name, icon, timerKind, durationMinutes)
+
+    fun deleteMode(id: String) = repository.deleteMode(id)
+
+    fun startSession(mode: FocusMode, timerKind: String, durationMinutes: Int) =
+        repository.startSession(mode, timerKind, durationMinutes)
+
+    fun pauseSession() = repository.pauseActiveSession(nowMsFlow.value)
+
+    fun resumeSession() = repository.resumeActiveSession()
+
+    fun finishSessionEarly() = repository.finishActiveSession("completed_early", nowMsFlow.value)
+
+    fun cancelSession() = repository.cancelActiveSession(nowMsFlow.value)
+
+    fun toggleColorScheme() = repository.toggleColorScheme()
+
+    fun setTheme(themeId: String) = repository.updateSettings(themeId = themeId)
+
+    fun setAntiDistractionEnabled(enabled: Boolean) =
+        repository.updateSettings(antiDistractionEnabled = enabled)
+
+    fun setSnoozeMinutes(minutes: Int) =
+        repository.updateSettings(snoozeMinutes = minutes.coerceIn(1, 60))
+
+    fun toggleBlockedPackage(packageName: String) = repository.toggleBlockedPackage(packageName)
+
+    fun saveSyncCredentials(serverUrl: String, syncToken: String) =
+        repository.updateSyncCredentials(serverUrl, syncToken)
+
+    fun verifyAndSync(onDone: (Result<String>) -> Unit) {
+        viewModelScope.launch {
+            val res = repository.verifyAndSync()
+            onDone(res.map { h -> "Сервер v${h.version.ifBlank { "?" }} отвечает (клиентов: ${h.connectedClients})" })
+        }
+    }
+}

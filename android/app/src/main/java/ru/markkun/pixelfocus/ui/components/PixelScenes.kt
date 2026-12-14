@@ -1,0 +1,488 @@
+package ru.markkun.pixelfocus.ui.components
+
+import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.border
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.padding
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.drawscope.DrawScope
+import androidx.compose.ui.unit.dp
+import kotlin.math.cos
+import kotlin.math.floor
+import kotlin.math.max
+import kotlin.math.roundToInt
+import kotlin.math.sin
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.isActive
+import ru.markkun.pixelfocus.ui.theme.LocalPixelColors
+
+private data class Flake(
+    var x: Float,
+    var y: Float,
+    val speed: Float,
+    val phase: Float,
+    val size: Int,
+)
+
+private data class Ember(
+    val x: Int,
+    var y: Float,
+    val speed: Float,
+    val phase: Float,
+)
+
+private data class Firefly(
+    val x: Int,
+    val y: Int,
+    val phase: Float,
+)
+
+private fun DrawScope.gridRect(
+    gridW: Float,
+    gridH: Float,
+    x: Float,
+    y: Float,
+    w: Float,
+    h: Float,
+    color: Color,
+) {
+    val sx = size.width / gridW
+    val sy = size.height / gridH
+    drawRect(
+        color = color,
+        topLeft = Offset(x * sx, y * sy),
+        size = Size(w * sx + 0.5f, h * sy + 0.5f),
+    )
+}
+
+private fun DrawScope.drawPineSilhouette(
+    gridW: Float,
+    gridH: Float,
+    x: Int,
+    baseY: Int,
+    height: Int,
+    color: Color,
+    snowCapColor: Color? = null,
+) {
+    for (row in 0 until height) {
+        val progress = row.toFloat() / height.toFloat()
+        val halfW = max(1, (progress * (height * 0.45f)).roundToInt())
+        gridRect(gridW, gridH, (x - halfW).toFloat(), (baseY - height + row).toFloat(), (halfW * 2 + 1).toFloat(), 1f, color)
+        if (snowCapColor != null && row % 4 == 0 && row < height - 2) {
+            gridRect(gridW, gridH, (x - halfW).toFloat(), (baseY - height + row).toFloat(), max(1, halfW).toFloat(), 1f, snowCapColor)
+        }
+    }
+}
+
+@Composable
+fun PixelSceneBanner(
+    themeId: String,
+    colorScheme: String,
+    isActive: Boolean,
+    modifier: Modifier = Modifier,
+) {
+    val c = LocalPixelColors.current
+    var tick by remember { mutableIntStateOf(0) }
+
+    LaunchedEffect(Unit) {
+        while (isActive) {
+            delay(120L)
+            tick += 1
+        }
+    }
+
+    Box(
+        modifier = modifier
+            .fillMaxWidth()
+            .height(176.dp)
+            .padding(end = 3.dp, bottom = 3.dp)
+            .drawBehind {
+                val s = 3.dp.toPx()
+                drawRect(color = c.shadow, topLeft = Offset(s, s), size = size)
+            }
+            .border(2.dp, c.border),
+    ) {
+        if (themeId == "tropical-forest") {
+            TropicalForestSceneCanvas(colorScheme = colorScheme, isActive = isActive, tick = tick)
+        } else {
+            NewYearSceneCanvas(colorScheme = colorScheme, isActive = isActive, tick = tick)
+        }
+    }
+}
+
+@Composable
+private fun NewYearSceneCanvas(
+    colorScheme: String,
+    isActive: Boolean,
+    tick: Int,
+) {
+    val gridW = 320f
+    val gridH = 80f
+    val flakes = remember {
+        List(46) { idx ->
+            Flake(
+                x = ((idx * 23 + 7) % 320).toFloat(),
+                y = ((idx * 13) % 80).toFloat(),
+                speed = 0.25f + (idx % 4) * 0.16f,
+                phase = idx * 0.8f,
+                size = if (idx % 5 == 0) 2 else 1,
+            )
+        }
+    }
+
+    LaunchedEffect(tick, isActive) {
+        val groundY = 63f
+        for (flake in flakes) {
+            flake.y += flake.speed * if (isActive) 1.2f else 0.8f
+            flake.x += sin(tick * 0.08f + flake.phase) * 0.22f
+            if (flake.y >= groundY + 3f) {
+                flake.y = 0f
+                flake.x = (flake.x + 37f) % 320f
+            }
+            if (flake.x < 0f) flake.x += 320f
+            if (flake.x >= 320f) flake.x -= 320f
+        }
+    }
+
+    Canvas(modifier = Modifier.fillMaxSize()) {
+        val isDark = colorScheme == "dark"
+        val skyBands = if (isDark) {
+            listOf(Color(0xFF0E1D36), Color(0xFF162A49), Color(0xFF1D3557), Color(0xFF294A73), Color(0xFF3A658F))
+        } else {
+            listOf(Color(0xFF4A7FA1), Color(0xFF71A7BE), Color(0xFFA8DADC), Color(0xFFD9F0EE), Color(0xFFF7E6E4))
+        }
+        val farPine = if (isDark) Color(0xFF1B3252) else Color(0xFF7EA9BE)
+        val midHill = if (isDark) Color(0xFF244166) else Color(0xFFC6E4E3)
+        val midPine = if (isDark) Color(0xFF27486E) else Color(0xFF457B9D)
+        val snowLight = Color.White
+        val snowMain = Color(0xFFF1FAEE)
+        val snowSoft = if (isDark) Color(0xFFA8DADC) else Color(0xFFD6ECEE)
+        val snowShade = if (isDark) Color(0xFF457B9D) else Color(0xFFB7D9DE)
+        val cabinWood = if (isDark) Color(0xFF547AA5) else Color(0xFF2A4B72)
+        val cabinTrim = if (isDark) Color(0xFF34557A) else Color(0xFF1D3557)
+        val roofRed = Color(0xFFE63946)
+        val roofRedShade = Color(0xFFC62835)
+        val winGlow = if (isActive) Color(0xFFFFCF5C) else if (isDark) Color(0xFFF5C76B) else Color(0xFFFFE18C)
+        val winWarm = if (isActive) Color(0xFFFF9F43) else Color(0xFFF4A261)
+
+        val bandH = 16f
+        skyBands.forEachIndexed { idx, col ->
+            gridRect(gridW, gridH, 0f, idx * bandH, gridW, bandH + 1f, col)
+        }
+
+        // Луна и мерцающие звёзды
+        gridRect(gridW, gridH, 244f, 9f, 6f, 6f, if (isDark) Color(0xFFFEFAE0) else Color(0xFFF1FAEE))
+        gridRect(gridW, gridH, 247f, 9f, 3f, 4f, skyBands[0])
+        val stars = listOf(26 to 7, 68 to 11, 108 to 6, 148 to 12, 188 to 7, 218 to 13, 284 to 8)
+        for ((sx, sy) in stars) {
+            if ((tick + sx) % 14 < 10) {
+                gridRect(gridW, gridH, sx.toFloat(), sy.toFloat(), 1f, 1f, if (isDark) Color(0xFFF1FAEE) else Color(0xBFF1FAEE))
+            }
+        }
+
+        val groundY = 63
+        gridRect(gridW, gridH, 0f, (groundY - 8).toFloat(), gridW, 9f, farPine)
+        listOf(12, 28, 46, 64, 152, 168, 246, 266, 286, 306).forEachIndexed { idx, px ->
+            drawPineSilhouette(gridW, gridH, px, groundY - 4, 8 + (idx % 3) * 3, farPine)
+        }
+
+        gridRect(gridW, gridH, 0f, (groundY - 5).toFloat(), 112f, 6f, midHill)
+        gridRect(gridW, gridH, 210f, (groundY - 6).toFloat(), 110f, 7f, midHill)
+        listOf(20, 38, 56, 262, 282, 300).forEachIndexed { idx, px ->
+            drawPineSilhouette(gridW, gridH, px, groundY - 1, 10 + (idx % 2) * 4, midPine, snowMain)
+        }
+
+        gridRect(gridW, gridH, 0f, groundY.toFloat(), gridW, gridH - groundY, snowSoft)
+        gridRect(gridW, gridH, 0f, (groundY + 1).toFloat(), gridW, gridH - groundY, snowMain)
+        gridRect(gridW, gridH, 0f, groundY.toFloat(), gridW, 1f, snowLight)
+        gridRect(gridW, gridH, 0f, (groundY + 9).toFloat(), gridW, 2f, snowShade)
+
+        // Уютная хижина и дымок из трубы
+        val cx = 88
+        val cy = groundY - 29
+        val cw = 44
+        val ch = 20
+        val chimX = cx + 31
+        val chimY = cy - 8
+        gridRect(gridW, gridH, chimX.toFloat(), chimY.toFloat(), 5f, 11f, cabinTrim)
+        gridRect(gridW, gridH, (chimX - 1).toFloat(), chimY.toFloat(), 7f, 1f, snowMain)
+
+        val smokeStep = tick / 3
+        val puffCount = if (isActive) 4 else 3
+        for (p in 0 until puffCount) {
+            val age = (smokeStep + p * 3) % 12
+            val py = chimY - 2 - age
+            val px = chimX + 1 + sin((age + tick * 0.2f) * 0.5f).roundToInt() * 2 + (age / 4)
+            val sz = if (age < 5) 2 else if (age < 9) 3 else 2
+            if (py > 1) {
+                gridRect(
+                    gridW,
+                    gridH,
+                    px.toFloat(),
+                    py.toFloat(),
+                    sz.toFloat(),
+                    2f,
+                    if (isDark) Color(0xB8F1FAEE) else Color(0xCCFFFFFF),
+                )
+            }
+        }
+
+        gridRect(gridW, gridH, (cx + 1).toFloat(), (groundY + 1).toFloat(), (cw - 2).toFloat(), 2f, snowShade)
+        gridRect(
+            gridW,
+            gridH,
+            (cx + 4).toFloat(),
+            (groundY + 1).toFloat(),
+            16f,
+            3f,
+            if (isActive) Color(0x59FFCF5C) else Color(0x38FFE18C),
+        )
+
+        gridRect(gridW, gridH, (cx + 2).toFloat(), (cy + 6).toFloat(), (cw - 4).toFloat(), (ch - 4).toFloat(), cabinWood)
+        for (ly in (cy + 9) until groundY step 3) {
+            gridRect(gridW, gridH, (cx + 2).toFloat(), ly.toFloat(), (cw - 4).toFloat(), 1f, cabinTrim)
+        }
+
+        for (r in 0 until 9) {
+            val rw = cw - r * 4
+            if (rw <= 2) break
+            val rx = cx + r * 2
+            val ry = cy + 6 - r
+            gridRect(gridW, gridH, rx.toFloat(), ry.toFloat(), rw.toFloat(), 2f, if (r % 2 == 0) roofRed else roofRedShade)
+            gridRect(gridW, gridH, rx.toFloat(), (ry - 1).toFloat(), rw.toFloat(), 1f, snowMain)
+        }
+
+        // Тёплое окно и дверь с венком
+        val winX = cx + 8
+        val winY = cy + 12
+        gridRect(gridW, gridH, (winX - 1).toFloat(), (winY - 1).toFloat(), 12f, 10f, cabinTrim)
+        gridRect(gridW, gridH, winX.toFloat(), winY.toFloat(), 10f, 8f, winGlow)
+        gridRect(gridW, gridH, winX.toFloat(), (winY + 4).toFloat(), 10f, 4f, winWarm)
+        gridRect(gridW, gridH, (winX + 5).toFloat(), winY.toFloat(), 1f, 8f, snowMain)
+        gridRect(gridW, gridH, winX.toFloat(), (winY + 4).toFloat(), 10f, 1f, snowMain)
+
+        val doorX = cx + cw - 14
+        val doorY = groundY - 12
+        gridRect(gridW, gridH, doorX.toFloat(), doorY.toFloat(), 8f, 12f, roofRedShade)
+        gridRect(gridW, gridH, (doorX + 2).toFloat(), (doorY + 2).toFloat(), 3f, 3f, Color(0xFF2A7F62))
+        gridRect(gridW, gridH, (doorX + 3).toFloat(), (doorY + 3).toFloat(), 1f, 1f, roofRed)
+
+        // Фонарный столб
+        gridRect(gridW, gridH, 158f, (groundY - 14).toFloat(), 1f, 14f, cabinTrim)
+        gridRect(gridW, gridH, 157f, (groundY - 14).toFloat(), 3f, 1f, cabinTrim)
+        gridRect(gridW, gridH, 157f, (groundY - 13).toFloat(), 3f, 3f, Color(0xFFFFD166))
+
+        // Наряженная ёлка
+        val tx = 212
+        gridRect(gridW, gridH, (tx - 14).toFloat(), (groundY + 1).toFloat(), 28f, 2f, snowShade)
+        gridRect(gridW, gridH, (tx - 2).toFloat(), (groundY - 5).toFloat(), 4f, 5f, Color(0xFF5C3A21))
+        val tiers = listOf(
+            Triple(32, 8, groundY - 12),
+            Triple(26, 7, groundY - 18),
+            Triple(20, 7, groundY - 24),
+            Triple(14, 6, groundY - 29),
+            Triple(8, 5, groundY - 33),
+        )
+        tiers.forEachIndexed { idx, (tw, th, ty) ->
+            val left = tx - tw / 2
+            gridRect(gridW, gridH, left.toFloat(), ty.toFloat(), tw.toFloat(), th.toFloat(), if (idx % 2 == 0) Color(0xFF1D5B4C) else Color(0xFF2A7F62))
+            gridRect(gridW, gridH, left.toFloat(), (ty + th - 1).toFloat(), tw.toFloat(), 1f, Color(0xFF154237))
+            gridRect(gridW, gridH, left.toFloat(), ty.toFloat(), max(2, (tw * 0.7f).toInt()).toFloat(), 1f, snowMain)
+        }
+
+        val starY = tiers.last().third - 4
+        val starPulse = isActive || tick % 6 < 4
+        if (starPulse) {
+            gridRect(gridW, gridH, (tx - 3).toFloat(), (starY - 1).toFloat(), 6f, 5f, Color(0x59FFD166))
+        }
+        gridRect(gridW, gridH, (tx - 1).toFloat(), starY.toFloat(), 2f, 4f, if (starPulse) Color(0xFFFFD166) else snowMain)
+        gridRect(gridW, gridH, (tx - 2).toFloat(), (starY + 1).toFloat(), 4f, 2f, if (starPulse) Color(0xFFFFD166) else snowMain)
+
+        val ornaments = listOf(
+            listOf(tx - 10, groundY - 9, 0xFFE63946.toInt(), 0),
+            listOf(tx + 8, groundY - 8, 0xFFFFD166.toInt(), 1),
+            listOf(tx - 1, groundY - 10, 0xFFA8DADC.toInt(), 2),
+            listOf(tx - 7, groundY - 15, 0xFFFFD166.toInt(), 3),
+            listOf(tx + 5, groundY - 14, 0xFFE63946.toInt(), 4),
+            listOf(tx - 4, groundY - 21, 0xFFF1FAEE.toInt(), 1),
+            listOf(tx + 3, groundY - 20, 0xFFFFD166.toInt(), 2),
+            listOf(tx - 1, groundY - 26, 0xFFE63946.toInt(), 0),
+        )
+        for (o in ornaments) {
+            val speed = if (isActive) 3 else 6
+            val lit = ((tick + o[3] * 2) / speed) % 2 == 0
+            gridRect(gridW, gridH, o[0].toFloat(), o[1].toFloat(), 2f, 2f, if (lit) Color(o[2]) else snowMain)
+        }
+
+        // Подарки и снежинки
+        gridRect(gridW, gridH, (tx - 9).toFloat(), (groundY - 3).toFloat(), 5f, 4f, roofRed)
+        gridRect(gridW, gridH, (tx - 7).toFloat(), (groundY - 3).toFloat(), 1f, 4f, Color(0xFFFFD166))
+        gridRect(gridW, gridH, (tx + 5).toFloat(), (groundY - 3).toFloat(), 4f, 4f, Color(0xFF457B9D))
+        gridRect(gridW, gridH, (tx + 6).toFloat(), (groundY - 3).toFloat(), 1f, 4f, snowMain)
+
+        for (flake in flakes) {
+            gridRect(
+                gridW,
+                gridH,
+                flake.x.roundToInt().toFloat(),
+                flake.y.roundToInt().toFloat(),
+                flake.size.toFloat(),
+                flake.size.toFloat(),
+                if (flake.size == 2) snowLight else snowMain,
+            )
+        }
+    }
+}
+
+@Composable
+private fun TropicalForestSceneCanvas(
+    colorScheme: String,
+    isActive: Boolean,
+    tick: Int,
+) {
+    val gridW = 320f
+    val gridH = 80f
+    val fireflies = remember {
+        List(18) { idx ->
+            Firefly(
+                x = 16 + ((idx * 29) % (320 - 32)),
+                y = 12 + ((idx * 11) % (80 - 26)),
+                phase = idx * 1.1f,
+            )
+        }
+    }
+    val embers = remember {
+        List(10) { idx ->
+            Ember(
+                x = (idx % 5) - 2,
+                y = idx * 2.5f,
+                speed = 0.35f + (idx % 3) * 0.14f,
+                phase = idx * 0.9f,
+            )
+        }
+    }
+
+    LaunchedEffect(tick, isActive) {
+        for (ember in embers) {
+            ember.y += ember.speed * if (isActive) 1.3f else 0.7f
+            if (ember.y > 34f) {
+                ember.y = 0f
+            }
+        }
+    }
+
+    Canvas(modifier = Modifier.fillMaxSize()) {
+        val isDark = colorScheme == "dark"
+        val skyBands = if (isDark) {
+            listOf(Color(0xFF131D0C), Color(0xFF1C2B12), Color(0xFF283618), Color(0xFF33451F), Color(0xFF415727))
+        } else {
+            listOf(Color(0xFFD89D58), Color(0xFFE8BE80), Color(0xFFF5DDA6), Color(0xFFFBF0CC), Color(0xFFFEFAE0))
+        }
+        val farCanopy = if (isDark) Color(0xFF1D2A11) else Color(0xFF748244)
+        val midFoliage = if (isDark) Color(0xFF283618) else Color(0xFF606C38)
+        val deepFoliage = if (isDark) Color(0xFF151E0C) else Color(0xFF283618)
+        val leafHighlight = if (isDark) Color(0xFF606C38) else Color(0xFF7B8A49)
+        val groundTop = if (isDark) Color(0xFF354720) else Color(0xFF606C38)
+        val groundDeep = if (isDark) Color(0xFF1C2710) else Color(0xFF465127)
+
+        val bandH = 16f
+        skyBands.forEachIndexed { idx, col ->
+            gridRect(gridW, gridH, 0f, idx * bandH, gridW, bandH + 1f, col)
+        }
+
+        if (isDark) {
+            gridRect(gridW, gridH, 254f, 7f, 6f, 6f, Color(0xFFFEFAE0))
+            gridRect(gridW, gridH, 257f, 7f, 3f, 4f, skyBands[0])
+            for ((sx, sy) in listOf(34 to 8, 84 to 6, 142 to 9, 194 to 5, 224 to 11, 290 to 7)) {
+                if ((tick + sx) % 10 < 7) {
+                    gridRect(gridW, gridH, sx.toFloat(), sy.toFloat(), 1f, 1f, Color(0xFFFEFAE0))
+                }
+            }
+        } else {
+            gridRect(gridW, gridH, 244f, 6f, 12f, 12f, Color(0x8CFEFAE0))
+            gridRect(gridW, gridH, 246f, 8f, 8f, 8f, Color(0xFFFEFAE0))
+        }
+
+        val groundY = 64
+        gridRect(gridW, gridH, 0f, (groundY - 12).toFloat(), 112f, 12f, farCanopy)
+        gridRect(gridW, gridH, 208f, (groundY - 14).toFloat(), 112f, 14f, farCanopy)
+        gridRect(gridW, gridH, 112f, (groundY - 7).toFloat(), 96f, 7f, farCanopy)
+
+        val sway = (sin(tick / 6f) * if (isActive) 1.5f else 0.8f).roundToInt()
+        fun drawPalm(baseX: Int, trunkH: Int, palmSway: Int) {
+            for (i in 0 until trunkH step 2) {
+                val ox = ((i.toFloat() / trunkH.toFloat()) * palmSway).roundToInt()
+                gridRect(gridW, gridH, (baseX + ox).toFloat(), (groundY - i - 2).toFloat(), 2f, 2f, Color(0xFF283618))
+            }
+            val topX = baseX + palmSway
+            val topY = groundY - trunkH - 1
+            gridRect(gridW, gridH, (topX - 12).toFloat(), (topY + 1).toFloat(), 11f, 2f, midFoliage)
+            gridRect(gridW, gridH, (topX - 14).toFloat(), (topY + 3).toFloat(), 6f, 2f, midFoliage)
+            gridRect(gridW, gridH, (topX + 2).toFloat(), (topY + 1).toFloat(), 11f, 2f, midFoliage)
+            gridRect(gridW, gridH, (topX + 8).toFloat(), (topY + 3).toFloat(), 6f, 2f, midFoliage)
+            gridRect(gridW, gridH, (topX - 9).toFloat(), (topY - 1).toFloat(), 9f, 2f, leafHighlight)
+            gridRect(gridW, gridH, (topX + 1).toFloat(), (topY - 1).toFloat(), 9f, 2f, leafHighlight)
+            gridRect(gridW, gridH, (topX - 4).toFloat(), (topY - 3).toFloat(), 9f, 2f, leafHighlight)
+        }
+
+        drawPalm(28, 28, sway)
+        drawPalm(88, 34, sway)
+        drawPalm(232, 33, -sway)
+        drawPalm(290, 27, -sway)
+
+        // Кусты
+        gridRect(gridW, gridH, 0f, (groundY - 13).toFloat(), 62f, 13f, deepFoliage)
+        gridRect(gridW, gridH, 3f, (groundY - 16).toFloat(), 56f, 3f, deepFoliage)
+        gridRect(gridW, gridH, 2f, (groundY - 8).toFloat(), 58f, 8f, midFoliage)
+        gridRect(gridW, gridH, 254f, (groundY - 14).toFloat(), 66f, 14f, deepFoliage)
+        gridRect(gridW, gridH, 257f, (groundY - 17).toFloat(), 60f, 3f, deepFoliage)
+        gridRect(gridW, gridH, 256f, (groundY - 9).toFloat(), 62f, 9f, midFoliage)
+
+        // Поляна и костёр
+        gridRect(gridW, gridH, 0f, groundY.toFloat(), gridW, gridH - groundY, groundTop)
+        gridRect(gridW, gridH, 0f, groundY.toFloat(), gridW, 1f, deepFoliage)
+        gridRect(gridW, gridH, 0f, (groundY + 9).toFloat(), gridW, gridH - groundY, groundDeep)
+
+        val fx = 160
+        val fy = groundY + 1
+        gridRect(gridW, gridH, (fx - 22).toFloat(), (fy - 1).toFloat(), 44f, 5f, if (isActive) Color(0x59DDA15E) else Color(0x33DDA15E))
+        gridRect(gridW, gridH, (fx - 9).toFloat(), (fy - 2).toFloat(), 18f, 3f, deepFoliage)
+        gridRect(gridW, gridH, (fx - 5).toFloat(), (fy - 3).toFloat(), 10f, 2f, Color(0xFFBC6C25))
+
+        val flameH = if (isActive) 8 + (tick % 4) else 5 + (tick % 2)
+        gridRect(gridW, gridH, (fx - 4).toFloat(), (fy - 3 - flameH).toFloat(), 8f, flameH.toFloat(), Color(0xFFBC6C25))
+        gridRect(gridW, gridH, (fx - 3).toFloat(), (fy - 2 - max(3, flameH - 2)).toFloat(), 6f, max(3, flameH - 2).toFloat(), Color(0xFFDDA15E))
+        gridRect(gridW, gridH, (fx - 1).toFloat(), (fy - 5).toFloat(), 2f, 3f, Color(0xFFFEFAE0))
+
+        for (ember in embers) {
+            val ey = fy - 5 - ember.y
+            val ex = fx + ember.x + sin(tick * 0.2f + ember.phase).roundToInt() * 2
+            if (ey > 4f) {
+                gridRect(gridW, gridH, ex.toFloat(), ey.roundToInt().toFloat(), 1f, 1f, if (ember.y < 10f) Color(0xFFFEFAE0) else Color(0xFFDDA15E))
+            }
+        }
+
+        // Светлячки
+        for (ff in fireflies) {
+            val visible = (tick + floor(ff.phase).toInt()) % 9 < 6
+            if (visible && (isDark || isActive)) {
+                val dy = (sin(tick * 0.25f + ff.phase) * 1.5f).roundToInt()
+                val dx = (cos(tick * 0.18f + ff.phase) * 1f).roundToInt()
+                gridRect(gridW, gridH, (ff.x + dx).toFloat(), (ff.y + dy).toFloat(), 1f, 1f, if (isDark) Color(0xFFFEFAE0) else Color(0xFFDDA15E))
+            }
+        }
+    }
+}

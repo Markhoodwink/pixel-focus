@@ -24,6 +24,12 @@ export const App: React.FC = () => {
     return () => window.removeEventListener('hashchange', onHashChange);
   }, []);
 
+  useEffect(() => {
+    const isOverlay = route === 'overlay';
+    document.documentElement.classList.toggle('pf-overlay-mode', isOverlay);
+    document.body.classList.toggle('pf-overlay-mode', isOverlay);
+  }, [route]);
+
   return (
     <ThemeProvider themeId={themeId} colorScheme={colorScheme}>
       {route === 'popover' ? <PopoverView controller={controller} /> : null}

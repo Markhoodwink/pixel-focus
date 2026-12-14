@@ -43,7 +43,7 @@ export function createInitialSyncState(nowIso = new Date().toISOString()): SyncS
       colorScheme: 'light',
       antiDistractionEnabled: true,
       snoozeMinutes: 5,
-      minimizeOnReturn: false,
+      minimizeOnReturn: true,
       distractionRules: DEFAULT_DISTRACTION_RULES.map((rule) => ({ ...rule })),
       updatedAt: nowIso,
     },

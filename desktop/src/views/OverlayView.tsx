@@ -1,59 +1,100 @@
 import React from 'react';
+import { computeActiveElapsedSec, computeRemainingSec } from '@pixel-focus/shared';
+import { PixelIcon } from '../components/PixelIcons';
 import { PixelBadge, PixelButton, PixelCard } from '../components/PixelUI';
 import { usePixelFocus } from '../hooks/usePixelFocus';
+import { formatClock } from '../utils/formatters';
 
 interface OverlayViewProps {
   controller: ReturnType<typeof usePixelFocus>;
 }
 
 export const OverlayView: React.FC<OverlayViewProps> = ({ controller }) => {
-  const { activeAlert } = controller.snapshot;
+  const { activeAlert, state } = controller.snapshot;
+  const activeSession = state.activeSession;
 
-  const modeName = activeAlert?.modeName ?? 'Фокус';
+  const modeName = activeAlert?.modeName ?? activeSession?.modeName ?? 'Фокус';
+  const modeIcon = activeSession?.modeIcon ?? 'target';
   const targetLabel =
     activeAlert?.ruleLabel || activeAlert?.processName || 'Отвлекающее приложение';
-  const snoozeMinutes =
-    activeAlert?.snoozeMinutes ?? controller.snapshot.state.settings.snoozeMinutes;
+  const snoozeMinutes = activeAlert?.snoozeMinutes ?? state.settings.snoozeMinutes;
+
+  const displaySec = activeSession
+    ? activeSession.timerKind === 'timer'
+      ? (computeRemainingSec(activeSession, controller.nowMs) ?? 0)
+      : computeActiveElapsedSec(activeSession, controller.nowMs)
+    : 0;
 
   return (
-    <div className="flex h-full items-center justify-center p-3">
-      <PixelCard className="w-full p-4">
-        <div className="mb-2 flex items-center justify-between gap-2">
+    <div
+      className="pf-overlay-veil flex h-full w-full select-none items-center justify-center p-4"
+      onMouseDown={(e) => e.stopPropagation()}
+      onWheel={(e) => e.stopPropagation()}
+    >
+      <PixelCard className="w-full max-w-[490px] overflow-hidden">
+        <div className="pixel-card-header flex flex-wrap items-center justify-between gap-2 px-4 py-3">
           <PixelBadge tone="warning">Анти-отвлечение</PixelBadge>
-          <span className="truncate text-[13px] font-bold" style={{ color: 'var(--pf-text-muted)' }}>
-            {activeAlert?.processName || 'Окно'}
-          </span>
+          <PixelBadge tone="secondary">
+            {activeAlert?.processName || targetLabel}
+          </PixelBadge>
         </div>
 
-        <h2 className="mb-1 text-[17px] font-bold leading-snug">
-          Эй! Идёт режим «{modeName}» — ты сейчас лезешь отвлекаться ({targetLabel})
-        </h2>
-        <p className="mb-3 truncate text-[14px]" style={{ color: 'var(--pf-text-muted)' }}>
-          {activeAlert?.windowTitle || 'Вернитесь к задаче, чтобы сохранить чистую серию.'}
-        </p>
+        <div className="space-y-4 p-5">
+          <div
+            className="flex items-center justify-between gap-3 border-2 px-3.5 py-2.5"
+            style={{
+              borderColor: 'var(--pf-border)',
+              backgroundColor: 'var(--pf-bg-alt)',
+            }}
+          >
+            <div className="flex min-w-0 items-center gap-2">
+              <PixelIcon id={modeIcon} size={18} />
+              <span className="truncate text-[16px] font-bold">{modeName}</span>
+            </div>
+            <span className="font-digits shrink-0 text-[16px]" aria-label="Таймер фокуса">
+              {formatClock(displaySec)}
+            </span>
+          </div>
 
-        <div className="grid grid-cols-3 gap-2">
-          <PixelButton
-            size="xs"
-            variant="primary"
-            onClick={() => void controller.resolveDistraction('resisted')}
-          >
-            Вернуться к делу
-          </PixelButton>
-          <PixelButton
-            size="xs"
-            variant="secondary"
-            onClick={() => void controller.resolveDistraction('snoozed')}
-          >
-            Ещё {snoozeMinutes} мин
-          </PixelButton>
-          <PixelButton
-            size="xs"
-            variant="danger"
-            onClick={() => void controller.resolveDistraction('broken')}
-          >
-            Завершить фокус
-          </PixelButton>
+          <div className="space-y-1.5">
+            <h2 className="text-[19px] font-bold leading-snug sm:text-[20px]">
+              Эй! Идёт режим «{modeName}» — ты сейчас лезешь в {targetLabel}
+            </h2>
+            <p
+              className="truncate text-[16px] leading-relaxed"
+              style={{ color: 'var(--pf-text-muted)' }}
+            >
+              {activeAlert?.windowTitle ||
+                'Вернитесь к задаче, чтобы сохранить чистую фокус-серию.'}
+            </p>
+          </div>
+
+          <div className="grid grid-cols-1 gap-2.5 sm:grid-cols-3">
+            <PixelButton
+              size="md"
+              variant="primary"
+              className="w-full text-[16px]"
+              onClick={() => void controller.resolveDistraction('resisted')}
+            >
+              Вернуться к делу
+            </PixelButton>
+            <PixelButton
+              size="md"
+              variant="secondary"
+              className="w-full text-[16px]"
+              onClick={() => void controller.resolveDistraction('snoozed')}
+            >
+              Ещё {snoozeMinutes} мин
+            </PixelButton>
+            <PixelButton
+              size="md"
+              variant="danger"
+              className="w-full text-[16px]"
+              onClick={() => void controller.resolveDistraction('broken')}
+            >
+              Завершить фокус
+            </PixelButton>
+          </div>
         </div>
       </PixelCard>
     </div>

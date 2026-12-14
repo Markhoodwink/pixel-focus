@@ -177,7 +177,7 @@ export const SettingsView: React.FC<SettingsViewProps> = ({ controller }) => {
               void controller.updateSettings({ antiDistractionEnabled: checked })
             }
             label="Включить защиту от отвлечений"
-            description="Наблюдатель работает только во время активного фокуса (раз в 1.5 сек)."
+            description="Наблюдатель работает только во время активного фокуса (проверка каждые 250 мс и полупрозрачная шторка)."
           />
           <PixelToggle
             checked={settings.minimizeOnReturn}

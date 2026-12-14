@@ -8,7 +8,11 @@ import {
   LocalDesktopConfig,
   SyncMutation,
 } from '@pixel-focus/shared';
-import { matchDistractionRule } from './distractionMatcher.js';
+import {
+  ForegroundWindowInfo,
+  isSelfWindow,
+  matchDistractionRule,
+} from './distractionMatcher.js';
 import {
   AppSnapshot,
   DistractionAlert,
@@ -171,14 +175,14 @@ function checkCountdownAutoComplete(): void {
   }
 }
 
-function handleForegroundChange(info: {
-  processName: string;
-  windowTitle: string;
-  hwnd: number;
-}): void {
+function handleForegroundChange(info: ForegroundWindowInfo): void {
   const state = store.getState();
   const active = state.activeSession;
   if (!active || active.status !== 'running' || !state.settings.antiDistractionEnabled) {
+    return;
+  }
+
+  if (isSelfWindow(info)) {
     return;
   }
 
@@ -189,10 +193,44 @@ function handleForegroundChange(info: {
   );
 
   if (!matchedRule) {
+    if (activeAlert !== null) {
+      activeAlert = null;
+      windowManager.hideOverlay();
+      windowManager.broadcast(IPC_CHANNELS.DISTRACTION_ALERT, null);
+      windowManager.broadcast(IPC_CHANNELS.SNAPSHOT_UPDATED, buildSnapshot());
+    }
     return;
   }
 
-  if (activeAlert && activeAlert.ruleId === matchedRule.id) {
+  if (
+    activeAlert &&
+    activeAlert.ruleId === matchedRule.id &&
+    activeAlert.hwnd === info.hwnd
+  ) {
+    const prevBounds = activeAlert.bounds;
+    const nextBounds = info.bounds ?? null;
+    const boundsChanged =
+      Boolean(prevBounds) !== Boolean(nextBounds) ||
+      (prevBounds &&
+        nextBounds &&
+        (prevBounds.x !== nextBounds.x ||
+          prevBounds.y !== nextBounds.y ||
+          prevBounds.width !== nextBounds.width ||
+          prevBounds.height !== nextBounds.height)) ||
+      Boolean(activeAlert.isMaximized) !== Boolean(info.isMaximized);
+
+    if (boundsChanged) {
+      activeAlert = {
+        ...activeAlert,
+        windowTitle: info.windowTitle,
+        bounds: nextBounds,
+        isMaximized: info.isMaximized ?? false,
+      };
+      windowManager.showOverlay({
+        bounds: info.bounds,
+        isMaximized: info.isMaximized,
+      });
+    }
     return;
   }
 
@@ -204,12 +242,17 @@ function handleForegroundChange(info: {
     processName: info.processName,
     windowTitle: info.windowTitle,
     hwnd: info.hwnd,
+    bounds: info.bounds ?? null,
+    isMaximized: info.isMaximized ?? false,
     snoozeMinutes: state.settings.snoozeMinutes,
   };
 
   windowManager.broadcast(IPC_CHANNELS.DISTRACTION_ALERT, activeAlert);
   windowManager.broadcast(IPC_CHANNELS.SNAPSHOT_UPDATED, buildSnapshot());
-  windowManager.showOverlay();
+  windowManager.showOverlay({
+    bounds: info.bounds,
+    isMaximized: info.isMaximized,
+  });
 }
 
 function handleResolveDistraction(action: DistractionAction): void {
@@ -244,8 +287,9 @@ function handleResolveDistraction(action: DistractionAction): void {
   });
 
   if (action === 'resisted') {
-    snoozedUntilByRule.set(currentAlert.ruleId, Date.now() + 8000);
-    if (state.settings.minimizeOnReturn && currentAlert.hwnd > 0) {
+    snoozedUntilByRule.set(currentAlert.ruleId, Date.now() + 5000);
+    windowManager.hideOverlay();
+    if (currentAlert.hwnd > 0) {
       watcher.minimizeWindow(currentAlert.hwnd);
     }
   } else if (action === 'snoozed') {

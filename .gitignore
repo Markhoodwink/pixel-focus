@@ -10,3 +10,10 @@ tmp_*.json
 *.log
 .DS_Store
 Thumbs.db
+android/local.properties
+android/.gradle/
+android/build/
+android/app/build/
+*.apk
+*.jks
+keystore.properties

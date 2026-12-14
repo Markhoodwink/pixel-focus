@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <style name="Theme.PixelFocus" parent="android:Theme.Material.Light.NoActionBar">
+        <item name="android:statusBarColor">#A8DADC</item>
+        <item name="android:navigationBarColor">#F1FAEE</item>
+    </style>
+</resources>

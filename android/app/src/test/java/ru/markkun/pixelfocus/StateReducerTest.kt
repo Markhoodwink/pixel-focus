@@ -1,0 +1,108 @@
+package ru.markkun.pixelfocus
+
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNotNull
+import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
+import org.junit.Test
+import ru.markkun.pixelfocus.data.ActiveSession
+import ru.markkun.pixelfocus.data.DistractionEvent
+import ru.markkun.pixelfocus.data.FocusMode
+import ru.markkun.pixelfocus.data.StateReducer
+import ru.markkun.pixelfocus.data.SyncMutationFactory
+import ru.markkun.pixelfocus.data.createInitialSyncState
+
+class StateReducerTest {
+    @Test
+    fun `applies mode and session lifecycle idempotently`() {
+        val initial = createInitialSyncState("2026-12-14T10:00:00Z")
+        val mode = FocusMode(
+            id = "mode-1",
+            name = "Алгоритмы",
+            icon = "code",
+            defaultTimerKind = "timer",
+            defaultDurationMinutes = 25,
+            order = 0,
+            createdAt = "2026-12-14T10:00:00Z",
+            updatedAt = "2026-12-14T10:00:00Z",
+        )
+        val mCreate = SyncMutationFactory.modeCreate("mut-1", "2026-12-14T10:00:01Z", "android-1", mode)
+        val (s1, applied1) = StateReducer.applyMutation(initial, mCreate)
+        assertTrue(applied1)
+        assertEquals(1, s1.modes.size)
+
+        // Идемпотентный повтор
+        val (s1Dup, appliedDup) = StateReducer.applyMutation(s1, mCreate)
+        assertFalse(appliedDup)
+        assertEquals(1, s1Dup.modes.size)
+
+        val session = ActiveSession(
+            id = "sess-1",
+            modeId = "mode-1",
+            modeName = "Алгоритмы",
+            modeIcon = "code",
+            timerKind = "timer",
+            targetDurationSec = 1500,
+            status = "running",
+            startedAt = "2026-12-14T10:01:00Z",
+            lastResumedAt = "2026-12-14T10:01:00Z",
+            accumulatedElapsedSec = 0,
+            resistedDistractions = 0,
+            snoozedDistractions = 0,
+        )
+        val mStart = SyncMutationFactory.sessionStart("mut-2", "2026-12-14T10:01:00Z", "android-1", session)
+        val (s2, _) = StateReducer.applyMutation(s1, mStart)
+        assertNotNull(s2.activeSession)
+
+        val evt = DistractionEvent(
+            id = "evt-1",
+            sessionId = "sess-1",
+            ruleId = "android-tg",
+            ruleLabel = "Telegram",
+            processName = "org.telegram.messenger",
+            windowTitle = "Telegram",
+            action = "resisted",
+            occurredAt = "2026-12-14T10:02:00Z",
+        )
+        val mEvt = SyncMutationFactory.distractionLog("mut-3", "2026-12-14T10:02:00Z", "android-1", evt)
+        val (s3, _) = StateReducer.applyMutation(s2, mEvt)
+        assertEquals(1, s3.activeSession?.resistedDistractions)
+
+        val mFinish = SyncMutationFactory.sessionFinish(
+            id = "mut-4",
+            timestamp = "2026-12-14T10:26:00Z",
+            clientId = "android-1",
+            sessionId = "sess-1",
+            endedAt = "2026-12-14T10:26:00Z",
+            elapsedSec = 1500,
+            status = "completed",
+        )
+        val (s4, _) = StateReducer.applyMutation(s3, mFinish)
+        assertNull(s4.activeSession)
+        assertEquals(1, s4.sessions.size)
+        assertEquals("completed", s4.sessions[0].status)
+        assertEquals(1, s4.sessions[0].resistedDistractions)
+    }
+
+    @Test
+    fun `computes active elapsed and remaining seconds accurately`() {
+        val session = ActiveSession(
+            id = "s",
+            modeId = "m",
+            modeName = "Тест",
+            modeIcon = "book",
+            timerKind = "timer",
+            targetDurationSec = 600,
+            status = "running",
+            startedAt = "2026-12-14T10:00:00Z",
+            lastResumedAt = "2026-12-14T10:00:00Z",
+            accumulatedElapsedSec = 60,
+            resistedDistractions = 0,
+            snoozedDistractions = 0,
+        )
+        val nowMs = java.time.Instant.parse("2026-12-14T10:01:30Z").toEpochMilli()
+        assertEquals(150, StateReducer.computeActiveElapsedSec(session, nowMs))
+        assertEquals(450, StateReducer.computeRemainingSec(session, nowMs))
+    }
+}

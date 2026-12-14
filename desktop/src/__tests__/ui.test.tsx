@@ -53,23 +53,36 @@ describe('PixelFocus Desktop UI', () => {
     expect(screen.getByText('Календарь активности (12 недель)')).toBeTruthy();
   });
 
-  it('switches to SettingsView and displays v0.1.1 and Russian changelog entry', () => {
+  it('switches to SettingsView and displays v0.2.0 and Russian changelog entry', () => {
     window.location.hash = '#/main';
     render(<App />);
 
     fireEvent.click(screen.getByRole('button', { name: 'Настройки' }));
-    expect(screen.getByText('v0.1.1')).toBeTruthy();
+    expect(screen.getByText('v0.2.0')).toBeTruthy();
     expect(
-      screen.getByText(/Версия 0\.1\.1 \(2026-12-14\) — Читаемость, компактный ресайз и уютный дизайн/),
+      screen.getByText(/Версия 0\.2\.0 \(2026-12-14\) — Мгновенная блокирующая шторка и нативное Android-приложение/),
     ).toBeTruthy();
   });
 
-  it('renders OverlayView with three Russian anti-distraction actions', () => {
+  it('renders OverlayView with active mode, live timer, and three Russian anti-distraction actions', async () => {
     const resolveMock = vi.fn().mockResolvedValue(undefined);
     window.pixelFocus = {
       getSnapshot: vi.fn().mockResolvedValue({
         state: {
-          activeSession: null,
+          activeSession: {
+            id: 's1',
+            modeId: 'm1',
+            modeName: 'Матан',
+            modeIcon: 'book',
+            timerKind: 'timer',
+            targetDurationSec: 1500,
+            status: 'running',
+            startedAt: '2026-12-14T10:00:00.000Z',
+            lastResumedAt: '2026-12-14T10:00:00.000Z',
+            accumulatedElapsedSec: 0,
+            resistedDistractions: 0,
+            snoozedDistractions: 0,
+          },
           modes: [],
           sessions: [],
           distractionEvents: [],
@@ -78,7 +91,7 @@ describe('PixelFocus Desktop UI', () => {
             colorScheme: 'light',
             antiDistractionEnabled: true,
             snoozeMinutes: 5,
-            minimizeOnReturn: false,
+            minimizeOnReturn: true,
             distractionRules: [],
             updatedAt: '2026-12-14T10:00:00.000Z',
           },
@@ -117,6 +130,9 @@ describe('PixelFocus Desktop UI', () => {
     window.location.hash = '#/overlay';
     render(<App />);
 
+    expect(await screen.findByText('Матан')).toBeTruthy();
+    expect(screen.getByText('Анти-отвлечение')).toBeTruthy();
+    expect(screen.getByLabelText('Таймер фокуса')).toBeTruthy();
     const backBtn = screen.getByRole('button', { name: 'Вернуться к делу' });
     fireEvent.click(backBtn);
     expect(resolveMock).toHaveBeenCalledWith('resisted');

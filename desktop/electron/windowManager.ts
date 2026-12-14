@@ -1,10 +1,63 @@
 import path from 'node:path';
 import { BrowserWindow, screen, type Tray } from 'electron';
+import type { WindowBounds } from './distractionMatcher.js';
 
 export const POPOVER_WIDTH = 340;
 export const POPOVER_HEIGHT = 460;
-export const OVERLAY_WIDTH = 420;
-export const OVERLAY_HEIGHT = 230;
+export const OVERLAY_MIN_WIDTH = 520;
+export const OVERLAY_MIN_HEIGHT = 340;
+
+export interface DipRect {
+  x: number;
+  y: number;
+  width: number;
+  height: number;
+}
+
+export interface OverlayTargetInput {
+  windowDipBounds: DipRect | null;
+  isMaximized?: boolean;
+  workArea: DipRect;
+}
+
+function roundRect(rect: DipRect): DipRect {
+  return {
+    x: Math.round(rect.x),
+    y: Math.round(rect.y),
+    width: Math.round(rect.width),
+    height: Math.round(rect.height),
+  };
+}
+
+export function resolveOverlayTargetBounds({
+  windowDipBounds,
+  isMaximized,
+  workArea,
+}: OverlayTargetInput): DipRect {
+  if (!windowDipBounds || isMaximized) {
+    return roundRect(workArea);
+  }
+  if (
+    windowDipBounds.width < OVERLAY_MIN_WIDTH ||
+    windowDipBounds.height < OVERLAY_MIN_HEIGHT
+  ) {
+    return roundRect(workArea);
+  }
+
+  const margin = 16;
+  const offLeft = windowDipBounds.x < workArea.x - margin;
+  const offTop = windowDipBounds.y < workArea.y - margin;
+  const offRight =
+    windowDipBounds.x + windowDipBounds.width > workArea.x + workArea.width + margin;
+  const offBottom =
+    windowDipBounds.y + windowDipBounds.height > workArea.y + workArea.height + margin;
+
+  if (offLeft || offTop || offRight || offBottom) {
+    return roundRect(workArea);
+  }
+
+  return roundRect(windowDipBounds);
+}
 
 export class WindowManager {
   private mainWin: BrowserWindow | null = null;
@@ -186,15 +239,36 @@ export class WindowManager {
     });
   }
 
-  showOverlay(): BrowserWindow {
+  showOverlay(target?: {
+    bounds?: WindowBounds | null;
+    isMaximized?: boolean;
+  }): BrowserWindow {
     const win = this.ensureOverlayWindow();
-    const cursor = screen.getCursorScreenPoint();
-    const display = screen.getDisplayNearestPoint(cursor);
-    const workArea = display.workArea;
-    const x = Math.round(workArea.x + (workArea.width - OVERLAY_WIDTH) / 2);
-    const y = Math.round(workArea.y + 18);
 
-    win.setBounds({ x, y, width: OVERLAY_WIDTH, height: OVERLAY_HEIGHT });
+    let dipBounds: DipRect | null = null;
+    if (target?.bounds && target.bounds.width > 0 && target.bounds.height > 0) {
+      const physicalRect = roundRect(target.bounds);
+      dipBounds =
+        process.platform === 'win32'
+          ? screen.screenToDipRect(win, physicalRect)
+          : physicalRect;
+    }
+
+    const display = dipBounds
+      ? screen.getDisplayMatching(dipBounds)
+      : screen.getDisplayNearestPoint(screen.getCursorScreenPoint());
+
+    const finalBounds = resolveOverlayTargetBounds({
+      windowDipBounds: dipBounds,
+      isMaximized: target?.isMaximized,
+      workArea: display.workArea,
+    });
+
+    // Electron на Windows игнорирует setBounds для окна с resizable:false при смене размера
+    win.setResizable(true);
+    win.setBounds(finalBounds);
+    win.setResizable(false);
+
     win.setAlwaysOnTop(true, 'screen-saver');
     win.show();
     win.focus();
@@ -213,12 +287,17 @@ export class WindowManager {
     }
 
     const win = new BrowserWindow({
-      width: OVERLAY_WIDTH,
-      height: OVERLAY_HEIGHT,
+      width: OVERLAY_MIN_WIDTH,
+      height: OVERLAY_MIN_HEIGHT,
+      transparent: true,
+      backgroundColor: '#00000000',
       frame: false,
       resizable: false,
+      movable: false,
       skipTaskbar: true,
       alwaysOnTop: true,
+      hasShadow: false,
+      focusable: true,
       show: false,
       title: 'PixelFocus Напоминание',
       webPreferences: {

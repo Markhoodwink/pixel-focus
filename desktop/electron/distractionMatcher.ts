@@ -1,9 +1,18 @@
 import { DistractionRule } from '@pixel-focus/shared';
 
+export interface WindowBounds {
+  x: number;
+  y: number;
+  width: number;
+  height: number;
+}
+
 export interface ForegroundWindowInfo {
   processName: string;
   windowTitle: string;
   hwnd: number;
+  bounds?: WindowBounds | null;
+  isMaximized?: boolean;
 }
 
 const SELF_PROCESS_NAMES = new Set(['pixelfocus', 'pixelfocus.exe']);

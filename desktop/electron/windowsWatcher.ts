@@ -1,54 +1,228 @@
 import { spawn, type ChildProcessByStdio } from 'node:child_process';
-import type { Readable } from 'node:stream';
-import type { ForegroundWindowInfo } from './distractionMatcher.js';
+import type { Readable, Writable } from 'node:stream';
+import type { ForegroundWindowInfo, WindowBounds } from './distractionMatcher.js';
+
+export const WATCHER_POLL_INTERVAL_MS = 250;
+
+export function formatMinimizeCommand(hwnd: number): string | null {
+  if (!Number.isFinite(hwnd) || Math.trunc(hwnd) <= 0) {
+    return null;
+  }
+  return `MINIMIZE ${Math.trunc(hwnd)}\n`;
+}
+
+export function buildForegroundSignature(info: ForegroundWindowInfo): string {
+  const b = info.bounds;
+  const boundsPart = b
+    ? `${Math.round(b.x)},${Math.round(b.y)},${Math.round(b.width)},${Math.round(b.height)}`
+    : 'none';
+  return `${Math.trunc(info.hwnd)}|${info.processName}|${info.windowTitle}|${Boolean(info.isMaximized)}|${boundsPart}`;
+}
+
+export function parseWatcherLine(line: string): ForegroundWindowInfo | null {
+  try {
+    const parsed = JSON.parse(line) as {
+      processName?: unknown;
+      windowTitle?: unknown;
+      hwnd?: unknown;
+      isMaximized?: unknown;
+      bounds?: unknown;
+    };
+
+    const hwnd =
+      typeof parsed.hwnd === 'number' && Number.isFinite(parsed.hwnd)
+        ? Math.trunc(parsed.hwnd)
+        : typeof parsed.hwnd === 'string' && /^\d+$/.test(parsed.hwnd)
+          ? Number.parseInt(parsed.hwnd, 10)
+          : 0;
+
+    let bounds: WindowBounds | null = null;
+    if (parsed.bounds && typeof parsed.bounds === 'object') {
+      const b = parsed.bounds as Record<string, unknown>;
+      if (
+        typeof b.x === 'number' &&
+        Number.isFinite(b.x) &&
+        typeof b.y === 'number' &&
+        Number.isFinite(b.y) &&
+        typeof b.width === 'number' &&
+        Number.isFinite(b.width) &&
+        typeof b.height === 'number' &&
+        Number.isFinite(b.height) &&
+        b.width > 0 &&
+        b.height > 0
+      ) {
+        bounds = {
+          x: Math.round(b.x),
+          y: Math.round(b.y),
+          width: Math.round(b.width),
+          height: Math.round(b.height),
+        };
+      }
+    }
+
+    return {
+      processName: typeof parsed.processName === 'string' ? parsed.processName : '',
+      windowTitle: typeof parsed.windowTitle === 'string' ? parsed.windowTitle : '',
+      hwnd,
+      isMaximized: Boolean(parsed.isMaximized),
+      bounds,
+    };
+  } catch {
+    return null;
+  }
+}
 
 const WATCHER_SCRIPT = `
 [Console]::OutputEncoding = [System.Text.Encoding]::UTF8
+[Console]::InputEncoding = [System.Text.Encoding]::UTF8
 Add-Type @"
 using System;
 using System.Text;
+using System.Threading.Tasks;
 using System.Runtime.InteropServices;
+
+[StructLayout(LayoutKind.Sequential)]
+public struct PF_RECT {
+  public int Left;
+  public int Top;
+  public int Right;
+  public int Bottom;
+}
+
 public static class PfWin32 {
+  private const int DWMWA_EXTENDED_FRAME_BOUNDS = 9;
+  private const int SW_MINIMIZE = 6;
+
   [DllImport("user32.dll")]
   public static extern IntPtr GetForegroundWindow();
+
   [DllImport("user32.dll", CharSet = CharSet.Unicode)]
   public static extern int GetWindowText(IntPtr hWnd, StringBuilder text, int count);
+
   [DllImport("user32.dll")]
   public static extern uint GetWindowThreadProcessId(IntPtr hWnd, out uint processId);
+
   [DllImport("user32.dll")]
   public static extern bool ShowWindow(IntPtr hWnd, int nCmdShow);
+
+  [DllImport("user32.dll")]
+  public static extern bool IsZoomed(IntPtr hWnd);
+
+  [DllImport("user32.dll")]
+  public static extern bool GetWindowRect(IntPtr hWnd, out PF_RECT rect);
+
+  [DllImport("dwmapi.dll")]
+  public static extern int DwmGetWindowAttribute(IntPtr hwnd, int dwAttribute, out PF_RECT pvAttribute, int cbAttribute);
+
+  public static bool TryGetBounds(IntPtr hwnd, out int x, out int y, out int w, out int h) {
+    PF_RECT rect;
+    int hr = -1;
+    try {
+      hr = DwmGetWindowAttribute(hwnd, DWMWA_EXTENDED_FRAME_BOUNDS, out rect, Marshal.SizeOf(typeof(PF_RECT)));
+    } catch {
+      hr = -1;
+    }
+    if (hr != 0 || rect.Right <= rect.Left || rect.Bottom <= rect.Top) {
+      if (!GetWindowRect(hwnd, out rect) || rect.Right <= rect.Left || rect.Bottom <= rect.Top) {
+        x = 0; y = 0; w = 0; h = 0;
+        return false;
+      }
+    }
+    x = rect.Left;
+    y = rect.Top;
+    w = rect.Right - rect.Left;
+    h = rect.Bottom - rect.Top;
+    return true;
+  }
+
+  public static void StartCommandLoop() {
+    Task.Run(() => {
+      try {
+        string line;
+        while ((line = Console.In.ReadLine()) != null) {
+          line = line.Trim();
+          if (line.StartsWith("MINIMIZE ", StringComparison.OrdinalIgnoreCase)) {
+            string arg = line.Substring(9).Trim();
+            long hVal;
+            if (long.TryParse(arg, out hVal) && hVal > 0) {
+              ShowWindow(new IntPtr(hVal), SW_MINIMIZE);
+            }
+          }
+        }
+      } catch {
+      }
+    });
+  }
 }
 "@
+
+[PfWin32]::StartCommandLoop()
+
+$lastPid = [uint32]0
+$lastProcName = ""
+$lastSig = ""
+
 while ($true) {
   try {
     $hwnd = [PfWin32]::GetForegroundWindow()
     if ($hwnd -ne [IntPtr]::Zero) {
+      $hwndVal = $hwnd.ToInt64()
       $sb = New-Object System.Text.StringBuilder 512
       [void][PfWin32]::GetWindowText($hwnd, $sb, $sb.Capacity)
+      $title = $sb.ToString()
+
       [uint32]$pidVal = 0
       [void][PfWin32]::GetWindowThreadProcessId($hwnd, [ref]$pidVal)
       $procName = ""
       if ($pidVal -gt 0) {
-        $proc = Get-Process -Id $pidVal -ErrorAction SilentlyContinue
-        if ($null -ne $proc) { $procName = $proc.ProcessName }
+        if ($pidVal -eq $lastPid) {
+          $procName = $lastProcName
+        } else {
+          try {
+            $proc = [System.Diagnostics.Process]::GetProcessById([int]$pidVal)
+            if ($null -ne $proc) { $procName = $proc.ProcessName }
+          } catch {
+            $procName = ""
+          }
+          $lastPid = $pidVal
+          $lastProcName = $procName
+        }
       }
-      $payload = [PSCustomObject]@{
-        processName = $procName
-        windowTitle = $sb.ToString()
-        hwnd = $hwnd.ToInt64()
-      } | ConvertTo-Json -Compress
-      [Console]::Out.WriteLine($payload)
-      [Console]::Out.Flush()
+
+      $isMax = [PfWin32]::IsZoomed($hwnd)
+      [int]$bx = 0; [int]$by = 0; [int]$bw = 0; [int]$bh = 0
+      $hasBounds = [PfWin32]::TryGetBounds($hwnd, [ref]$bx, [ref]$by, [ref]$bw, [ref]$bh)
+      $boundsPart = if ($hasBounds) { "$bx,$by,$bw,$bh" } else { "none" }
+      $sig = "$hwndVal|$procName|$title|$isMax|$boundsPart"
+
+      if ($sig -ne $lastSig) {
+        $lastSig = $sig
+        $boundsObj = if ($hasBounds) {
+          [PSCustomObject]@{ x = $bx; y = $by; width = $bw; height = $bh }
+        } else {
+          $null
+        }
+        $payload = [PSCustomObject]@{
+          processName = $procName
+          windowTitle = $title
+          hwnd = $hwndVal
+          isMaximized = $isMax
+          bounds = $boundsObj
+        } | ConvertTo-Json -Compress
+        [Console]::Out.WriteLine($payload)
+        [Console]::Out.Flush()
+      }
     }
   } catch {
   }
-  Start-Sleep -Milliseconds 1500
+  Start-Sleep -Milliseconds ${WATCHER_POLL_INTERVAL_MS}
 }
 `;
 
 export class WindowsForegroundWatcher {
-  private child: ChildProcessByStdio<null, Readable, null> | null = null;
+  private child: ChildProcessByStdio<Writable, Readable, null> | null = null;
   private buffer = '';
+  private lastSignature = '';
   private readonly onForeground: (info: ForegroundWindowInfo) => void;
 
   constructor(onForeground: (info: ForegroundWindowInfo) => void) {
@@ -70,12 +244,13 @@ export class WindowsForegroundWatcher {
       ['-NoProfile', '-NonInteractive', '-WindowStyle', 'Hidden', '-EncodedCommand', encoded],
       {
         windowsHide: true,
-        stdio: ['ignore', 'pipe', 'ignore'],
+        stdio: ['pipe', 'pipe', 'ignore'],
       },
     );
 
     this.child = child;
     this.buffer = '';
+    this.lastSignature = '';
 
     child.stdout.setEncoding('utf8');
     child.stdout.on('data', (chunk: string) => {
@@ -99,16 +274,16 @@ export class WindowsForegroundWatcher {
   }
 
   private handleLine(line: string): void {
-    try {
-      const parsed = JSON.parse(line) as Partial<ForegroundWindowInfo>;
-      this.onForeground({
-        processName: typeof parsed.processName === 'string' ? parsed.processName : '',
-        windowTitle: typeof parsed.windowTitle === 'string' ? parsed.windowTitle : '',
-        hwnd: typeof parsed.hwnd === 'number' ? parsed.hwnd : 0,
-      });
-    } catch {
-      // ignore malformed output line
+    const parsed = parseWatcherLine(line);
+    if (!parsed) {
+      return;
     }
+    const sig = buildForegroundSignature(parsed);
+    if (sig === this.lastSignature) {
+      return;
+    }
+    this.lastSignature = sig;
+    this.onForeground(parsed);
   }
 
   stop(): void {
@@ -118,6 +293,12 @@ export class WindowsForegroundWatcher {
     const target = this.child;
     this.child = null;
     this.buffer = '';
+    this.lastSignature = '';
+    try {
+      target.stdin.end();
+    } catch {
+      // ignore closed stdin
+    }
     try {
       target.kill();
     } catch {
@@ -126,9 +307,20 @@ export class WindowsForegroundWatcher {
   }
 
   minimizeWindow(hwnd: number): void {
-    if (process.platform !== 'win32' || !hwnd || hwnd <= 0) {
+    const command = formatMinimizeCommand(hwnd);
+    if (process.platform !== 'win32' || !command) {
       return;
     }
+
+    if (this.child && this.child.stdin.writable && !this.child.stdin.destroyed) {
+      try {
+        this.child.stdin.write(command);
+        return;
+      } catch {
+        // fall through to one-shot fallback
+      }
+    }
+
     const script = `
 Add-Type @"
 using System;
