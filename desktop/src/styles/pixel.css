@@ -1,0 +1,123 @@
+@import '@fontsource/pixelify-sans/400.css';
+@import '@fontsource/pixelify-sans/600.css';
+@import '@fontsource/pixelify-sans/700.css';
+@import '@fontsource/press-start-2p/400.css';
+
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+:root {
+  --pf-bg: #f1faee;
+  --pf-bg-alt: #e1f2eb;
+  --pf-surface: #a8dadc;
+  --pf-surface-hover: #92cfd2;
+  --pf-border: #1d3557;
+  --pf-shadow: #1d3557;
+  --pf-text: #1d3557;
+  --pf-text-muted: #2a4d75;
+  --pf-accent: #e63946;
+  --pf-accent-hover: #cc2936;
+  --pf-accent-text: #f1faee;
+  --pf-secondary: #457b9d;
+  --pf-secondary-text: #f1faee;
+  --pf-success: #2a7f62;
+  --pf-warning: #c97a16;
+  --pf-danger: #e63946;
+  --pf-heatmap-0: #dfece6;
+  --pf-heatmap-1: #a8dadc;
+  --pf-heatmap-2: #457b9d;
+  --pf-heatmap-3: #1d3557;
+  --pf-heatmap-4: #e63946;
+}
+
+* {
+  box-sizing: border-box;
+}
+
+html,
+body,
+#root {
+  height: 100%;
+  margin: 0;
+  padding: 0;
+}
+
+body {
+  background-color: var(--pf-bg);
+  color: var(--pf-text);
+  font-family: 'Pixelify Sans', sans-serif;
+  -webkit-font-smoothing: none;
+  image-rendering: pixelated;
+  overflow-x: hidden;
+}
+
+.font-digits {
+  font-family: 'Press Start 2P', monospace;
+  letter-spacing: 0.04em;
+}
+
+.pixel-panel {
+  background-color: var(--pf-surface);
+  border: 2px solid var(--pf-border);
+  box-shadow: 3px 3px 0 0 var(--pf-shadow);
+}
+
+.pixel-panel-alt {
+  background-color: var(--pf-bg-alt);
+  border: 2px solid var(--pf-border);
+  box-shadow: 3px 3px 0 0 var(--pf-shadow);
+}
+
+.pixel-btn {
+  border: 2px solid var(--pf-border);
+  box-shadow: 2px 2px 0 0 var(--pf-shadow);
+  transition: transform 70ms steps(2), box-shadow 70ms steps(2), background-color 70ms steps(2);
+  cursor: pointer;
+}
+
+.pixel-btn:hover:not(:disabled) {
+  transform: translate(-1px, -1px);
+  box-shadow: 3px 3px 0 0 var(--pf-shadow);
+}
+
+.pixel-btn:active:not(:disabled) {
+  transform: translate(2px, 2px);
+  box-shadow: 0 0 0 0 var(--pf-shadow);
+}
+
+.pixel-btn:disabled {
+  opacity: 0.55;
+  cursor: not-allowed;
+}
+
+.pixel-input {
+  background-color: var(--pf-bg);
+  color: var(--pf-text);
+  border: 2px solid var(--pf-border);
+  outline: none;
+}
+
+.pixel-input:focus {
+  box-shadow: 2px 2px 0 0 var(--pf-accent);
+}
+
+canvas.pixel-canvas {
+  image-rendering: pixelated;
+  image-rendering: crisp-edges;
+}
+
+::-webkit-scrollbar {
+  width: 8px;
+  height: 8px;
+}
+
+::-webkit-scrollbar-track {
+  background: var(--pf-bg-alt);
+  border-left: 2px solid var(--pf-border);
+}
+
+::-webkit-scrollbar-thumb {
+  background: var(--pf-secondary);
+  border: 1px solid var(--pf-border);
+}

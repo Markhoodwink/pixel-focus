@@ -1,0 +1,41 @@
+import { contextBridge, ipcRenderer } from 'electron';
+import { DistractionAction, LocalDesktopConfig, SyncMutation } from '@pixel-focus/shared';
+import {
+  AppSnapshot,
+  DistractionAlert,
+  IPC_CHANNELS,
+  PixelFocusBridge,
+  WindowAction,
+} from './ipcChannels.js';
+
+const bridge: PixelFocusBridge = {
+  getSnapshot: () => ipcRenderer.invoke(IPC_CHANNELS.GET_SNAPSHOT),
+  dispatchMutation: (mutation: SyncMutation) =>
+    ipcRenderer.invoke(IPC_CHANNELS.DISPATCH_MUTATION, mutation),
+  updateLocalConfig: (patch: Partial<LocalDesktopConfig>) =>
+    ipcRenderer.invoke(IPC_CHANNELS.UPDATE_LOCAL_CONFIG, patch),
+  syncNow: () => ipcRenderer.invoke(IPC_CHANNELS.SYNC_NOW),
+  windowAction: (action: WindowAction) =>
+    ipcRenderer.invoke(IPC_CHANNELS.WINDOW_ACTION, action),
+  resolveDistraction: (action: DistractionAction) =>
+    ipcRenderer.invoke(IPC_CHANNELS.RESOLVE_DISTRACTION, action),
+  onSnapshotUpdated: (listener: (snapshot: AppSnapshot) => void) => {
+    const handler = (_event: Electron.IpcRendererEvent, snapshot: AppSnapshot) => {
+      listener(snapshot);
+    };
+    ipcRenderer.on(IPC_CHANNELS.SNAPSHOT_UPDATED, handler);
+    return () => ipcRenderer.removeListener(IPC_CHANNELS.SNAPSHOT_UPDATED, handler);
+  },
+  onDistractionAlert: (listener: (alert: DistractionAlert | null) => void) => {
+    const handler = (
+      _event: Electron.IpcRendererEvent,
+      alert: DistractionAlert | null,
+    ) => {
+      listener(alert);
+    };
+    ipcRenderer.on(IPC_CHANNELS.DISTRACTION_ALERT, handler);
+    return () => ipcRenderer.removeListener(IPC_CHANNELS.DISTRACTION_ALERT, handler);
+  },
+};
+
+contextBridge.exposeInMainWorld('pixelFocus', bridge);

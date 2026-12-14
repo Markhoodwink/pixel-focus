@@ -1,0 +1,359 @@
+import React, { useEffect, useState } from 'react';
+import {
+  APP_VERSION,
+  DistractionMatchTarget,
+  DistractionRule,
+  SyncConnectionStatus,
+  THEME_LIST,
+} from '@pixel-focus/shared';
+import { CHANGELOG } from '../changelog';
+import {
+  PixelBadge,
+  PixelButton,
+  PixelCard,
+  PixelToggle,
+  SchemeToggleButton,
+} from '../components/PixelUI';
+import { usePixelFocus } from '../hooks/usePixelFocus';
+
+interface SettingsViewProps {
+  controller: ReturnType<typeof usePixelFocus>;
+}
+
+const SYNC_STATUS_LABEL: Record<
+  SyncConnectionStatus,
+  { text: string; tone: 'success' | 'warning' | 'accent' | 'neutral' }
+> = {
+  connected: { text: 'Подключено (Live)', tone: 'success' },
+  connecting: { text: 'Подключение...', tone: 'warning' },
+  disconnected: { text: 'Офлайн', tone: 'neutral' },
+  auth_error: { text: 'Ошибка токена (401)', tone: 'accent' },
+  error: { text: 'Нет связи', tone: 'warning' },
+};
+
+const MATCH_TARGET_LABEL: Record<DistractionMatchTarget, string> = {
+  process: 'Процесс (.exe)',
+  title: 'Заголовок окна',
+  both: 'Процесс или заголовок',
+};
+
+export const SettingsView: React.FC<SettingsViewProps> = ({ controller }) => {
+  const { state, localConfig, syncStatus, syncError, pendingCount } = controller.snapshot;
+  const { settings } = state;
+
+  const [serverUrl, setServerUrl] = useState(localConfig.serverUrl);
+  const [syncToken, setSyncToken] = useState(localConfig.syncToken);
+  const [syncSavedMsg, setSyncSavedMsg] = useState<string | null>(null);
+
+  const [newRuleLabel, setNewRuleLabel] = useState('');
+  const [newRulePattern, setNewRulePattern] = useState('');
+  const [newRuleTarget, setNewRuleTarget] = useState<DistractionMatchTarget>('process');
+  const [ruleError, setRuleError] = useState<string | null>(null);
+
+  useEffect(() => {
+    setServerUrl(localConfig.serverUrl);
+    setSyncToken(localConfig.syncToken);
+  }, [localConfig.serverUrl, localConfig.syncToken]);
+
+  const handleSaveSync = async (e: React.FormEvent) => {
+    e.preventDefault();
+    await controller.updateLocalConfig({
+      serverUrl: serverUrl.trim(),
+      syncToken: syncToken.trim(),
+    });
+    setSyncSavedMsg('Настройки синхронизации сохранены.');
+    window.setTimeout(() => setSyncSavedMsg(null), 2500);
+  };
+
+  const handleAddRule = async (e: React.FormEvent) => {
+    e.preventDefault();
+    const pattern = newRulePattern.trim();
+    if (!pattern) {
+      setRuleError('Укажите ключевое слово или имя процесса.');
+      return;
+    }
+    const label = newRuleLabel.trim() || pattern;
+    const rule: DistractionRule = {
+      id: `rule-${Date.now()}`,
+      label,
+      pattern,
+      matchTarget: newRuleTarget,
+      enabled: true,
+    };
+    await controller.updateDistractionRules([...settings.distractionRules, rule]);
+    setNewRuleLabel('');
+    setNewRulePattern('');
+    setRuleError(null);
+  };
+
+  const handleToggleRule = async (ruleId: string) => {
+    const next = settings.distractionRules.map((r) =>
+      r.id === ruleId ? { ...r, enabled: !r.enabled } : r,
+    );
+    await controller.updateDistractionRules(next);
+  };
+
+  const handleDeleteRule = async (ruleId: string) => {
+    const next = settings.distractionRules.filter((r) => r.id !== ruleId);
+    await controller.updateDistractionRules(next);
+  };
+
+  const statusMeta = SYNC_STATUS_LABEL[syncStatus];
+
+  return (
+    <div className="space-y-4">
+      <PixelCard alt className="p-4">
+        <div className="mb-3 flex items-center justify-between gap-2">
+          <div>
+            <h3 className="text-sm font-bold">Пиксельная тема и оформление</h3>
+            <p className="text-xs" style={{ color: 'var(--pf-text-muted)' }}>
+              Выберите сцену и переключите светлую или тёмную палитру.
+            </p>
+          </div>
+          <SchemeToggleButton
+            colorScheme={settings.colorScheme}
+            onToggle={() => void controller.toggleColorScheme()}
+          />
+        </div>
+
+        <div className="grid gap-3 sm:grid-cols-2">
+          {THEME_LIST.map((theme) => {
+            const active = settings.themeId === theme.id;
+            return (
+              <button
+                key={theme.id}
+                type="button"
+                onClick={() => void controller.updateSettings({ themeId: theme.id })}
+                className="pixel-btn flex flex-col items-start gap-2 p-3 text-left"
+                style={{
+                  backgroundColor: active ? 'var(--pf-surface)' : 'var(--pf-bg)',
+                  color: 'var(--pf-text)',
+                }}
+              >
+                <div className="flex w-full items-center justify-between gap-2">
+                  <span className="text-sm font-bold">{theme.name}</span>
+                  {active ? <PixelBadge tone="accent">Выбрана</PixelBadge> : null}
+                </div>
+                <p className="text-xs" style={{ color: 'var(--pf-text-muted)' }}>
+                  {theme.description}
+                </p>
+                <div className="flex gap-1.5">
+                  {theme.swatches.map((hex) => (
+                    <span
+                      key={hex}
+                      className="inline-block h-4 w-4 border"
+                      style={{ borderColor: 'var(--pf-border)', backgroundColor: hex }}
+                    />
+                  ))}
+                </div>
+              </button>
+            );
+          })}
+        </div>
+
+        <div className="mt-3 border-t-2 pt-3" style={{ borderColor: 'var(--pf-border)' }}>
+          <PixelToggle
+            checked={localConfig.autostart}
+            onChange={(checked) => void controller.updateLocalConfig({ autostart: checked })}
+            label="Автозапуск с Windows"
+            description="Запускать PixelFocus автоматически в системном трее при входе в систему."
+          />
+        </div>
+      </PixelCard>
+
+      <PixelCard alt className="p-4">
+        <h3 className="mb-1 text-sm font-bold">Список отвлечений (анти-деградация)</h3>
+        <p className="mb-3 text-xs" style={{ color: 'var(--pf-text-muted)' }}>
+          Во время активной фокус-сессии PixelFocus отслеживает активное окно Windows и мягко
+          напоминает вернуться к задаче.
+        </p>
+
+        <div className="space-y-2 border-b-2 pb-3" style={{ borderColor: 'var(--pf-border)' }}>
+          <PixelToggle
+            checked={settings.antiDistractionEnabled}
+            onChange={(checked) =>
+              void controller.updateSettings({ antiDistractionEnabled: checked })
+            }
+            label="Включить защиту от отвлечений"
+            description="Наблюдатель работает только во время активного фокуса (раз в 1.5 сек)."
+          />
+          <PixelToggle
+            checked={settings.minimizeOnReturn}
+            onChange={(checked) =>
+              void controller.updateSettings({ minimizeOnReturn: checked })
+            }
+            label="Сворачивать отвлекающее окно при возврате"
+            description="При нажатии «Вернуться к делу» автоматически сворачивать окно."
+          />
+          <div className="flex items-center justify-between py-1">
+            <div>
+              <div className="text-sm font-bold">Отсрочка напоминания (мин)</div>
+              <div className="text-xs" style={{ color: 'var(--pf-text-muted)' }}>
+                Сколько минут не тревожить после кнопки «Ещё N мин».
+              </div>
+            </div>
+            <input
+              type="number"
+              min={1}
+              max={60}
+              aria-label="Минуты отсрочки"
+              value={settings.snoozeMinutes}
+              onChange={(e) =>
+                void controller.updateSettings({
+                  snoozeMinutes: Math.max(1, Math.min(60, Number(e.target.value) || 5)),
+                })
+              }
+              className="pixel-input w-20 px-2 py-1 text-center text-sm font-bold"
+            />
+          </div>
+        </div>
+
+        <div className="mt-3 space-y-2">
+          {settings.distractionRules.map((rule) => (
+            <div
+              key={rule.id}
+              className="flex flex-wrap items-center justify-between gap-2 border-2 px-2.5 py-1.5"
+              style={{ borderColor: 'var(--pf-border)', backgroundColor: 'var(--pf-bg)' }}
+            >
+              <div className="flex items-center gap-2">
+                <input
+                  type="checkbox"
+                  checked={rule.enabled}
+                  onChange={() => void handleToggleRule(rule.id)}
+                  aria-label={`Включить правило ${rule.label}`}
+                />
+                <span className="text-xs font-bold">{rule.label}</span>
+                <span className="text-xs" style={{ color: 'var(--pf-text-muted)' }}>
+                  ({rule.pattern} · {MATCH_TARGET_LABEL[rule.matchTarget]})
+                </span>
+              </div>
+              <PixelButton
+                size="sm"
+                variant="danger"
+                onClick={() => void handleDeleteRule(rule.id)}
+              >
+                Удалить
+              </PixelButton>
+            </div>
+          ))}
+        </div>
+
+        <form onSubmit={(e) => void handleAddRule(e)} className="mt-3 grid gap-2 sm:grid-cols-4">
+          <input
+            type="text"
+            value={newRuleLabel}
+            onChange={(e) => setNewRuleLabel(e.target.value)}
+            placeholder="Название (напр. Reddit)"
+            className="pixel-input px-2 py-1 text-xs font-bold"
+          />
+          <input
+            type="text"
+            value={newRulePattern}
+            onChange={(e) => setNewRulePattern(e.target.value)}
+            placeholder="Ключевое слово / процесс"
+            className="pixel-input px-2 py-1 text-xs font-bold"
+          />
+          <select
+            aria-label="Где искать совпадение"
+            value={newRuleTarget}
+            onChange={(e) => setNewRuleTarget(e.target.value as DistractionMatchTarget)}
+            className="pixel-input px-2 py-1 text-xs font-bold"
+          >
+            <option value="process">Процесс (.exe)</option>
+            <option value="title">Заголовок окна</option>
+            <option value="both">Процесс или заголовок</option>
+          </select>
+          <PixelButton type="submit" size="sm" variant="primary">
+            + Добавить правило
+          </PixelButton>
+        </form>
+        {ruleError ? (
+          <div className="mt-1 text-xs font-bold" style={{ color: 'var(--pf-danger)' }}>
+            {ruleError}
+          </div>
+        ) : null}
+      </PixelCard>
+
+      <PixelCard alt className="p-4">
+        <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
+          <div>
+            <h3 className="text-sm font-bold">Синхронизация с сервером</h3>
+            <p className="text-xs" style={{ color: 'var(--pf-text-muted)' }}>
+              Неотправленных событий в очереди: {pendingCount}
+            </p>
+          </div>
+          <PixelBadge tone={statusMeta.tone}>{statusMeta.text}</PixelBadge>
+        </div>
+
+        <form onSubmit={(e) => void handleSaveSync(e)} className="space-y-2.5">
+          <div>
+            <label className="mb-1 block text-xs font-bold" htmlFor="sync-server-url">
+              Адрес сервера
+            </label>
+            <input
+              id="sync-server-url"
+              type="url"
+              value={serverUrl}
+              onChange={(e) => setServerUrl(e.target.value)}
+              placeholder="https://focus.mark-kun.ru"
+              className="pixel-input w-full px-2.5 py-1.5 text-xs font-bold"
+            />
+          </div>
+
+          <div>
+            <label className="mb-1 block text-xs font-bold" htmlFor="sync-token-input">
+              Токен синхронизации (SYNC_TOKEN)
+            </label>
+            <input
+              id="sync-token-input"
+              type="password"
+              value={syncToken}
+              onChange={(e) => setSyncToken(e.target.value)}
+              placeholder="Введите ваш секретный токен"
+              className="pixel-input w-full px-2.5 py-1.5 text-xs font-bold"
+            />
+          </div>
+
+          {syncError ? (
+            <div className="text-xs font-bold" style={{ color: 'var(--pf-warning)' }}>
+              {syncError}
+            </div>
+          ) : null}
+          {syncSavedMsg ? (
+            <div className="text-xs font-bold" style={{ color: 'var(--pf-success)' }}>
+              {syncSavedMsg}
+            </div>
+          ) : null}
+
+          <div className="flex flex-wrap gap-2 pt-1">
+            <PixelButton type="submit" size="sm" variant="secondary">
+              Сохранить настройки
+            </PixelButton>
+            <PixelButton size="sm" variant="primary" onClick={() => void controller.syncNow()}>
+              Синхронизировать сейчас
+            </PixelButton>
+          </div>
+        </form>
+      </PixelCard>
+
+      <PixelCard alt className="p-4">
+        <div className="mb-2 flex items-center justify-between">
+          <h3 className="text-sm font-bold">О программе PixelFocus</h3>
+          <PixelBadge tone="secondary">v{APP_VERSION}</PixelBadge>
+        </div>
+        {CHANGELOG.map((entry) => (
+          <div key={entry.version} className="space-y-1">
+            <div className="text-xs font-bold">
+              Версия {entry.version} ({entry.date}) — {entry.title}
+            </div>
+            <ul className="list-disc space-y-1 pl-4 text-xs" style={{ color: 'var(--pf-text-muted)' }}>
+              {entry.items.map((item) => (
+                <li key={item}>{item}</li>
+              ))}
+            </ul>
+          </div>
+        ))}
+      </PixelCard>
+    </div>
+  );
+};

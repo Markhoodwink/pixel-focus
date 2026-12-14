@@ -1,0 +1,290 @@
+import React, { useEffect, useMemo, useState } from 'react';
+import {
+  computeActiveElapsedSec,
+  computeFocusStats,
+  computeRemainingSec,
+  TimerKind,
+} from '@pixel-focus/shared';
+import { ModeFormModal } from '../components/ModeFormModal';
+import { PixelIcon } from '../components/PixelIcons';
+import {
+  PixelBadge,
+  PixelButton,
+  PixelCard,
+  SchemeToggleButton,
+} from '../components/PixelUI';
+import { PixelScene } from '../components/scenes/PixelScene';
+import { usePixelFocus } from '../hooks/usePixelFocus';
+import { formatClock, formatDurationRu } from '../utils/formatters';
+
+interface PopoverViewProps {
+  controller: ReturnType<typeof usePixelFocus>;
+}
+
+export const PopoverView: React.FC<PopoverViewProps> = ({ controller }) => {
+  const { snapshot, nowMs } = controller;
+  const { activeSession, modes, sessions, distractionEvents, settings } = snapshot.state;
+
+  const [selectedModeId, setSelectedModeId] = useState<string>('');
+  const [timerKind, setTimerKind] = useState<TimerKind>('timer');
+  const [durationMinutes, setDurationMinutes] = useState<number>(25);
+  const [modalOpen, setModalOpen] = useState(false);
+
+  useEffect(() => {
+    if (modes.length === 0) {
+      setSelectedModeId('');
+      return;
+    }
+    const found = modes.find((m) => m.id === selectedModeId) ?? modes[0];
+    if (found && found.id !== selectedModeId) {
+      setSelectedModeId(found.id);
+      setTimerKind(found.defaultTimerKind);
+      setDurationMinutes(found.defaultDurationMinutes);
+    }
+  }, [modes, selectedModeId]);
+
+  const selectedMode = useMemo(
+    () => modes.find((m) => m.id === selectedModeId) ?? modes[0] ?? null,
+    [modes, selectedModeId],
+  );
+
+  const stats = useMemo(
+    () => computeFocusStats(sessions, distractionEvents, modes, new Date(nowMs)),
+    [sessions, distractionEvents, modes, nowMs],
+  );
+
+  const activeElapsed = activeSession ? computeActiveElapsedSec(activeSession, nowMs) : 0;
+  const activeRemaining = activeSession ? computeRemainingSec(activeSession, nowMs) : null;
+  const displaySeconds = activeSession
+    ? activeSession.timerKind === 'timer'
+      ? (activeRemaining ?? 0)
+      : activeElapsed
+    : timerKind === 'timer'
+      ? durationMinutes * 60
+      : 0;
+
+  const statusBadge = !activeSession ? (
+    <PixelBadge tone="neutral">Ожидание</PixelBadge>
+  ) : activeSession.status === 'running' ? (
+    <PixelBadge tone="accent">В фокусе</PixelBadge>
+  ) : (
+    <PixelBadge tone="warning">Пауза</PixelBadge>
+  );
+
+  const handleSelectMode = (modeId: string) => {
+    const mode = modes.find((m) => m.id === modeId);
+    if (!mode) return;
+    setSelectedModeId(mode.id);
+    setTimerKind(mode.defaultTimerKind);
+    setDurationMinutes(mode.defaultDurationMinutes);
+  };
+
+  return (
+    <div className="flex h-full flex-col justify-between p-3">
+      <div className="space-y-2.5">
+        <div className="flex items-center justify-between gap-2">
+          <div className="flex items-center gap-2">
+            <span className="font-digits text-xs font-bold">PixelFocus</span>
+            {statusBadge}
+          </div>
+          <div className="flex items-center gap-1.5">
+            <PixelButton
+              size="sm"
+              variant={snapshot.localConfig.popoverPinned ? 'secondary' : 'neutral'}
+              onClick={() => void controller.windowAction('toggle-popover-pin')}
+              title={
+                snapshot.localConfig.popoverPinned
+                  ? 'Открепить мини-окно'
+                  : 'Закрепить мини-окно поверх окон'
+              }
+            >
+              {snapshot.localConfig.popoverPinned ? 'Закреп.' : 'Пин'}
+            </PixelButton>
+            <SchemeToggleButton
+              colorScheme={settings.colorScheme}
+              onToggle={() => void controller.toggleColorScheme()}
+              compact
+            />
+          </div>
+        </div>
+
+        <PixelScene
+          themeId={settings.themeId}
+          colorScheme={settings.colorScheme}
+          isActive={activeSession?.status === 'running'}
+          compact
+        />
+
+        {modes.length === 0 && !activeSession ? (
+          <PixelCard className="p-3 text-center">
+            <div className="mb-1 text-sm font-bold">Пока нет ни одного режима</div>
+            <div className="mb-2.5 text-xs" style={{ color: 'var(--pf-text-muted)' }}>
+              Создайте свой первый режим для учёбы или работы.
+            </div>
+            <PixelButton variant="primary" size="sm" onClick={() => setModalOpen(true)}>
+              + Создать режим
+            </PixelButton>
+          </PixelCard>
+        ) : (
+          <PixelCard className="p-2.5">
+            {activeSession ? (
+              <div className="mb-2 flex items-center justify-between gap-2">
+                <div className="flex items-center gap-1.5 text-sm font-bold">
+                  <PixelIcon id={activeSession.modeIcon} size={16} />
+                  <span className="truncate">{activeSession.modeName}</span>
+                </div>
+                <span className="text-xs" style={{ color: 'var(--pf-text-muted)' }}>
+                  {activeSession.timerKind === 'timer' ? 'Таймер' : 'Секундомер'}
+                </span>
+              </div>
+            ) : (
+              <div className="mb-2 space-y-1.5">
+                <div className="flex items-center gap-1.5">
+                  <select
+                    aria-label="Выбор режима"
+                    value={selectedMode?.id ?? ''}
+                    onChange={(e) => handleSelectMode(e.target.value)}
+                    className="pixel-input min-w-0 flex-1 px-2 py-1 text-xs font-bold"
+                  >
+                    {modes.map((m) => (
+                      <option key={m.id} value={m.id}>
+                        {m.name}
+                      </option>
+                    ))}
+                  </select>
+                  <PixelButton size="sm" onClick={() => setModalOpen(true)} title="Новый режим">
+                    +
+                  </PixelButton>
+                </div>
+                <div className="flex items-center justify-between gap-1.5">
+                  <div className="flex gap-1">
+                    <PixelButton
+                      size="sm"
+                      variant={timerKind === 'timer' ? 'secondary' : 'neutral'}
+                      onClick={() => setTimerKind('timer')}
+                    >
+                      Таймер
+                    </PixelButton>
+                    <PixelButton
+                      size="sm"
+                      variant={timerKind === 'stopwatch' ? 'secondary' : 'neutral'}
+                      onClick={() => setTimerKind('stopwatch')}
+                    >
+                      Секундомер
+                    </PixelButton>
+                  </div>
+                  {timerKind === 'timer' ? (
+                    <div className="flex items-center gap-1">
+                      <input
+                        type="number"
+                        min={1}
+                        max={480}
+                        aria-label="Минуты таймера"
+                        value={durationMinutes}
+                        onChange={(e) =>
+                          setDurationMinutes(Math.max(1, Number(e.target.value) || 1))
+                        }
+                        className="pixel-input w-14 px-1.5 py-0.5 text-center text-xs font-bold"
+                      />
+                      <span className="text-xs">м</span>
+                    </div>
+                  ) : null}
+                </div>
+              </div>
+            )}
+
+            <div className="my-2 text-center font-digits text-2xl">
+              {formatClock(displaySeconds)}
+            </div>
+
+            {!activeSession ? (
+              <PixelButton
+                variant="primary"
+                className="w-full"
+                disabled={!selectedMode}
+                onClick={() => {
+                  if (selectedMode) {
+                    void controller.startSession(selectedMode, timerKind, durationMinutes);
+                  }
+                }}
+              >
+                Начать фокус
+              </PixelButton>
+            ) : (
+              <div className="grid grid-cols-3 gap-1.5">
+                {activeSession.status === 'running' ? (
+                  <PixelButton
+                    size="sm"
+                    variant="secondary"
+                    onClick={() => void controller.pauseSession(activeSession.id, activeElapsed)}
+                  >
+                    Пауза
+                  </PixelButton>
+                ) : (
+                  <PixelButton
+                    size="sm"
+                    variant="primary"
+                    onClick={() => void controller.resumeSession(activeSession.id)}
+                  >
+                    Далее
+                  </PixelButton>
+                )}
+                <PixelButton
+                  size="sm"
+                  variant="neutral"
+                  disabled={activeElapsed < 60}
+                  title={
+                    activeElapsed < 60
+                      ? 'Завершить досрочно можно после 1 минуты'
+                      : 'Засчитать текущее время'
+                  }
+                  onClick={() =>
+                    void controller.finishSession(
+                      activeSession.id,
+                      activeElapsed,
+                      'completed_early',
+                    )
+                  }
+                >
+                  Завершить
+                </PixelButton>
+                <PixelButton
+                  size="sm"
+                  variant="danger"
+                  onClick={() => void controller.cancelSession(activeSession.id, activeElapsed)}
+                >
+                  Сброс
+                </PixelButton>
+              </div>
+            )}
+          </PixelCard>
+        )}
+      </div>
+
+      <div className="flex items-center justify-between gap-2 pt-1">
+        <div className="text-xs font-bold" style={{ color: 'var(--pf-text-muted)' }}>
+          Сегодня: {formatDurationRu(stats.todaySec)}
+        </div>
+        <PixelButton
+          size="sm"
+          variant="secondary"
+          onClick={() => void controller.windowAction('open-main')}
+        >
+          Открыть полностью
+        </PixelButton>
+      </div>
+
+      <ModeFormModal
+        open={modalOpen}
+        editingMode={null}
+        onClose={() => setModalOpen(false)}
+        onSave={async (data) => {
+          const created = await controller.createMode(data);
+          setSelectedModeId(created.id);
+          setTimerKind(created.defaultTimerKind);
+          setDurationMinutes(created.defaultDurationMinutes);
+        }}
+      />
+    </div>
+  );
+};

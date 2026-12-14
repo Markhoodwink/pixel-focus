@@ -1,0 +1,181 @@
+import { describe, expect, it } from 'vitest';
+import {
+  applyMutation,
+  applyMutations,
+  computeActiveElapsedSec,
+  computeRemainingSec,
+  createInitialSyncState,
+  FocusMode,
+  SyncMutation,
+} from '../index.js';
+
+describe('shared reducer & session helpers', () => {
+  it('starts with zero hardcoded modes and light new-year defaults', () => {
+    const state = createInitialSyncState('2026-12-14T10:00:00.000Z');
+    expect(state.modes).toEqual([]);
+    expect(state.activeSession).toBeNull();
+    expect(state.settings.themeId).toBe('new-year');
+    expect(state.settings.colorScheme).toBe('light');
+  });
+
+  it('creates, updates, reorders, and deletes modes idempotently', () => {
+    let state = createInitialSyncState('2026-12-14T10:00:00.000Z');
+    const mode1: FocusMode = {
+      id: 'm1',
+      name: 'Алгоритмы',
+      icon: 'code',
+      defaultTimerKind: 'timer',
+      defaultDurationMinutes: 45,
+      order: 0,
+      createdAt: '2026-12-14T10:01:00.000Z',
+      updatedAt: '2026-12-14T10:01:00.000Z',
+    };
+    const mode2: FocusMode = {
+      id: 'm2',
+      name: 'Английский',
+      icon: 'book',
+      defaultTimerKind: 'stopwatch',
+      defaultDurationMinutes: 25,
+      order: 1,
+      createdAt: '2026-12-14T10:02:00.000Z',
+      updatedAt: '2026-12-14T10:02:00.000Z',
+    };
+
+    const batch: SyncMutation[] = [
+      { id: 'mut-1', timestamp: '2026-12-14T10:01:00.000Z', clientId: 'c1', type: 'mode:create', payload: { mode: mode1 } },
+      { id: 'mut-2', timestamp: '2026-12-14T10:02:00.000Z', clientId: 'c1', type: 'mode:create', payload: { mode: mode2 } },
+      {
+        id: 'mut-3',
+        timestamp: '2026-12-14T10:03:00.000Z',
+        clientId: 'c1',
+        type: 'mode:update',
+        payload: {
+          id: 'm1',
+          name: 'Структуры данных',
+          icon: 'lightning',
+          defaultTimerKind: 'timer',
+          defaultDurationMinutes: 50,
+        },
+      },
+      {
+        id: 'mut-4',
+        timestamp: '2026-12-14T10:04:00.000Z',
+        clientId: 'c1',
+        type: 'mode:reorder',
+        payload: { orderedIds: ['m2', 'm1'] },
+      },
+    ];
+
+    const res1 = applyMutations(state, batch);
+    state = res1.state;
+    expect(res1.appliedIds).toHaveLength(4);
+    expect(state.modes.map((m) => m.id)).toEqual(['m2', 'm1']);
+    expect(state.modes[1].name).toBe('Структуры данных');
+
+    // Replaying the same mutation IDs must be a no-op
+    const resReplay = applyMutations(state, batch);
+    expect(resReplay.appliedIds).toEqual([]);
+    expect(resReplay.state).toEqual(state);
+
+    const resDelete = applyMutation(state, {
+      id: 'mut-5',
+      timestamp: '2026-12-14T10:05:00.000Z',
+      clientId: 'c1',
+      type: 'mode:delete',
+      payload: { id: 'm2' },
+    });
+    expect(resDelete.state.modes.map((m) => m.id)).toEqual(['m1']);
+    expect(resDelete.state.modes[0].order).toBe(0);
+  });
+
+  it('tracks active session lifecycle, elapsed/remaining time, and distractions', () => {
+    let state = createInitialSyncState('2026-12-14T10:00:00.000Z');
+    state = applyMutations(state, [
+      {
+        id: 's1',
+        timestamp: '2026-12-14T10:00:00.000Z',
+        clientId: 'c1',
+        type: 'session:start',
+        payload: {
+          session: {
+            id: 'sess-1',
+            modeId: 'm1',
+            modeName: 'Математика',
+            modeIcon: 'flask',
+            timerKind: 'timer',
+            targetDurationSec: 1500,
+            status: 'running',
+            startedAt: '2026-12-14T10:00:00.000Z',
+            lastResumedAt: '2026-12-14T10:00:00.000Z',
+            accumulatedElapsedSec: 0,
+            resistedDistractions: 0,
+            snoozedDistractions: 0,
+          },
+        },
+      },
+    ]).state;
+
+    expect(
+      computeActiveElapsedSec(state.activeSession!, Date.parse('2026-12-14T10:05:00.000Z')),
+    ).toBe(300);
+    expect(
+      computeRemainingSec(state.activeSession!, Date.parse('2026-12-14T10:05:00.000Z')),
+    ).toBe(1200);
+
+    state = applyMutations(state, [
+      {
+        id: 's2',
+        timestamp: '2026-12-14T10:05:00.000Z',
+        clientId: 'c1',
+        type: 'distraction:log',
+        payload: {
+          event: {
+            id: 'evt-1',
+            sessionId: 'sess-1',
+            ruleId: 'rule-telegram',
+            ruleLabel: 'Telegram',
+            processName: 'Telegram.exe',
+            windowTitle: 'Telegram',
+            action: 'resisted',
+            occurredAt: '2026-12-14T10:05:00.000Z',
+          },
+        },
+      },
+      {
+        id: 's3',
+        timestamp: '2026-12-14T10:06:00.000Z',
+        clientId: 'c1',
+        type: 'session:pause',
+        payload: {
+          sessionId: 'sess-1',
+          elapsedSec: 360,
+          pausedAt: '2026-12-14T10:06:00.000Z',
+        },
+      },
+    ]).state;
+
+    expect(state.activeSession?.status).toBe('paused');
+    expect(state.activeSession?.resistedDistractions).toBe(1);
+    expect(computeActiveElapsedSec(state.activeSession!)).toBe(360);
+
+    state = applyMutations(state, [
+      {
+        id: 's4',
+        timestamp: '2026-12-14T10:15:00.000Z',
+        clientId: 'c1',
+        type: 'session:finish',
+        payload: {
+          sessionId: 'sess-1',
+          endedAt: '2026-12-14T10:15:00.000Z',
+          elapsedSec: 900,
+          status: 'completed_early',
+        },
+      },
+    ]).state;
+
+    expect(state.activeSession).toBeNull();
+    expect(state.sessions).toHaveLength(1);
+    expect(state.sessions[0].status).toBe('completed_early');
+    expect(state.sessions[0].resistedDistractions).toBe(1);
+  });
+});

@@ -1,0 +1,59 @@
+{
+  "name": "@pixel-focus/desktop",
+  "version": "0.1.0",
+  "description": "PixelFocus — настольное приложение трекинга фокуса с пиксельным треем и защитой от отвлечений",
+  "main": "dist-electron/main.cjs",
+  "scripts": {
+    "dev:renderer": "vite",
+    "build:electron": "node scripts/build-electron.mjs",
+    "build:renderer": "vite build",
+    "build": "node scripts/build-all.mjs",
+    "pack:win": "node scripts/build-all.mjs --pack",
+    "dist:win": "electron-builder --win portable",
+    "typecheck": "node scripts/typecheck-all.mjs",
+    "test": "vitest run"
+  },
+  "dependencies": {
+    "@fontsource/pixelify-sans": "^5.2.5",
+    "@fontsource/press-start-2p": "^5.2.5",
+    "@pixel-focus/shared": "*",
+    "react": "^19.0.0",
+    "react-dom": "^19.0.0",
+    "ws": "^8.18.1"
+  },
+  "devDependencies": {
+    "@testing-library/react": "^16.2.0",
+    "@types/react": "^19.0.10",
+    "@types/react-dom": "^19.0.4",
+    "@types/ws": "^8.5.14",
+    "@vitejs/plugin-react": "^4.3.4",
+    "autoprefixer": "^10.4.21",
+    "electron": "^35.0.2",
+    "electron-builder": "^25.1.8",
+    "esbuild": "^0.25.1",
+    "jsdom": "^26.0.0",
+    "postcss": "^8.5.3",
+    "tailwindcss": "^3.4.17",
+    "typescript": "^5.8.2",
+    "vite": "^6.2.2",
+    "vitest": "^3.0.9"
+  },
+  "build": {
+    "appId": "ru.markkun.pixelfocus",
+    "productName": "PixelFocus",
+    "directories": {
+      "output": "release"
+    },
+    "files": [
+      "dist/**/*",
+      "dist-electron/**/*",
+      "package.json"
+    ],
+    "win": {
+      "target": [
+        "portable",
+        "dir"
+      ]
+    }
+  }
+}

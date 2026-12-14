@@ -1,0 +1,68 @@
+name: CI & Deploy PixelFocus
+
+on:
+  push:
+    branches:
+      - main
+  workflow_dispatch:
+
+jobs:
+  verify-and-deploy:
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Setup Node.js 22
+        uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+          cache: 'npm'
+
+      - name: Install dependencies
+        run: npm ci
+
+      - name: Run tests
+        run: npm test
+
+      - name: Typecheck workspaces
+        run: npm run typecheck
+
+      - name: Lint workspaces
+        run: npm run lint
+
+      - name: Build shared and server
+        run: |
+          npm run build --workspace=@pixel-focus/shared
+          npm run build --workspace=@pixel-focus/server
+
+      - name: Deploy to VPS via SSH
+        uses: appleboy/ssh-action@v1.2.0
+        with:
+          host: ${{ secrets.VPS_HOST }}
+          username: ${{ secrets.VPS_USER }}
+          key: ${{ secrets.VPS_SSH_KEY }}
+          script: /usr/local/bin/update-focus
+
+      - name: Verify VPS health endpoint
+        run: |
+          for i in 1 2 3 4 5; do
+            if curl -fsS https://focus.mark-kun.ru/api/health | grep -q '"ok":true'; then
+              echo "Health check passed"
+              exit 0
+            fi
+            sleep 3
+          done
+          echo "Health check failed"
+          exit 1
+
+      - name: Notify success via ntfy
+        if: success()
+        run: |
+          curl -fsS -H "Title: PixelFocus деплой" -d "Деплой PixelFocus на VPS прошёл успешно, https://focus.mark-kun.ru/api/health отвечает." https://ntfy.sh/agent_work
+
+      - name: Notify failure via ntfy
+        if: failure()
+        run: |
+          curl -fsS -H "Title: Ошибка деплоя PixelFocus" -H "Priority: high" -d "Сборка или деплой PixelFocus завершились ошибкой на ветке main." https://ntfy.sh/agent_work

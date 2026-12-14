@@ -1,0 +1,310 @@
+import { useCallback, useEffect, useState } from 'react';
+import {
+  applyMutation,
+  createDefaultLocalConfig,
+  createInitialSyncState,
+  DistractionAction,
+  DistractionRule,
+  FocusMode,
+  LocalDesktopConfig,
+  PixelIconId,
+  SyncedSettings,
+  SyncMutation,
+  TimerKind,
+  toPublicSyncState,
+} from '@pixel-focus/shared';
+import type { AppSnapshot, WindowAction } from '../../electron/ipcChannels';
+
+function createFallbackSnapshot(): AppSnapshot {
+  const initial = createInitialSyncState();
+  return {
+    state: toPublicSyncState(initial),
+    localConfig: createDefaultLocalConfig(),
+    syncStatus: 'disconnected',
+    syncError: null,
+    pendingCount: 0,
+    clientId: 'web-preview',
+    activeAlert: null,
+  };
+}
+
+function makeUuid(): string {
+  if (typeof crypto !== 'undefined' && typeof crypto.randomUUID === 'function') {
+    return crypto.randomUUID();
+  }
+  return `pf-${Date.now()}-${Math.random().toString(16).slice(2)}`;
+}
+
+export function usePixelFocus() {
+  const [snapshot, setSnapshot] = useState<AppSnapshot>(() => createFallbackSnapshot());
+  const [nowMs, setNowMs] = useState<number>(() => Date.now());
+
+  useEffect(() => {
+    const timer = window.setInterval(() => setNowMs(Date.now()), 500);
+    return () => window.clearInterval(timer);
+  }, []);
+
+  useEffect(() => {
+    const bridge = window.pixelFocus;
+    if (!bridge) {
+      return;
+    }
+
+    let mounted = true;
+    void bridge.getSnapshot().then((snap) => {
+      if (mounted) setSnapshot(snap);
+    });
+
+    const unsubSnap = bridge.onSnapshotUpdated((snap) => {
+      if (mounted) setSnapshot(snap);
+    });
+    const unsubAlert = bridge.onDistractionAlert((alert) => {
+      if (mounted) {
+        setSnapshot((prev) => ({ ...prev, activeAlert: alert }));
+      }
+    });
+
+    return () => {
+      mounted = false;
+      unsubSnap();
+      unsubAlert();
+    };
+  }, []);
+
+  const dispatchMutation = useCallback(
+    async (
+      type: SyncMutation['type'],
+      payload: SyncMutation['payload'],
+    ): Promise<void> => {
+      const mutation = {
+        id: makeUuid(),
+        timestamp: new Date().toISOString(),
+        clientId: snapshot.clientId,
+        type,
+        payload,
+      } as SyncMutation;
+
+      const bridge = window.pixelFocus;
+      if (bridge) {
+        const updated = await bridge.dispatchMutation(mutation);
+        setSnapshot(updated);
+        return;
+      }
+
+      setSnapshot((prev) => {
+        const res = applyMutation(
+          { ...prev.state, appliedMutationIds: [] },
+          mutation,
+        );
+        return { ...prev, state: toPublicSyncState(res.state) };
+      });
+    },
+    [snapshot.clientId],
+  );
+
+  const createMode = useCallback(
+    async (input: {
+      name: string;
+      icon: PixelIconId;
+      defaultTimerKind: TimerKind;
+      defaultDurationMinutes: number;
+    }) => {
+      const now = new Date().toISOString();
+      const mode: FocusMode = {
+        id: makeUuid(),
+        name: input.name.trim(),
+        icon: input.icon,
+        defaultTimerKind: input.defaultTimerKind,
+        defaultDurationMinutes: Math.max(1, Math.min(480, Math.round(input.defaultDurationMinutes))),
+        order: snapshot.state.modes.length,
+        createdAt: now,
+        updatedAt: now,
+      };
+      await dispatchMutation('mode:create', { mode });
+      return mode;
+    },
+    [dispatchMutation, snapshot.state.modes.length],
+  );
+
+  const updateMode = useCallback(
+    async (input: {
+      id: string;
+      name: string;
+      icon: PixelIconId;
+      defaultTimerKind: TimerKind;
+      defaultDurationMinutes: number;
+    }) => {
+      await dispatchMutation('mode:update', {
+        id: input.id,
+        name: input.name.trim(),
+        icon: input.icon,
+        defaultTimerKind: input.defaultTimerKind,
+        defaultDurationMinutes: Math.max(1, Math.min(480, Math.round(input.defaultDurationMinutes))),
+      });
+    },
+    [dispatchMutation],
+  );
+
+  const reorderModes = useCallback(
+    async (orderedIds: string[]) => {
+      await dispatchMutation('mode:reorder', { orderedIds });
+    },
+    [dispatchMutation],
+  );
+
+  const deleteMode = useCallback(
+    async (id: string) => {
+      await dispatchMutation('mode:delete', { id });
+    },
+    [dispatchMutation],
+  );
+
+  const startSession = useCallback(
+    async (
+      mode: FocusMode,
+      timerKind: TimerKind,
+      durationMinutes: number,
+    ) => {
+      const now = new Date().toISOString();
+      const clampedMins = Math.max(1, Math.min(480, Math.round(durationMinutes)));
+      await dispatchMutation('session:start', {
+        session: {
+          id: makeUuid(),
+          modeId: mode.id,
+          modeName: mode.name,
+          modeIcon: mode.icon,
+          timerKind,
+          targetDurationSec: timerKind === 'timer' ? clampedMins * 60 : null,
+          status: 'running',
+          startedAt: now,
+          lastResumedAt: now,
+          accumulatedElapsedSec: 0,
+          resistedDistractions: 0,
+          snoozedDistractions: 0,
+        },
+      });
+    },
+    [dispatchMutation],
+  );
+
+  const pauseSession = useCallback(
+    async (sessionId: string, elapsedSec: number) => {
+      await dispatchMutation('session:pause', {
+        sessionId,
+        elapsedSec,
+        pausedAt: new Date().toISOString(),
+      });
+    },
+    [dispatchMutation],
+  );
+
+  const resumeSession = useCallback(
+    async (sessionId: string) => {
+      await dispatchMutation('session:resume', {
+        sessionId,
+        resumedAt: new Date().toISOString(),
+      });
+    },
+    [dispatchMutation],
+  );
+
+  const finishSession = useCallback(
+    async (
+      sessionId: string,
+      elapsedSec: number,
+      status: 'completed' | 'completed_early' | 'broken',
+    ) => {
+      await dispatchMutation('session:finish', {
+        sessionId,
+        endedAt: new Date().toISOString(),
+        elapsedSec,
+        status,
+        hadBrokenDistraction: status === 'broken',
+      });
+    },
+    [dispatchMutation],
+  );
+
+  const cancelSession = useCallback(
+    async (sessionId: string, elapsedSec: number) => {
+      await dispatchMutation('session:cancel', {
+        sessionId,
+        endedAt: new Date().toISOString(),
+        elapsedSec,
+      });
+    },
+    [dispatchMutation],
+  );
+
+  const updateSettings = useCallback(
+    async (patch: Partial<Omit<SyncedSettings, 'updatedAt'>>) => {
+      await dispatchMutation('settings:update', {
+        ...patch,
+        updatedAt: new Date().toISOString(),
+      });
+    },
+    [dispatchMutation],
+  );
+
+  const toggleColorScheme = useCallback(async () => {
+    const next = snapshot.state.settings.colorScheme === 'light' ? 'dark' : 'light';
+    await updateSettings({ colorScheme: next });
+  }, [snapshot.state.settings.colorScheme, updateSettings]);
+
+  const updateLocalConfig = useCallback(async (patch: Partial<LocalDesktopConfig>) => {
+    const bridge = window.pixelFocus;
+    if (bridge) {
+      const updated = await bridge.updateLocalConfig(patch);
+      setSnapshot(updated);
+      return;
+    }
+    setSnapshot((prev) => ({
+      ...prev,
+      localConfig: { ...prev.localConfig, ...patch },
+    }));
+  }, []);
+
+  const syncNow = useCallback(async () => {
+    const bridge = window.pixelFocus;
+    if (bridge) {
+      const updated = await bridge.syncNow();
+      setSnapshot(updated);
+    }
+  }, []);
+
+  const windowAction = useCallback(async (action: WindowAction) => {
+    await window.pixelFocus?.windowAction(action);
+  }, []);
+
+  const resolveDistraction = useCallback(async (action: DistractionAction) => {
+    await window.pixelFocus?.resolveDistraction(action);
+  }, []);
+
+  const updateDistractionRules = useCallback(
+    async (rules: DistractionRule[]) => {
+      await updateSettings({ distractionRules: rules });
+    },
+    [updateSettings],
+  );
+
+  return {
+    snapshot,
+    nowMs,
+    createMode,
+    updateMode,
+    reorderModes,
+    deleteMode,
+    startSession,
+    pauseSession,
+    resumeSession,
+    finishSession,
+    cancelSession,
+    updateSettings,
+    toggleColorScheme,
+    updateLocalConfig,
+    syncNow,
+    windowAction,
+    resolveDistraction,
+    updateDistractionRules,
+  };
+}
