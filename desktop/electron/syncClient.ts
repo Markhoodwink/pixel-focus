@@ -229,7 +229,7 @@ export class DesktopSyncClient {
       if (ws.readyState === WebSocket.OPEN) {
         ws.send(JSON.stringify({ type: 'ping', ts: Date.now() }));
       }
-    }, 25000);
+    }, 30000);
   }
 
   private stopPing(): void {

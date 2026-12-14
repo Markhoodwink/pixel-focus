@@ -11,11 +11,20 @@ export interface WatcherStatusInfo {
   error: string | null;
 }
 
+export const RESET_LAST_COMMAND = 'RESET_LAST\n';
+
 export function formatMinimizeCommand(hwnd: number): string | null {
   if (!Number.isFinite(hwnd) || Math.trunc(hwnd) <= 0) {
     return null;
   }
   return `MINIMIZE ${Math.trunc(hwnd)}\n`;
+}
+
+export function formatCloseTabCommand(hwnd: number): string | null {
+  if (!Number.isFinite(hwnd) || Math.trunc(hwnd) <= 0) {
+    return null;
+  }
+  return `CLOSE_TAB ${Math.trunc(hwnd)}\n`;
 }
 
 export function buildForegroundSignature(info: ForegroundWindowInfo): string {
@@ -116,10 +125,22 @@ public struct PF_RECT {
 public static class PfWin32 {
   private const int DWMWA_EXTENDED_FRAME_BOUNDS = 9;
   private const int SW_MINIMIZE = 6;
+  private const byte VK_CONTROL = 0x11;
+  private const byte VK_W = 0x57;
+  private const uint KEYEVENTF_KEYUP = 0x0002;
   private static readonly ConcurrentQueue<string> CommandQueue = new ConcurrentQueue<string>();
 
   [DllImport("user32.dll")]
   public static extern IntPtr GetForegroundWindow();
+
+  [DllImport("user32.dll")]
+  public static extern bool SetForegroundWindow(IntPtr hWnd);
+
+  [DllImport("user32.dll")]
+  public static extern bool IsIconic(IntPtr hWnd);
+
+  [DllImport("user32.dll")]
+  public static extern void keybd_event(byte bVk, byte bScan, uint dwFlags, UIntPtr dwExtraInfo);
 
   [DllImport("user32.dll", CharSet = CharSet.Unicode)]
   public static extern int GetWindowText(IntPtr hWnd, StringBuilder text, int count);
@@ -181,17 +202,44 @@ public static class PfWin32 {
     }
   }
 
-  public static void DrainCommands() {
+  private static void CloseTab(IntPtr targetHwnd) {
+    if (targetHwnd == IntPtr.Zero || IsIconic(targetHwnd)) {
+      return;
+    }
+    SetForegroundWindow(targetHwnd);
+    Thread.Sleep(60);
+    if (GetForegroundWindow() != targetHwnd) {
+      return;
+    }
+    keybd_event(VK_CONTROL, 0, 0, UIntPtr.Zero);
+    keybd_event(VK_W, 0, 0, UIntPtr.Zero);
+    keybd_event(VK_W, 0, KEYEVENTF_KEYUP, UIntPtr.Zero);
+    keybd_event(VK_CONTROL, 0, KEYEVENTF_KEYUP, UIntPtr.Zero);
+  }
+
+  public static bool DrainCommands() {
+    bool resetNeeded = false;
     string cmd;
     while (CommandQueue.TryDequeue(out cmd)) {
-      if (cmd.StartsWith("MINIMIZE ", StringComparison.OrdinalIgnoreCase)) {
+      if (string.Equals(cmd, "RESET_LAST", StringComparison.OrdinalIgnoreCase)) {
+        resetNeeded = true;
+      } else if (cmd.StartsWith("MINIMIZE ", StringComparison.OrdinalIgnoreCase)) {
         string arg = cmd.Substring(9).Trim();
         long hVal;
         if (long.TryParse(arg, out hVal) && hVal > 0) {
           ShowWindow(new IntPtr(hVal), SW_MINIMIZE);
+          resetNeeded = true;
+        }
+      } else if (cmd.StartsWith("CLOSE_TAB ", StringComparison.OrdinalIgnoreCase)) {
+        string arg = cmd.Substring(10).Trim();
+        long hVal;
+        if (long.TryParse(arg, out hVal) && hVal > 0) {
+          CloseTab(new IntPtr(hVal));
+          resetNeeded = true;
         }
       }
     }
+    return resetNeeded;
   }
 }
 "@
@@ -209,9 +257,13 @@ $lastSig = ""
 
 while ($true) {
   try {
-    [PfWin32]::DrainCommands()
+    if ([PfWin32]::DrainCommands()) {
+      $lastSig = ""
+    }
     $hwnd = [PfWin32]::GetForegroundWindow()
-    if ($hwnd -ne [IntPtr]::Zero) {
+    if ($hwnd -eq [IntPtr]::Zero) {
+      $lastSig = ""
+    } else {
       $hwndVal = $hwnd.ToInt64()
       $sb = New-Object System.Text.StringBuilder 512
       [void][PfWin32]::GetWindowText($hwnd, $sb, $sb.Capacity)
@@ -455,12 +507,29 @@ export class WindowsForegroundWatcher {
     }
   }
 
+  resetLastSignature(): void {
+    this.lastSignature = '';
+    if (
+      process.platform === 'win32' &&
+      this.child &&
+      this.child.stdin.writable &&
+      !this.child.stdin.destroyed
+    ) {
+      try {
+        this.child.stdin.write(RESET_LAST_COMMAND);
+      } catch {
+        // ignore closed stdin
+      }
+    }
+  }
+
   minimizeWindow(hwnd: number): void {
     const command = formatMinimizeCommand(hwnd);
     if (process.platform !== 'win32' || !command) {
       return;
     }
 
+    this.lastSignature = '';
     if (this.child && this.child.stdin.writable && !this.child.stdin.destroyed) {
       try {
         this.child.stdin.write(command);
@@ -481,6 +550,59 @@ public static class PfWinMin {
 }
 "@
 [void][PfWinMin]::ShowWindow([IntPtr]${Math.trunc(hwnd)}, 6)
+`;
+    const encoded = Buffer.from(script, 'utf16le').toString('base64');
+    spawn(
+      'powershell.exe',
+      ['-NoProfile', '-NonInteractive', '-WindowStyle', 'Hidden', '-EncodedCommand', encoded],
+      { windowsHide: true, stdio: 'ignore' },
+    );
+  }
+
+  closeTab(hwnd: number): void {
+    const command = formatCloseTabCommand(hwnd);
+    if (process.platform !== 'win32' || !command) {
+      return;
+    }
+
+    this.lastSignature = '';
+    if (this.child && this.child.stdin.writable && !this.child.stdin.destroyed) {
+      try {
+        this.child.stdin.write(command);
+        return;
+      } catch {
+        // fall through to one-shot fallback
+      }
+    }
+
+    const script = `
+$ProgressPreference = 'SilentlyContinue'
+Add-Type @"
+using System;
+using System.Threading;
+using System.Runtime.InteropServices;
+public static class PfWinCloseTab {
+  [DllImport("user32.dll")]
+  public static extern IntPtr GetForegroundWindow();
+  [DllImport("user32.dll")]
+  public static extern bool SetForegroundWindow(IntPtr hWnd);
+  [DllImport("user32.dll")]
+  public static extern bool IsIconic(IntPtr hWnd);
+  [DllImport("user32.dll")]
+  public static extern void keybd_event(byte bVk, byte bScan, uint dwFlags, UIntPtr dwExtraInfo);
+  public static void Run(IntPtr target) {
+    if (target == IntPtr.Zero || IsIconic(target)) return;
+    SetForegroundWindow(target);
+    Thread.Sleep(60);
+    if (GetForegroundWindow() != target) return;
+    keybd_event(0x11, 0, 0, UIntPtr.Zero);
+    keybd_event(0x57, 0, 0, UIntPtr.Zero);
+    keybd_event(0x57, 0, 0x0002, UIntPtr.Zero);
+    keybd_event(0x11, 0, 0x0002, UIntPtr.Zero);
+  }
+}
+"@
+[PfWinCloseTab]::Run([IntPtr]${Math.trunc(hwnd)})
 `;
     const encoded = Buffer.from(script, 'utf16le').toString('base64');
     spawn(

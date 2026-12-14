@@ -359,9 +359,51 @@ export const NewYearScene: React.FC<SceneProps> = ({
       tick += 1;
     };
 
+    const FRAME_INTERVAL_MS = 84; // ~12 FPS retro pixel-art pacing
+    let rafId: number | null = null;
+    let lastFrameTime = 0;
+
+    const step = (timestamp: number) => {
+      if (document.hidden) {
+        rafId = null;
+        return;
+      }
+      if (lastFrameTime === 0 || timestamp - lastFrameTime >= FRAME_INTERVAL_MS) {
+        lastFrameTime = timestamp;
+        drawFrame();
+      }
+      rafId = window.requestAnimationFrame(step);
+    };
+
+    const startLoop = () => {
+      if (rafId === null && !document.hidden) {
+        lastFrameTime = 0;
+        rafId = window.requestAnimationFrame(step);
+      }
+    };
+
+    const stopLoop = () => {
+      if (rafId !== null) {
+        window.cancelAnimationFrame(rafId);
+        rafId = null;
+      }
+    };
+
+    const handleVisibilityChange = () => {
+      if (document.hidden) {
+        stopLoop();
+      } else {
+        startLoop();
+      }
+    };
+
     drawFrame();
-    const timer = window.setInterval(drawFrame, 120);
-    return () => window.clearInterval(timer);
+    startLoop();
+    document.addEventListener('visibilitychange', handleVisibilityChange);
+    return () => {
+      stopLoop();
+      document.removeEventListener('visibilitychange', handleVisibilityChange);
+    };
   }, [colorScheme, isActive, compact]);
 
   return (

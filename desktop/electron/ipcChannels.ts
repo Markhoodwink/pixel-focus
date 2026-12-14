@@ -29,9 +29,12 @@ export interface DistractionAlert {
   hwnd: number;
   bounds?: WindowBounds | null;
   isMaximized?: boolean;
+  isBrowserTab?: boolean;
   snoozeMinutes: number;
   isPreview?: boolean;
 }
+
+export type DistractionResolveMode = 'minimize' | 'close-tab';
 
 export interface AppSnapshot {
   state: PublicSyncState;
@@ -57,7 +60,10 @@ export interface PixelFocusBridge {
   updateLocalConfig: (patch: Partial<LocalDesktopConfig>) => Promise<AppSnapshot>;
   syncNow: () => Promise<AppSnapshot>;
   windowAction: (action: WindowAction) => Promise<void>;
-  resolveDistraction: (action: DistractionAction) => Promise<void>;
+  resolveDistraction: (
+    action: DistractionAction,
+    mode?: DistractionResolveMode,
+  ) => Promise<void>;
   onSnapshotUpdated: (listener: (snapshot: AppSnapshot) => void) => () => void;
   onDistractionAlert: (listener: (alert: DistractionAlert | null) => void) => () => void;
 }

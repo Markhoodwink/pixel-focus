@@ -26,6 +26,7 @@ export const OverlayView: React.FC<OverlayViewProps> = ({ controller }) => {
     : 0;
 
   const isPreview = Boolean(activeAlert?.isPreview);
+  const isBrowserTab = Boolean(activeAlert?.isBrowserTab);
 
   return (
     <div
@@ -84,15 +85,50 @@ export const OverlayView: React.FC<OverlayViewProps> = ({ controller }) => {
                 Закрыть проверку
               </PixelButton>
             </div>
+          ) : isBrowserTab ? (
+            <div className="grid grid-cols-1 gap-2.5 sm:grid-cols-2">
+              <PixelButton
+                size="md"
+                variant="primary"
+                className="w-full text-[16px]"
+                onClick={() => void controller.resolveDistraction('resisted', 'close-tab')}
+              >
+                Закрыть вкладку
+              </PixelButton>
+              <PixelButton
+                size="md"
+                variant="secondary"
+                className="w-full text-[16px]"
+                onClick={() => void controller.resolveDistraction('resisted', 'minimize')}
+              >
+                Свернуть браузер
+              </PixelButton>
+              <PixelButton
+                size="md"
+                variant="secondary"
+                className="w-full text-[16px]"
+                onClick={() => void controller.resolveDistraction('snoozed')}
+              >
+                Ещё {snoozeMinutes} мин
+              </PixelButton>
+              <PixelButton
+                size="md"
+                variant="danger"
+                className="w-full text-[16px]"
+                onClick={() => void controller.resolveDistraction('broken')}
+              >
+                Завершить фокус
+              </PixelButton>
+            </div>
           ) : (
             <div className="grid grid-cols-1 gap-2.5 sm:grid-cols-3">
               <PixelButton
                 size="md"
                 variant="primary"
                 className="w-full text-[16px]"
-                onClick={() => void controller.resolveDistraction('resisted')}
+                onClick={() => void controller.resolveDistraction('resisted', 'minimize')}
               >
-                Вернуться к делу
+                Свернуть окно
               </PixelButton>
               <PixelButton
                 size="md"

@@ -11,6 +11,7 @@ import {
 import { DistractionController } from './distractionController.js';
 import {
   AppSnapshot,
+  DistractionResolveMode,
   IPC_CHANNELS,
   WindowAction,
 } from './ipcChannels.js';
@@ -29,6 +30,7 @@ let tray: Tray | null = null;
 let tickInterval: NodeJS.Timeout | null = null;
 
 let lastTrayState: TrayVisualState | null = null;
+let lastTrayMenuKey = '';
 
 function buildSnapshot(): AppSnapshot {
   const syncInfo = syncClient.getStatus();
@@ -69,8 +71,26 @@ function applyAutostartSetting(enabled: boolean): void {
 
 function rebuildTrayMenu(): void {
   if (!tray) return;
+  const active = store.getState().activeSession;
   const { autostart } = store.getLocalConfig();
+  const statusLabel = !active
+    ? 'Режим покоя (минимум нагрузки)'
+    : active.status === 'running'
+      ? `Фокус: ${active.modeName}`
+      : `Пауза: ${active.modeName}`;
+
+  const menuKey = `${statusLabel}|${autostart}`;
+  if (menuKey === lastTrayMenuKey) {
+    return;
+  }
+  lastTrayMenuKey = menuKey;
+
   const menu = Menu.buildFromTemplate([
+    {
+      label: statusLabel,
+      enabled: false,
+    },
+    { type: 'separator' },
     {
       label: 'Открыть мини-окно',
       click: () => {
@@ -122,8 +142,22 @@ function updateTrayPresentation(): void {
   tray.setToolTip(formatTrayTooltip(active));
 }
 
+function syncTickInterval(): void {
+  const isRunning = store.getState().activeSession?.status === 'running';
+  if (isRunning && !tickInterval) {
+    tickInterval = setInterval(() => {
+      checkCountdownAutoComplete();
+      updateTrayPresentation();
+    }, 1000);
+  } else if (!isRunning && tickInterval) {
+    clearInterval(tickInterval);
+    tickInterval = null;
+  }
+}
+
 function syncRuntimeEffects(): void {
   distractionController.syncRuntimeState(store.getState());
+  syncTickInterval();
   updateTrayPresentation();
   rebuildTrayMenu();
 }
@@ -215,8 +249,8 @@ function registerIpc(): void {
 
   ipcMain.handle(
     IPC_CHANNELS.RESOLVE_DISTRACTION,
-    (_event, action: DistractionAction) => {
-      distractionController.resolveDistraction(action, store.getState());
+    (_event, action: DistractionAction, mode?: DistractionResolveMode) => {
+      distractionController.resolveDistraction(action, store.getState(), Date.now(), mode);
     },
   );
 }
@@ -276,11 +310,6 @@ if (!gotSingleInstanceLock) {
     registerIpc();
     syncRuntimeEffects();
     syncClient.start();
-
-    tickInterval = setInterval(() => {
-      checkCountdownAutoComplete();
-      updateTrayPresentation();
-    }, 1000);
 
     // Показываем главное окно при первом запуске (если не свернуто в автозапуск)
     if (!process.argv.includes('--hidden')) {

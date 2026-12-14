@@ -23,6 +23,19 @@ export interface SelfWindowContext {
 
 const SELF_PROCESS_NAMES = new Set(['pixelfocus', 'pixelfocus.exe']);
 
+const BROWSER_PROCESS_NAMES = new Set([
+  'firefox',
+  'chrome',
+  'msedge',
+  'browser',
+  'opera',
+  'brave',
+  'vivaldi',
+  'arc',
+  'waterfox',
+  'zen',
+]);
+
 const PROCESS_ALIASES: Readonly<Record<string, ReadonlyArray<string>>> = {
   telegram: ['telegram', 'ayugram', 'kotatogram'],
 };
@@ -36,6 +49,34 @@ const TITLE_ALIASES: Readonly<Record<string, ReadonlyArray<string>>> = {
 function stripExe(value: string): string {
   const lower = value.trim().toLowerCase();
   return lower.endsWith('.exe') ? lower.slice(0, -4) : lower;
+}
+
+export function isBrowserProcess(processName: string): boolean {
+  const normalized = stripExe(processName);
+  return normalized.length > 0 && BROWSER_PROCESS_NAMES.has(normalized);
+}
+
+export function isBrowserTabDistraction(
+  info: ForegroundWindowInfo,
+  rule: DistractionRule,
+): boolean {
+  if (!isBrowserProcess(info.processName)) {
+    return false;
+  }
+  const pattern = rule.pattern.trim();
+  if (!pattern) {
+    return false;
+  }
+  if (rule.matchTarget === 'title') {
+    return matchesTitle(info.windowTitle, pattern);
+  }
+  if (rule.matchTarget === 'both') {
+    return (
+      matchesTitle(info.windowTitle, pattern) &&
+      !matchesProcess(info.processName, pattern)
+    );
+  }
+  return false;
 }
 
 function hasOwnHwnd(

@@ -13,7 +13,11 @@ import {
   TimerKind,
   toPublicSyncState,
 } from '@pixel-focus/shared';
-import type { AppSnapshot, WindowAction } from '../../electron/ipcChannels';
+import type {
+  AppSnapshot,
+  DistractionResolveMode,
+  WindowAction,
+} from '../../electron/ipcChannels';
 
 function createFallbackSnapshot(): AppSnapshot {
   const initial = createInitialSyncState();
@@ -40,10 +44,44 @@ export function usePixelFocus() {
   const [snapshot, setSnapshot] = useState<AppSnapshot>(() => createFallbackSnapshot());
   const [nowMs, setNowMs] = useState<number>(() => Date.now());
 
+  const isSessionRunning = snapshot.state.activeSession?.status === 'running';
+
   useEffect(() => {
-    const timer = window.setInterval(() => setNowMs(Date.now()), 500);
-    return () => window.clearInterval(timer);
-  }, []);
+    if (!isSessionRunning) {
+      return;
+    }
+
+    let timer: number | null = null;
+
+    const stopTick = () => {
+      if (timer !== null) {
+        window.clearInterval(timer);
+        timer = null;
+      }
+    };
+
+    const startTick = () => {
+      if (timer === null && !document.hidden) {
+        setNowMs(Date.now());
+        timer = window.setInterval(() => setNowMs(Date.now()), 1000);
+      }
+    };
+
+    const handleVisibilityChange = () => {
+      if (document.hidden) {
+        stopTick();
+      } else {
+        startTick();
+      }
+    };
+
+    startTick();
+    document.addEventListener('visibilitychange', handleVisibilityChange);
+    return () => {
+      stopTick();
+      document.removeEventListener('visibilitychange', handleVisibilityChange);
+    };
+  }, [isSessionRunning]);
 
   useEffect(() => {
     const bridge = window.pixelFocus;
@@ -277,9 +315,12 @@ export function usePixelFocus() {
     await window.pixelFocus?.windowAction(action);
   }, []);
 
-  const resolveDistraction = useCallback(async (action: DistractionAction) => {
-    await window.pixelFocus?.resolveDistraction(action);
-  }, []);
+  const resolveDistraction = useCallback(
+    async (action: DistractionAction, mode?: DistractionResolveMode) => {
+      await window.pixelFocus?.resolveDistraction(action, mode);
+    },
+    [],
+  );
 
   const updateDistractionRules = useCallback(
     async (rules: DistractionRule[]) => {

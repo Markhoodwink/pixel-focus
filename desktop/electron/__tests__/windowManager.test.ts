@@ -1,11 +1,94 @@
-import { describe, expect, it, vi } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
+
+const { createdWindows, MockBrowserWindow } = vi.hoisted(() => {
+  const list: Array<{
+    options: Record<string, unknown>;
+    visible: boolean;
+    destroyed: boolean;
+    listeners: Map<string, Array<(...args: unknown[]) => void>>;
+    emit: (event: string, ...args: unknown[]) => void;
+    hide: ReturnType<typeof vi.fn>;
+    destroy: ReturnType<typeof vi.fn>;
+  }> = [];
+
+  class MockWin {
+    options: Record<string, unknown>;
+    visible = false;
+    destroyed = false;
+    listeners = new Map<string, Array<(...args: unknown[]) => void>>();
+
+    constructor(options: Record<string, unknown>) {
+      this.options = options;
+      list.push(this);
+    }
+
+    on(event: string, cb: (...args: unknown[]) => void) {
+      const arr = this.listeners.get(event) ?? [];
+      arr.push(cb);
+      this.listeners.set(event, arr);
+      return this;
+    }
+
+    once(event: string, cb: (...args: unknown[]) => void) {
+      return this.on(event, cb);
+    }
+
+    emit(event: string, ...args: unknown[]) {
+      for (const cb of this.listeners.get(event) ?? []) {
+        cb(...args);
+      }
+    }
+
+    isDestroyed = vi.fn(() => this.destroyed);
+    isMinimized = vi.fn(() => false);
+    isVisible = vi.fn(() => this.visible);
+    restore = vi.fn();
+    show = vi.fn(() => {
+      this.visible = true;
+    });
+    hide = vi.fn(() => {
+      this.visible = false;
+    });
+    focus = vi.fn();
+    destroy = vi.fn(() => {
+      this.visible = false;
+      this.destroyed = true;
+      this.emit('closed');
+    });
+    loadFile = vi.fn().mockResolvedValue(undefined);
+    loadURL = vi.fn().mockResolvedValue(undefined);
+    setBounds = vi.fn();
+    setResizable = vi.fn();
+    setAlwaysOnTop = vi.fn();
+    moveTop = vi.fn();
+    getNativeWindowHandle = vi.fn(() => Buffer.alloc(8));
+    webContents = { send: vi.fn() };
+  }
+
+  return { createdWindows: list, MockBrowserWindow: MockWin };
+});
 
 vi.mock('electron', () => ({
-  BrowserWindow: vi.fn(),
-  screen: {},
+  BrowserWindow: MockBrowserWindow,
+  screen: {
+    getCursorScreenPoint: vi.fn(() => ({ x: 500, y: 500 })),
+    getDisplayNearestPoint: vi.fn(() => ({
+      workArea: { x: 0, y: 0, width: 1920, height: 1040 },
+    })),
+    getDisplayMatching: vi.fn(() => ({
+      workArea: { x: 0, y: 0, width: 1920, height: 1040 },
+    })),
+    screenToDipRect: vi.fn((_win, rect) => rect),
+  },
 }));
 
-import { OVERLAY_MIN_HEIGHT, OVERLAY_MIN_WIDTH, resolveOverlayTargetBounds } from '../windowManager.js';
+import {
+  OVERLAY_MIN_HEIGHT,
+  OVERLAY_MIN_WIDTH,
+  POPOVER_IDLE_DESTROY_MS,
+  resolveOverlayTargetBounds,
+  WindowManager,
+} from '../windowManager.js';
 
 describe('resolveOverlayTargetBounds', () => {
   const workArea = { x: 0, y: 0, width: 1920, height: 1040 };
@@ -68,5 +151,77 @@ describe('resolveOverlayTargetBounds', () => {
         workArea,
       }),
     ).toEqual(workArea);
+  });
+});
+
+describe('WindowManager zero-load lifecycle disposal', () => {
+  afterEach(() => {
+    createdWindows.length = 0;
+    vi.useRealTimers();
+  });
+
+  it('destroys main window on close-to-tray instead of preventing close, and enables backgroundThrottling', () => {
+    const manager = new WindowManager();
+    manager.showMainWindow();
+    expect(manager.hasMainWindow()).toBe(true);
+    expect(createdWindows).toHaveLength(1);
+
+    const mainWin = createdWindows[0];
+    expect((mainWin.options.webPreferences as Record<string, unknown>)?.backgroundThrottling).toBe(true);
+    // Should NOT register a 'close' listener that blocks closing to tray
+    expect(mainWin.listeners.get('close')).toBeUndefined();
+
+    // Closing the window destroys it and clears reference
+    mainWin.destroy();
+    expect(manager.hasMainWindow()).toBe(false);
+
+    // Reopening creates a fresh main window on demand
+    manager.showMainWindow();
+    expect(manager.hasMainWindow()).toBe(true);
+    expect(createdWindows).toHaveLength(2);
+  });
+
+  it('creates overlay lazily and destroys it completely when session stops', () => {
+    const manager = new WindowManager();
+    expect(manager.hasOverlayWindow()).toBe(false);
+
+    manager.showOverlay({ bounds: null, isMaximized: true });
+    expect(manager.hasOverlayWindow()).toBe(true);
+    const overlayWin = createdWindows[0];
+    expect((overlayWin.options.webPreferences as Record<string, unknown>)?.backgroundThrottling).toBe(true);
+
+    manager.destroyOverlay();
+    expect(overlayWin.destroy).toHaveBeenCalledTimes(1);
+    expect(manager.hasOverlayWindow()).toBe(false);
+  });
+
+  it('destroys popover after 20s idle when hidden, and cancels disposal if reopened in time', () => {
+    vi.useFakeTimers();
+    const manager = new WindowManager();
+    const fakeTray = {
+      getBounds: () => ({ x: 1800, y: 1040, width: 24, height: 24 }),
+    } as unknown as import('electron').Tray;
+
+    manager.showPopover(fakeTray);
+    expect(manager.hasPopoverWindow()).toBe(true);
+    const popWin = createdWindows[0];
+
+    // Blur hides popover and starts 20s timer
+    popWin.emit('blur');
+    expect(popWin.hide).toHaveBeenCalledTimes(1);
+
+    // Reopening before 20s cancels destruction
+    vi.advanceTimersByTime(POPOVER_IDLE_DESTROY_MS - 1000);
+    expect(popWin.destroy).not.toHaveBeenCalled();
+    manager.showPopover(fakeTray);
+    vi.advanceTimersByTime(POPOVER_IDLE_DESTROY_MS + 1000);
+    expect(popWin.destroy).not.toHaveBeenCalled();
+    expect(manager.hasPopoverWindow()).toBe(true);
+
+    // Hiding again and waiting full 20s destroys popover renderer
+    manager.hidePopover();
+    vi.advanceTimersByTime(POPOVER_IDLE_DESTROY_MS);
+    expect(popWin.destroy).toHaveBeenCalledTimes(1);
+    expect(manager.hasPopoverWindow()).toBe(false);
   });
 });

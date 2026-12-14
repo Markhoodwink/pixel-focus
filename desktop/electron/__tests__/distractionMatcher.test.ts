@@ -1,6 +1,11 @@
 import { describe, expect, it } from 'vitest';
 import { DistractionRule } from '@pixel-focus/shared';
-import { isSelfWindow, matchDistractionRule } from '../distractionMatcher.js';
+import {
+  isBrowserProcess,
+  isBrowserTabDistraction,
+  isSelfWindow,
+  matchDistractionRule,
+} from '../distractionMatcher.js';
 
 describe('distractionMatcher', () => {
   const rules: DistractionRule[] = [
@@ -123,5 +128,28 @@ describe('distractionMatcher', () => {
       2000,
     );
     expect(snoozedMatch).toBeNull();
+  });
+
+  it('detects browser tabs (firefox, chrome, msedge, browser/Yandex) vs standalone desktop apps', () => {
+    const ytRule = rules[1];
+    const tgRule = rules[0];
+
+    for (const proc of ['firefox.exe', 'chrome', 'msedge.exe', 'browser', 'opera', 'brave', 'vivaldi', 'arc', 'waterfox', 'zen']) {
+      expect(isBrowserProcess(proc)).toBe(true);
+      expect(
+        isBrowserTabDistraction(
+          { processName: proc, windowTitle: 'Музыка — YouTube', hwnd: 100 },
+          ytRule,
+        ),
+      ).toBe(true);
+    }
+
+    expect(isBrowserProcess('Telegram.exe')).toBe(false);
+    expect(
+      isBrowserTabDistraction(
+        { processName: 'Telegram.exe', windowTitle: 'Telegram', hwnd: 101 },
+        tgRule,
+      ),
+    ).toBe(false);
   });
 });

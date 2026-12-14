@@ -4,6 +4,7 @@ import type { WindowBounds } from './distractionMatcher.js';
 
 export const POPOVER_WIDTH = 340;
 export const POPOVER_HEIGHT = 460;
+export const POPOVER_IDLE_DESTROY_MS = 20_000;
 export const OVERLAY_MIN_WIDTH = 520;
 export const OVERLAY_MIN_HEIGHT = 340;
 
@@ -101,15 +102,62 @@ export class WindowManager {
   private mainWin: BrowserWindow | null = null;
   private popoverWin: BrowserWindow | null = null;
   private overlayWin: BrowserWindow | null = null;
+  private popoverIdleTimer: NodeJS.Timeout | null = null;
   private isQuitting = false;
   private popoverPinned = false;
 
   setQuitting(quitting: boolean): void {
     this.isQuitting = quitting;
+    if (quitting) {
+      this.clearPopoverDisposeTimer();
+    }
   }
 
   setPopoverPinned(pinned: boolean): void {
     this.popoverPinned = pinned;
+  }
+
+  hasMainWindow(): boolean {
+    return Boolean(this.mainWin && !this.mainWin.isDestroyed());
+  }
+
+  hasPopoverWindow(): boolean {
+    return Boolean(this.popoverWin && !this.popoverWin.isDestroyed());
+  }
+
+  hasOverlayWindow(): boolean {
+    return Boolean(this.overlayWin && !this.overlayWin.isDestroyed());
+  }
+
+  private clearPopoverDisposeTimer(): void {
+    if (this.popoverIdleTimer) {
+      clearTimeout(this.popoverIdleTimer);
+      this.popoverIdleTimer = null;
+    }
+  }
+
+  private schedulePopoverDispose(): void {
+    if (this.isQuitting) {
+      return;
+    }
+    this.clearPopoverDisposeTimer();
+    this.popoverIdleTimer = setTimeout(() => {
+      this.popoverIdleTimer = null;
+      if (this.popoverWin && !this.popoverWin.isDestroyed() && !this.popoverWin.isVisible()) {
+        this.destroyPopover();
+      }
+    }, POPOVER_IDLE_DESTROY_MS);
+  }
+
+  destroyPopover(): void {
+    this.clearPopoverDisposeTimer();
+    if (this.popoverWin && !this.popoverWin.isDestroyed()) {
+      const target = this.popoverWin;
+      this.popoverWin = null;
+      target.destroy();
+    } else {
+      this.popoverWin = null;
+    }
   }
 
   private getPreloadPath(): string {
@@ -149,19 +197,13 @@ export class WindowManager {
         preload: this.getPreloadPath(),
         contextIsolation: true,
         nodeIntegration: false,
+        backgroundThrottling: true,
       },
     });
 
     win.once('ready-to-show', () => {
       win.show();
       win.focus();
-    });
-
-    win.on('close', (event) => {
-      if (!this.isQuitting) {
-        event.preventDefault();
-        win.hide();
-      }
     });
 
     win.on('closed', () => {
@@ -177,13 +219,14 @@ export class WindowManager {
 
   togglePopover(tray: Tray): void {
     if (this.popoverWin && !this.popoverWin.isDestroyed() && this.popoverWin.isVisible()) {
-      this.popoverWin.hide();
+      this.hidePopover();
       return;
     }
     this.showPopover(tray);
   }
 
   showPopover(tray: Tray): BrowserWindow {
+    this.clearPopoverDisposeTimer();
     const win = this.ensurePopoverWindow();
     this.positionPopoverNearTray(win, tray);
     win.show();
@@ -194,6 +237,7 @@ export class WindowManager {
   hidePopover(): void {
     if (this.popoverWin && !this.popoverWin.isDestroyed()) {
       this.popoverWin.hide();
+      this.schedulePopoverDispose();
     }
   }
 
@@ -216,16 +260,19 @@ export class WindowManager {
         preload: this.getPreloadPath(),
         contextIsolation: true,
         nodeIntegration: false,
+        backgroundThrottling: true,
       },
     });
 
     win.on('blur', () => {
       if (!this.popoverPinned && !win.isDestroyed()) {
         win.hide();
+        this.schedulePopoverDispose();
       }
     });
 
     win.on('closed', () => {
+      this.clearPopoverDisposeTimer();
       if (this.popoverWin === win) {
         this.popoverWin = null;
       }
@@ -331,6 +378,16 @@ export class WindowManager {
     }
   }
 
+  destroyOverlay(): void {
+    if (this.overlayWin && !this.overlayWin.isDestroyed()) {
+      const target = this.overlayWin;
+      this.overlayWin = null;
+      target.destroy();
+    } else {
+      this.overlayWin = null;
+    }
+  }
+
   private ensureOverlayWindow(): BrowserWindow {
     if (this.overlayWin && !this.overlayWin.isDestroyed()) {
       return this.overlayWin;
@@ -354,6 +411,7 @@ export class WindowManager {
         preload: this.getPreloadPath(),
         contextIsolation: true,
         nodeIntegration: false,
+        backgroundThrottling: true,
       },
     });
 

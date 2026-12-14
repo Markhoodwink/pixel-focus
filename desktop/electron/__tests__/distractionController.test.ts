@@ -29,10 +29,13 @@ describe('DistractionController', () => {
       start: vi.fn(),
       stop: vi.fn(),
       minimizeWindow: vi.fn(),
+      closeTab: vi.fn(),
+      resetLastSignature: vi.fn(),
     };
     const overlayHost = {
       showOverlay: vi.fn(),
       hideOverlay: vi.fn(),
+      destroyOverlay: vi.fn(),
       getOwnWindowHwnds: vi.fn(() => [9001]),
     };
 
@@ -67,6 +70,7 @@ describe('DistractionController', () => {
     };
     controller.syncRuntimeState(remoteEndedState);
     expect(watcher.stop).toHaveBeenCalledTimes(2);
+    expect(overlayHost.destroyOverlay).toHaveBeenCalled();
   });
 
   it('does NOT auto-dismiss overlay when Electron/PixelFocus own PID or HWND takes focus', () => {
@@ -74,10 +78,13 @@ describe('DistractionController', () => {
       start: vi.fn(),
       stop: vi.fn(),
       minimizeWindow: vi.fn(),
+      closeTab: vi.fn(),
+      resetLastSignature: vi.fn(),
     };
     const overlayHost = {
       showOverlay: vi.fn(),
       hideOverlay: vi.fn(),
+      destroyOverlay: vi.fn(),
       getOwnWindowHwnds: vi.fn(() => [77777]),
     };
     const onAlertChanged = vi.fn();
@@ -169,11 +176,18 @@ describe('DistractionController', () => {
     const overlayHost = {
       showOverlay: vi.fn(),
       hideOverlay: vi.fn(),
+      destroyOverlay: vi.fn(),
       getOwnWindowHwnds: vi.fn(() => []),
     };
 
     const controller = new DistractionController({
-      watcher: { start: vi.fn(), stop: vi.fn(), minimizeWindow: vi.fn() },
+      watcher: {
+        start: vi.fn(),
+        stop: vi.fn(),
+        minimizeWindow: vi.fn(),
+        closeTab: vi.fn(),
+        resetLastSignature: vi.fn(),
+      },
       overlayHost,
       ownPid: 100,
       getClientId: () => 'win-test',
@@ -190,7 +204,94 @@ describe('DistractionController', () => {
 
     controller.resolveDistraction('broken', state);
     expect(controller.getActiveAlert()).toBeNull();
-    expect(overlayHost.hideOverlay).toHaveBeenCalledTimes(1);
+    expect(overlayHost.destroyOverlay).toHaveBeenCalledTimes(1);
     expect(enqueueMutation).not.toHaveBeenCalled();
+  });
+
+  it('sets isBrowserTab=true for browsers, supports close-tab, and reliably re-triggers on restore', () => {
+    const watcher = {
+      start: vi.fn(),
+      stop: vi.fn(),
+      minimizeWindow: vi.fn(),
+      closeTab: vi.fn(),
+      resetLastSignature: vi.fn(),
+    };
+    const overlayHost = {
+      showOverlay: vi.fn(),
+      hideOverlay: vi.fn(),
+      destroyOverlay: vi.fn(),
+      getOwnWindowHwnds: vi.fn(() => [9001]),
+    };
+    const enqueueMutation = vi.fn();
+
+    const controller = new DistractionController({
+      watcher,
+      overlayHost,
+      ownPid: 4242,
+      getClientId: () => 'win-test',
+      enqueueMutation,
+      onAlertChanged: vi.fn(),
+      onStateBroadcast: vi.fn(),
+      onSyncNow: vi.fn(),
+    });
+
+    const state = {
+      ...toPublicSyncState(createInitialSyncState('2026-12-14T10:00:00.000Z')),
+      activeSession: makeRunningSession(),
+    };
+
+    const firefoxYouTube = {
+      processName: 'firefox.exe',
+      windowTitle: 'Lo-Fi Beats — YouTube — Mozilla Firefox',
+      hwnd: 44444,
+      processId: 8000,
+    };
+
+    // 1. User opens YouTube in Firefox -> isBrowserTab = true
+    controller.handleForegroundChange(firefoxYouTube, state, 1000);
+    expect(controller.getActiveAlert()?.isBrowserTab).toBe(true);
+    expect(overlayHost.showOverlay).toHaveBeenCalledTimes(1);
+
+    // 2. User clicks "Свернуть браузер" -> MINIMIZE, brief 400ms guard, no permanent suppression
+    controller.resolveDistraction('resisted', state, 1100, 'minimize');
+    expect(watcher.minimizeWindow).toHaveBeenCalledWith(44444);
+    expect(watcher.resetLastSignature).toHaveBeenCalledTimes(1);
+    expect(controller.getActiveAlert()).toBeNull();
+
+    // Still minimizing 100ms later -> ignored by transition guard
+    controller.handleForegroundChange(firefoxYouTube, state, 1200);
+    expect(controller.getActiveAlert()).toBeNull();
+
+    // Window actually minimizes and VS Code takes foreground -> clears transition guard
+    controller.handleForegroundChange(
+      { processName: 'Code.exe', windowTitle: 'main.ts', hwnd: 11111, processId: 3000 },
+      state,
+      1300,
+    );
+
+    // 3. User restores Firefox 1 second later with YouTube still open -> MUST re-trigger!
+    controller.handleForegroundChange(firefoxYouTube, state, 2100);
+    expect(controller.getActiveAlert()?.ruleId).toBe('rule-youtube');
+    expect(controller.getActiveAlert()?.isBrowserTab).toBe(true);
+    expect(overlayHost.showOverlay).toHaveBeenCalledTimes(2);
+
+    // 4. User clicks "Закрыть вкладку" -> CLOSE_TAB command sent
+    controller.resolveDistraction('resisted', state, 2200, 'close-tab');
+    expect(watcher.closeTab).toHaveBeenCalledWith(44444);
+    expect(controller.getActiveAlert()).toBeNull();
+
+    // If user re-opens YouTube after 400ms guard -> MUST re-trigger again!
+    controller.handleForegroundChange(firefoxYouTube, state, 2700);
+    expect(controller.getActiveAlert()?.ruleId).toBe('rule-youtube');
+    expect(overlayHost.showOverlay).toHaveBeenCalledTimes(3);
+
+    // 5. Desktop app Telegram -> isBrowserTab = false
+    controller.handleForegroundChange(
+      { processName: 'Telegram.exe', windowTitle: 'Telegram', hwnd: 55555, processId: 9000 },
+      state,
+      3000,
+    );
+    expect(controller.getActiveAlert()?.ruleId).toBe('rule-telegram');
+    expect(controller.getActiveAlert()?.isBrowserTab).toBe(false);
   });
 });

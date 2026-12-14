@@ -3,6 +3,7 @@ import { DistractionAction, LocalDesktopConfig, SyncMutation } from '@pixel-focu
 import {
   AppSnapshot,
   DistractionAlert,
+  DistractionResolveMode,
   IPC_CHANNELS,
   PixelFocusBridge,
   WindowAction,
@@ -17,8 +18,8 @@ const bridge: PixelFocusBridge = {
   syncNow: () => ipcRenderer.invoke(IPC_CHANNELS.SYNC_NOW),
   windowAction: (action: WindowAction) =>
     ipcRenderer.invoke(IPC_CHANNELS.WINDOW_ACTION, action),
-  resolveDistraction: (action: DistractionAction) =>
-    ipcRenderer.invoke(IPC_CHANNELS.RESOLVE_DISTRACTION, action),
+  resolveDistraction: (action: DistractionAction, mode?: DistractionResolveMode) =>
+    ipcRenderer.invoke(IPC_CHANNELS.RESOLVE_DISTRACTION, action, mode),
   onSnapshotUpdated: (listener: (snapshot: AppSnapshot) => void) => {
     const handler = (_event: Electron.IpcRendererEvent, snapshot: AppSnapshot) => {
       listener(snapshot);

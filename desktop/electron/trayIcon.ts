@@ -154,7 +154,7 @@ export function formatTrayTooltip(
   nowMs = Date.now(),
 ): string {
   if (!activeSession) {
-    return 'PixelFocus — Ожидание';
+    return 'PixelFocus — Режим покоя (минимум нагрузки)';
   }
   const timeSec =
     activeSession.timerKind === 'timer'
