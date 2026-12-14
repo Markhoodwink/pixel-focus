@@ -7,6 +7,13 @@ interface Firefly {
   phase: number;
 }
 
+interface Ember {
+  x: number;
+  y: number;
+  speed: number;
+  phase: number;
+}
+
 export const TropicalForestScene: React.FC<SceneProps> = ({
   colorScheme,
   isActive,
@@ -25,98 +32,217 @@ export const TropicalForestScene: React.FC<SceneProps> = ({
     }
     if (!ctx) return;
 
-    const width = 160;
-    const height = compact ? 48 : 68;
+    const width = compact ? 184 : 320;
+    const height = compact ? 52 : 80;
     canvas.width = width;
     canvas.height = height;
 
-    const fireflies: Firefly[] = Array.from({ length: 10 }, (_, idx) => ({
-      x: 16 + ((idx * 23) % (width - 32)),
-      y: 12 + ((idx * 9) % (height - 24)),
-      phase: idx,
+    const fireflies: Firefly[] = Array.from({ length: compact ? 10 : 18 }, (_, idx) => ({
+      x: 16 + ((idx * 29) % (width - 32)),
+      y: 12 + ((idx * 11) % (height - 26)),
+      phase: idx * 1.1,
+    }));
+
+    const embers: Ember[] = Array.from({ length: compact ? 6 : 10 }, (_, idx) => ({
+      x: (idx % 5) - 2,
+      y: idx * 2.5,
+      speed: 0.35 + (idx % 3) * 0.14,
+      phase: idx * 0.9,
     }));
 
     let tick = 0;
 
-    const drawPalm = (baseX: number, groundY: number, sway: number, darkColor: string, leafColor: string) => {
+    const drawPalm = (
+      baseX: number,
+      groundY: number,
+      trunkH: number,
+      sway: number,
+      trunkColor: string,
+      leafDark: string,
+      leafLight: string,
+    ) => {
       if (!ctx) return;
-      // Trunk
-      ctx.fillStyle = darkColor;
-      for (let i = 0; i < 20; i += 2) {
-        const offsetX = Math.round((i / 20) * sway);
+      for (let i = 0; i < trunkH; i += 2) {
+        const offsetX = Math.round((i / trunkH) * sway);
+        ctx.fillStyle = trunkColor;
         ctx.fillRect(baseX + offsetX, groundY - i - 2, 2, 2);
       }
       const topX = baseX + sway;
-      const topY = groundY - 21;
-      ctx.fillStyle = leafColor;
-      // Fronds
-      ctx.fillRect(topX - 10, topY, 10, 2);
-      ctx.fillRect(topX - 12, topY + 2, 6, 2);
-      ctx.fillRect(topX + 2, topY, 10, 2);
-      ctx.fillRect(topX + 7, topY + 2, 6, 2);
+      const topY = groundY - trunkH - 1;
+      ctx.fillStyle = leafDark;
+      ctx.fillRect(topX - 12, topY + 1, 11, 2);
+      ctx.fillRect(topX - 14, topY + 3, 6, 2);
+      ctx.fillRect(topX + 2, topY + 1, 11, 2);
+      ctx.fillRect(topX + 8, topY + 3, 6, 2);
+      ctx.fillStyle = leafLight;
+      ctx.fillRect(topX - 9, topY - 1, 9, 2);
+      ctx.fillRect(topX + 1, topY - 1, 9, 2);
       ctx.fillRect(topX - 4, topY - 3, 9, 2);
+    };
+
+    const drawBushCluster = (
+      x: number,
+      y: number,
+      w: number,
+      h: number,
+      backColor: string,
+      frontColor: string,
+    ) => {
+      if (!ctx) return;
+      ctx.fillStyle = backColor;
+      ctx.fillRect(x, y - h, w, h);
+      ctx.fillRect(x + 3, y - h - 3, Math.max(4, w - 6), 3);
+      ctx.fillStyle = frontColor;
+      ctx.fillRect(x + 2, y - Math.floor(h * 0.65), Math.max(4, w - 4), Math.floor(h * 0.65));
     };
 
     const drawFrame = () => {
       if (!ctx) return;
       const isDark = colorScheme === 'dark';
-      const skyTop = isDark ? '#283618' : '#fefae0';
-      const skyMid = isDark ? '#354720' : '#dda15e';
-      const foliageBack = isDark ? '#354720' : '#606c38';
-      const foliageFront = '#283618';
-      const groundColor = isDark ? '#1e2912' : '#606c38';
-      const sway = Math.round(Math.sin(tick / 6) * (isActive ? 1 : 0.6));
 
-      ctx.fillStyle = skyTop;
-      ctx.fillRect(0, 0, width, Math.floor(height * 0.55));
-      ctx.fillStyle = skyMid;
-      ctx.fillRect(0, Math.floor(height * 0.55), width, height);
+      const skyBands = isDark
+        ? ['#131d0c', '#1c2b12', '#283618', '#33451f', '#415727']
+        : ['#d89d58', '#e8be80', '#f5dda6', '#fbf0cc', '#fefae0'];
 
-      // Sun or Moon
-      ctx.fillStyle = isDark ? '#fefae0' : '#bc6c25';
-      ctx.fillRect(126, 8, 8, 8);
+      const farCanopy = isDark ? '#1d2a11' : '#748244';
+      const midFoliage = isDark ? '#283618' : '#606c38';
+      const deepFoliage = isDark ? '#151e0c' : '#283618';
+      const leafHighlight = isDark ? '#606c38' : '#7b8a49';
+      const groundTop = isDark ? '#354720' : '#606c38';
+      const groundDeep = isDark ? '#1c2710' : '#465127';
 
-      const groundY = height - 11;
+      const bandH = Math.ceil(height / skyBands.length);
+      skyBands.forEach((bandColor, idx) => {
+        ctx.fillStyle = bandColor;
+        ctx.fillRect(0, idx * bandH, width, bandH + 1);
+      });
 
-      // Distant canopy silhouettes
-      ctx.fillStyle = foliageBack;
-      ctx.fillRect(0, groundY - 10, 38, 10);
-      ctx.fillRect(118, groundY - 12, 42, 12);
+      // Sun / Moon + subtle clouds or stars
+      if (isDark) {
+        ctx.fillStyle = '#fefae0';
+        ctx.fillRect(compact ? 148 : 254, 7, 6, 6);
+        ctx.fillStyle = skyBands[0];
+        ctx.fillRect(compact ? 151 : 257, 7, 3, 4);
+        const stars = compact
+          ? [
+              [24, 7],
+              [70, 5],
+              [118, 9],
+            ]
+          : [
+              [34, 8],
+              [84, 6],
+              [142, 9],
+              [194, 5],
+              [224, 11],
+              [290, 7],
+            ];
+        for (const [sx, sy] of stars) {
+          if ((tick + sx) % 10 < 7) {
+            ctx.fillStyle = '#fefae0';
+            ctx.fillRect(sx, sy, 1, 1);
+          }
+        }
+      } else {
+        const sunX = compact ? 144 : 246;
+        ctx.fillStyle = 'rgba(254, 250, 224, 0.55)';
+        ctx.fillRect(sunX - 2, 6, 12, 12);
+        ctx.fillStyle = '#fefae0';
+        ctx.fillRect(sunX, 8, 8, 8);
+      }
 
-      // Palms
-      drawPalm(22, groundY, sway, '#283618', '#606c38');
-      drawPalm(136, groundY, -sway, '#283618', '#606c38');
+      const groundY = compact ? height - 12 : height - 16;
 
-      // Forest ground
-      ctx.fillStyle = groundColor;
-      ctx.fillRect(0, groundY, width, 11);
-      ctx.fillStyle = foliageFront;
+      // Distant misty jungle canopy silhouettes
+      ctx.fillStyle = farCanopy;
+      ctx.fillRect(0, groundY - 12, compact ? 54 : 112, 12);
+      ctx.fillRect(compact ? 128 : 208, groundY - 14, compact ? 56 : 112, 14);
+      ctx.fillRect(compact ? 54 : 112, groundY - 7, compact ? 74 : 96, 7);
+
+      // Palms framing the clearing
+      const sway = Math.round(Math.sin(tick / 6) * (isActive ? 1.5 : 0.8));
+      if (compact) {
+        drawPalm(24, groundY, 22, sway, '#283618', midFoliage, leafHighlight);
+        drawPalm(156, groundY, 24, -sway, '#283618', midFoliage, leafHighlight);
+      } else {
+        drawPalm(28, groundY, 28, sway, '#283618', midFoliage, leafHighlight);
+        drawPalm(88, groundY, 34, sway, '#283618', midFoliage, leafHighlight);
+        drawPalm(232, groundY, 33, -sway, '#283618', midFoliage, leafHighlight);
+        drawPalm(290, groundY, 27, -sway, '#283618', midFoliage, leafHighlight);
+      }
+
+      // Layered lush midground bushes
+      drawBushCluster(0, groundY, compact ? 30 : 62, compact ? 9 : 13, deepFoliage, midFoliage);
+      drawBushCluster(
+        compact ? 150 : 254,
+        groundY,
+        compact ? 34 : 66,
+        compact ? 10 : 14,
+        deepFoliage,
+        midFoliage,
+      );
+
+      // Mossy jungle floor
+      ctx.fillStyle = groundTop;
+      ctx.fillRect(0, groundY, width, height - groundY);
+      ctx.fillStyle = deepFoliage;
       ctx.fillRect(0, groundY, width, 1);
+      ctx.fillStyle = groundDeep;
+      ctx.fillRect(0, groundY + (compact ? 6 : 9), width, height - groundY);
 
-      // Cozy clearing stones & campfire
-      const fx = 78;
-      const fy = groundY;
-      ctx.fillStyle = '#283618';
-      ctx.fillRect(fx - 7, fy - 2, 14, 3);
-      ctx.fillStyle = '#bc6c25';
-      ctx.fillRect(fx - 4, fy - 3, 8, 2);
+      // Cozy clearing campfire centered in view
+      const fx = Math.floor(width / 2);
+      const fy = groundY + 1;
 
-      // Flickering flame
-      const flameH = isActive ? 7 + (tick % 3) : 4 + (tick % 2);
+      // Warm ground light pool
+      ctx.fillStyle = isActive ? 'rgba(221, 161, 94, 0.35)' : 'rgba(221, 161, 94, 0.2)';
+      ctx.fillRect(fx - (compact ? 14 : 22), fy - 1, compact ? 28 : 44, 5);
+
+      // Campfire stones & crossed logs
+      ctx.fillStyle = deepFoliage;
+      ctx.fillRect(fx - 9, fy - 2, 18, 3);
       ctx.fillStyle = '#bc6c25';
-      ctx.fillRect(fx - 3, fy - 3 - flameH, 6, flameH);
+      ctx.fillRect(fx - 5, fy - 3, 10, 2);
+
+      // Multi-layered flickering flame
+      const flameH = isActive ? 8 + (tick % 4) : 5 + (tick % 2);
+      ctx.fillStyle = '#bc6c25';
+      ctx.fillRect(fx - 4, fy - 3 - flameH, 8, flameH);
       ctx.fillStyle = '#dda15e';
-      ctx.fillRect(fx - 2, fy - 2 - Math.max(2, flameH - 2), 4, Math.max(2, flameH - 2));
+      ctx.fillRect(fx - 3, fy - 2 - Math.max(3, flameH - 2), 6, Math.max(3, flameH - 2));
       ctx.fillStyle = '#fefae0';
-      ctx.fillRect(fx - 1, fy - 4, 2, 2);
+      ctx.fillRect(fx - 1, fy - 5, 2, 3);
 
-      // Embers / fireflies
+      // Rising campfire embers
+      for (const ember of embers) {
+        const ey = fy - 5 - ember.y;
+        const ex = fx + ember.x + Math.round(Math.sin(tick * 0.2 + ember.phase) * 2);
+        if (ey > 4) {
+          ctx.fillStyle = ember.y < 10 ? '#fefae0' : '#dda15e';
+          ctx.fillRect(Math.round(ex), Math.round(ey), 1, 1);
+        }
+        ember.y += ember.speed * (isActive ? 1.3 : 0.7);
+        if (ember.y > (compact ? 22 : 34)) {
+          ember.y = 0;
+        }
+      }
+
+      // Foreground fern tufts on edges
+      ctx.fillStyle = deepFoliage;
+      ctx.fillRect(6, groundY - 3, 8, 4);
+      ctx.fillRect(width - 14, groundY - 3, 8, 4);
+      ctx.fillStyle = leafHighlight;
+      ctx.fillRect(8, groundY - 4, 4, 2);
+      ctx.fillRect(width - 12, groundY - 4, 4, 2);
+
+      // Warm bobbing fireflies
       for (const ff of fireflies) {
-        const visible = (tick + ff.phase) % 8 < 5;
+        const visible = (tick + Math.floor(ff.phase)) % 9 < 6;
         if (visible && (isDark || isActive)) {
-          ctx.fillStyle = isDark ? '#fefae0' : '#bc6c25';
-          const dy = Math.round(Math.sin((tick + ff.phase) / 3));
-          ctx.fillRect(ff.x, ff.y + dy, 1, 1);
+          const dy = Math.round(Math.sin(tick * 0.25 + ff.phase) * 1.5);
+          const dx = Math.round(Math.cos(tick * 0.18 + ff.phase) * 1);
+          ctx.fillStyle = isDark ? '#fefae0' : '#dda15e';
+          ctx.fillRect(ff.x + dx, ff.y + dy, 1, 1);
         }
       }
 
@@ -124,19 +250,19 @@ export const TropicalForestScene: React.FC<SceneProps> = ({
     };
 
     drawFrame();
-    const timer = window.setInterval(drawFrame, 130);
+    const timer = window.setInterval(drawFrame, 125);
     return () => window.clearInterval(timer);
   }, [colorScheme, isActive, compact]);
 
   return (
-    <canvas
-      ref={canvasRef}
-      className="pixel-canvas block w-full border-2"
-      style={{
-        borderColor: 'var(--pf-border)',
-        height: compact ? '68px' : '124px',
-      }}
-      aria-label="Пиксельная сцена: Тропический лес"
-    />
+    <div className="pixel-panel overflow-hidden">
+      <canvas
+        ref={canvasRef}
+        className={`pixel-canvas block w-full object-cover object-center ${
+          compact ? 'h-[76px]' : 'h-[172px] sm:h-[204px]'
+        }`}
+        aria-label="Пиксельная сцена: Тропический лес"
+      />
+    </div>
   );
 };

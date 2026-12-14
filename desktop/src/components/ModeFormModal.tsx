@@ -84,9 +84,9 @@ export const ModeFormModal: React.FC<ModeFormModalProps> = ({
       onClose={onClose}
       title={editingMode ? 'Редактировать режим' : 'Создать новый режим'}
     >
-      <form onSubmit={(e) => void handleSubmit(e)} className="space-y-3">
+      <form onSubmit={(e) => void handleSubmit(e)} className="space-y-3.5">
         <div>
-          <label className="mb-1 block text-xs font-bold" htmlFor="mode-name-input">
+          <label className="mb-1 block text-[14px] font-bold" htmlFor="mode-name-input">
             Название режима
           </label>
           <input
@@ -95,13 +95,13 @@ export const ModeFormModal: React.FC<ModeFormModalProps> = ({
             value={name}
             onChange={(e) => setName(e.target.value)}
             placeholder="Например: Алгоритмы, Чтение, Диплом"
-            className="pixel-input w-full px-2.5 py-1.5 text-sm font-bold"
+            className="pixel-input w-full px-3 py-1.5 text-[15px] font-bold"
             autoFocus
           />
         </div>
 
         <div>
-          <div className="mb-1 text-xs font-bold">Пиксельная иконка</div>
+          <div className="mb-1.5 text-[14px] font-bold">Пиксельная иконка</div>
           <div className="grid grid-cols-6 gap-1.5">
             {PIXEL_ICON_CATALOG.map((item) => {
               const selected = item.id === icon;
@@ -111,7 +111,7 @@ export const ModeFormModal: React.FC<ModeFormModalProps> = ({
                   type="button"
                   onClick={() => setIcon(item.id)}
                   title={item.label}
-                  className="pixel-btn flex flex-col items-center justify-center p-1.5"
+                  className="pixel-btn flex flex-col items-center justify-center p-2"
                   style={{
                     backgroundColor: selected ? 'var(--pf-accent)' : 'var(--pf-bg-alt)',
                     color: selected ? 'var(--pf-accent-text)' : 'var(--pf-text)',
@@ -125,15 +125,17 @@ export const ModeFormModal: React.FC<ModeFormModalProps> = ({
         </div>
 
         <div>
-          <div className="mb-1 text-xs font-bold">Тип отсчёта по умолчанию</div>
+          <div className="mb-1.5 text-[14px] font-bold">Тип отсчёта по умолчанию</div>
           <div className="grid grid-cols-2 gap-2">
             <PixelButton
+              size="sm"
               variant={timerKind === 'timer' ? 'secondary' : 'neutral'}
               onClick={() => setTimerKind('timer')}
             >
               Таймер
             </PixelButton>
             <PixelButton
+              size="sm"
               variant={timerKind === 'stopwatch' ? 'secondary' : 'neutral'}
               onClick={() => setTimerKind('stopwatch')}
             >
@@ -144,7 +146,7 @@ export const ModeFormModal: React.FC<ModeFormModalProps> = ({
 
         {timerKind === 'timer' ? (
           <div>
-            <label className="mb-1 block text-xs font-bold" htmlFor="mode-duration-input">
+            <label className="mb-1.5 block text-[14px] font-bold" htmlFor="mode-duration-input">
               Длительность (минуты)
             </label>
             <div className="mb-2 flex flex-wrap gap-1.5">
@@ -166,20 +168,22 @@ export const ModeFormModal: React.FC<ModeFormModalProps> = ({
               max={480}
               value={durationMinutes}
               onChange={(e) => setDurationMinutes(Number(e.target.value))}
-              className="pixel-input w-28 px-2.5 py-1 text-sm font-bold"
+              className="pixel-input w-28 px-3 py-1.5 text-[15px] font-bold"
             />
           </div>
         ) : null}
 
         {error ? (
-          <div className="text-xs font-bold" style={{ color: 'var(--pf-danger)' }}>
+          <div className="text-[14px] font-bold" style={{ color: 'var(--pf-danger)' }}>
             {error}
           </div>
         ) : null}
 
-        <div className="flex justify-end gap-2 pt-2">
-          <PixelButton onClick={onClose}>Отмена</PixelButton>
-          <PixelButton type="submit" variant="primary">
+        <div className="flex flex-wrap justify-end gap-2 pt-2">
+          <PixelButton size="sm" onClick={onClose}>
+            Отмена
+          </PixelButton>
+          <PixelButton type="submit" size="sm" variant="primary">
             {editingMode ? 'Сохранить' : 'Создать режим'}
           </PixelButton>
         </div>

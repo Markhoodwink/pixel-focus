@@ -26,10 +26,10 @@ export const ModesView: React.FC<ModesViewProps> = ({ controller }) => {
 
   return (
     <div className="space-y-4">
-      <div className="flex items-center justify-between gap-2">
-        <div>
-          <h2 className="text-lg font-bold">Режимы фокуса</h2>
-          <p className="text-xs" style={{ color: 'var(--pf-text-muted)' }}>
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <div className="min-w-0">
+          <h2 className="text-[21px] font-bold leading-snug">Режимы фокуса</h2>
+          <p className="text-[15px] leading-relaxed" style={{ color: 'var(--pf-text-muted)' }}>
             Создавайте, настраивайте и меняйте порядок своих режимов для любых задач.
           </p>
         </div>
@@ -45,9 +45,12 @@ export const ModesView: React.FC<ModesViewProps> = ({ controller }) => {
       </div>
 
       {modes.length === 0 ? (
-        <PixelCard className="p-6 text-center">
-          <h3 className="mb-1 text-base font-bold">Список режимов пока пуст</h3>
-          <p className="mb-4 text-xs" style={{ color: 'var(--pf-text-muted)' }}>
+        <PixelCard className="p-6 text-center sm:p-8">
+          <h3 className="mb-2 text-[19px] font-bold leading-snug">Список режимов пока пуст</h3>
+          <p
+            className="mx-auto mb-4 max-w-md text-[15px] leading-relaxed"
+            style={{ color: 'var(--pf-text-muted)' }}
+          >
             Мы не навязываем стандартные пресеты — добавьте именно те направления, над которыми
             работаете.
           </p>
@@ -62,31 +65,33 @@ export const ModesView: React.FC<ModesViewProps> = ({ controller }) => {
           </PixelButton>
         </PixelCard>
       ) : (
-        <div className="space-y-2.5">
+        <div className="space-y-3">
           {modes.map((mode, idx) => {
             const isActiveMode = activeSession?.modeId === mode.id;
             return (
               <PixelCard
                 key={mode.id}
                 alt
-                className="flex flex-wrap items-center justify-between gap-3 p-3"
+                className="flex flex-wrap items-center justify-between gap-3 p-3.5 sm:p-4"
               >
-                <div className="flex items-center gap-3">
+                <div className="flex min-w-0 items-center gap-3">
                   <div
-                    className="flex h-10 w-10 items-center justify-center border-2"
+                    className="flex h-11 w-11 shrink-0 items-center justify-center border-2"
                     style={{
                       borderColor: 'var(--pf-border)',
-                      backgroundColor: 'var(--pf-bg)',
+                      backgroundColor: 'var(--pf-surface)',
                     }}
                   >
-                    <PixelIcon id={mode.icon} size={20} />
+                    <PixelIcon id={mode.icon} size={22} />
                   </div>
-                  <div>
-                    <div className="flex items-center gap-2">
-                      <span className="text-sm font-bold">{mode.name}</span>
+                  <div className="min-w-0">
+                    <div className="flex flex-wrap items-center gap-2">
+                      <span className="truncate text-[16px] font-bold leading-snug">
+                        {mode.name}
+                      </span>
                       {isActiveMode ? <PixelBadge tone="accent">Сейчас активен</PixelBadge> : null}
                     </div>
-                    <div className="text-xs" style={{ color: 'var(--pf-text-muted)' }}>
+                    <div className="text-[14px]" style={{ color: 'var(--pf-text-muted)' }}>
                       {mode.defaultTimerKind === 'timer'
                         ? `Таймер · ${mode.defaultDurationMinutes} мин`
                         : 'Секундомер · свободный отсчёт'}

@@ -20,35 +20,35 @@ export const OverlayView: React.FC<OverlayViewProps> = ({ controller }) => {
       <PixelCard className="w-full p-4">
         <div className="mb-2 flex items-center justify-between gap-2">
           <PixelBadge tone="warning">Анти-отвлечение</PixelBadge>
-          <span className="text-xs font-bold" style={{ color: 'var(--pf-text-muted)' }}>
+          <span className="truncate text-[13px] font-bold" style={{ color: 'var(--pf-text-muted)' }}>
             {activeAlert?.processName || 'Окно'}
           </span>
         </div>
 
-        <h2 className="mb-1 text-base font-bold leading-snug">
+        <h2 className="mb-1 text-[17px] font-bold leading-snug">
           Эй! Идёт режим «{modeName}» — ты сейчас лезешь отвлекаться ({targetLabel})
         </h2>
-        <p className="mb-3 truncate text-xs" style={{ color: 'var(--pf-text-muted)' }}>
+        <p className="mb-3 truncate text-[14px]" style={{ color: 'var(--pf-text-muted)' }}>
           {activeAlert?.windowTitle || 'Вернитесь к задаче, чтобы сохранить чистую серию.'}
         </p>
 
         <div className="grid grid-cols-3 gap-2">
           <PixelButton
-            size="sm"
+            size="xs"
             variant="primary"
             onClick={() => void controller.resolveDistraction('resisted')}
           >
             Вернуться к делу
           </PixelButton>
           <PixelButton
-            size="sm"
+            size="xs"
             variant="secondary"
             onClick={() => void controller.resolveDistraction('snoozed')}
           >
             Ещё {snoozeMinutes} мин
           </PixelButton>
           <PixelButton
-            size="sm"
+            size="xs"
             variant="danger"
             onClick={() => void controller.resolveDistraction('broken')}
           >

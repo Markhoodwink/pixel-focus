@@ -19,6 +19,7 @@ describe('PixelFocus Desktop UI', () => {
     render(<App />);
 
     expect(screen.getByText('Добро пожаловать в PixelFocus!')).toBeTruthy();
+    expect(screen.getByText('Сегодняшний прогресс и быстрый старт')).toBeTruthy();
     const createButtons = screen.getAllByRole('button', { name: '+ Создать режим' });
     fireEvent.click(createButtons[0]);
 
@@ -36,15 +37,31 @@ describe('PixelFocus Desktop UI', () => {
     expect(screen.getByRole('button', { name: 'Пауза' })).toBeTruthy();
   });
 
-  it('switches to StatsView and renders Russian KPI cards & discipline block', () => {
+  it('switches to StatsView and renders Russian KPI cards without font-digits on Russian labels/values', () => {
     window.location.hash = '#/main';
     render(<App />);
 
     fireEvent.click(screen.getByRole('button', { name: 'Статистика' }));
-    expect(screen.getByText('Сегодня')).toBeTruthy();
+    const todayLabel = screen.getByText('Сегодня');
+    expect(todayLabel).toBeTruthy();
+    const todayValue = todayLabel.nextElementSibling;
+    expect(todayValue?.textContent).toBe('0 сек');
+    expect(todayValue?.className).not.toContain('font-digits');
+
     expect(screen.getByText('За 7 дней')).toBeTruthy();
     expect(screen.getByText('Дисциплина и анти-отвлечения')).toBeTruthy();
     expect(screen.getByText('Календарь активности (12 недель)')).toBeTruthy();
+  });
+
+  it('switches to SettingsView and displays v0.1.1 and Russian changelog entry', () => {
+    window.location.hash = '#/main';
+    render(<App />);
+
+    fireEvent.click(screen.getByRole('button', { name: 'Настройки' }));
+    expect(screen.getByText('v0.1.1')).toBeTruthy();
+    expect(
+      screen.getByText(/Версия 0\.1\.1 \(2026-12-14\) — Читаемость, компактный ресайз и уютный дизайн/),
+    ).toBeTruthy();
   });
 
   it('renders OverlayView with three Russian anti-distraction actions', () => {

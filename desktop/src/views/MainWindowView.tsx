@@ -39,40 +39,53 @@ export const MainWindowView: React.FC<MainWindowViewProps> = ({ controller }) =>
   return (
     <div className="flex min-h-screen flex-col">
       <header
-        className="flex flex-wrap items-center justify-between gap-3 border-b-2 px-5 py-3"
+        className="border-b-2"
         style={{
           borderColor: 'var(--pf-border)',
-          backgroundColor: 'var(--pf-surface)',
+          backgroundColor: 'var(--pf-header-bg)',
+          boxShadow: 'inset 0 -2px 0 0 rgba(0, 0, 0, 0.06)',
         }}
       >
-        <div className="flex items-center gap-3">
-          <span className="font-digits text-sm">PixelFocus</span>
-          {activeSession && liveSeconds !== null ? (
-            <PixelBadge tone={activeSession.status === 'running' ? 'accent' : 'warning'}>
-              {activeSession.modeName} · {formatClock(liveSeconds)}
-            </PixelBadge>
-          ) : null}
-        </div>
+        <div className="mx-auto flex w-full max-w-5xl flex-wrap items-center justify-between gap-x-3 gap-y-2.5 px-3 py-2.5 sm:px-5 sm:py-3">
+          <div className="flex min-w-0 items-center gap-2.5">
+            <span className="font-digits shrink-0 text-[14px] sm:text-[15px]">PixelFocus</span>
+            {activeSession && liveSeconds !== null ? (
+              <PixelBadge
+                tone={activeSession.status === 'running' ? 'accent' : 'warning'}
+                className="max-w-[165px] truncate sm:max-w-[240px]"
+              >
+                {activeSession.modeName} · {formatClock(liveSeconds)}
+              </PixelBadge>
+            ) : null}
+          </div>
 
-        <nav className="flex flex-wrap items-center gap-1.5" aria-label="Разделы">
-          {TABS.map((tab) => (
-            <PixelButton
-              key={tab.id}
-              size="sm"
-              variant={activeTab === tab.id ? 'primary' : 'neutral'}
-              onClick={() => setActiveTab(tab.id)}
-            >
-              {tab.label}
-            </PixelButton>
-          ))}
-          <SchemeToggleButton
-            colorScheme={settings.colorScheme}
-            onToggle={() => void controller.toggleColorScheme()}
-          />
-        </nav>
+          <div className="shrink-0 sm:order-3">
+            <SchemeToggleButton
+              colorScheme={settings.colorScheme}
+              onToggle={() => void controller.toggleColorScheme()}
+            />
+          </div>
+
+          <nav
+            className="grid w-full grid-cols-2 gap-1.5 min-[480px]:grid-cols-4 sm:order-2 sm:flex sm:w-auto sm:flex-wrap sm:items-center"
+            aria-label="Разделы"
+          >
+            {TABS.map((tab) => (
+              <PixelButton
+                key={tab.id}
+                size="sm"
+                variant={activeTab === tab.id ? 'primary' : 'neutral'}
+                onClick={() => setActiveTab(tab.id)}
+                className="whitespace-nowrap"
+              >
+                {tab.label}
+              </PixelButton>
+            ))}
+          </nav>
+        </div>
       </header>
 
-      <main className="mx-auto w-full max-w-5xl flex-1 p-5">
+      <main className="mx-auto flex w-full max-w-5xl flex-1 flex-col px-3 py-4 sm:px-5 sm:py-5">
         {activeTab === 'focus' ? <FocusView controller={controller} /> : null}
         {activeTab === 'stats' ? <StatsView controller={controller} /> : null}
         {activeTab === 'modes' ? <ModesView controller={controller} /> : null}

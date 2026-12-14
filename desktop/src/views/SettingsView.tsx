@@ -102,11 +102,11 @@ export const SettingsView: React.FC<SettingsViewProps> = ({ controller }) => {
 
   return (
     <div className="space-y-4">
-      <PixelCard alt className="p-4">
-        <div className="mb-3 flex items-center justify-between gap-2">
-          <div>
-            <h3 className="text-sm font-bold">Пиксельная тема и оформление</h3>
-            <p className="text-xs" style={{ color: 'var(--pf-text-muted)' }}>
+      <PixelCard alt className="p-4 sm:p-5">
+        <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
+          <div className="min-w-0">
+            <h3 className="text-[19px] font-bold leading-snug">Пиксельная тема и оформление</h3>
+            <p className="text-[15px] leading-relaxed" style={{ color: 'var(--pf-text-muted)' }}>
               Выберите сцену и переключите светлую или тёмную палитру.
             </p>
           </div>
@@ -116,7 +116,7 @@ export const SettingsView: React.FC<SettingsViewProps> = ({ controller }) => {
           />
         </div>
 
-        <div className="grid gap-3 sm:grid-cols-2">
+        <div className="grid grid-cols-1 gap-3 min-[580px]:grid-cols-2">
           {THEME_LIST.map((theme) => {
             const active = settings.themeId === theme.id;
             return (
@@ -124,17 +124,17 @@ export const SettingsView: React.FC<SettingsViewProps> = ({ controller }) => {
                 key={theme.id}
                 type="button"
                 onClick={() => void controller.updateSettings({ themeId: theme.id })}
-                className="pixel-btn flex flex-col items-start gap-2 p-3 text-left"
+                className="pixel-btn flex flex-col items-start gap-2 p-3.5 text-left"
                 style={{
-                  backgroundColor: active ? 'var(--pf-surface)' : 'var(--pf-bg)',
+                  backgroundColor: active ? 'var(--pf-header-bg)' : 'var(--pf-surface)',
                   color: 'var(--pf-text)',
                 }}
               >
                 <div className="flex w-full items-center justify-between gap-2">
-                  <span className="text-sm font-bold">{theme.name}</span>
+                  <span className="text-[16px] font-bold leading-snug">{theme.name}</span>
                   {active ? <PixelBadge tone="accent">Выбрана</PixelBadge> : null}
                 </div>
-                <p className="text-xs" style={{ color: 'var(--pf-text-muted)' }}>
+                <p className="text-[15px] leading-relaxed" style={{ color: 'var(--pf-text-muted)' }}>
                   {theme.description}
                 </p>
                 <div className="flex gap-1.5">
@@ -151,7 +151,7 @@ export const SettingsView: React.FC<SettingsViewProps> = ({ controller }) => {
           })}
         </div>
 
-        <div className="mt-3 border-t-2 pt-3" style={{ borderColor: 'var(--pf-border)' }}>
+        <div className="mt-4 border-t-2 pt-3" style={{ borderColor: 'var(--pf-border)' }}>
           <PixelToggle
             checked={localConfig.autostart}
             onChange={(checked) => void controller.updateLocalConfig({ autostart: checked })}
@@ -161,14 +161,16 @@ export const SettingsView: React.FC<SettingsViewProps> = ({ controller }) => {
         </div>
       </PixelCard>
 
-      <PixelCard alt className="p-4">
-        <h3 className="mb-1 text-sm font-bold">Список отвлечений (анти-деградация)</h3>
-        <p className="mb-3 text-xs" style={{ color: 'var(--pf-text-muted)' }}>
+      <PixelCard alt className="p-4 sm:p-5">
+        <h3 className="mb-1 text-[19px] font-bold leading-snug">
+          Список отвлечений (анти-деградация)
+        </h3>
+        <p className="mb-3 text-[15px] leading-relaxed" style={{ color: 'var(--pf-text-muted)' }}>
           Во время активной фокус-сессии PixelFocus отслеживает активное окно Windows и мягко
           напоминает вернуться к задаче.
         </p>
 
-        <div className="space-y-2 border-b-2 pb-3" style={{ borderColor: 'var(--pf-border)' }}>
+        <div className="space-y-2.5 border-b-2 pb-3" style={{ borderColor: 'var(--pf-border)' }}>
           <PixelToggle
             checked={settings.antiDistractionEnabled}
             onChange={(checked) =>
@@ -185,10 +187,15 @@ export const SettingsView: React.FC<SettingsViewProps> = ({ controller }) => {
             label="Сворачивать отвлекающее окно при возврате"
             description="При нажатии «Вернуться к делу» автоматически сворачивать окно."
           />
-          <div className="flex items-center justify-between py-1">
-            <div>
-              <div className="text-sm font-bold">Отсрочка напоминания (мин)</div>
-              <div className="text-xs" style={{ color: 'var(--pf-text-muted)' }}>
+          <div className="flex flex-wrap items-center justify-between gap-3 py-1">
+            <div className="min-w-0">
+              <div className="text-[15px] font-bold leading-snug">
+                Отсрочка напоминания (мин)
+              </div>
+              <div
+                className="text-[14px] leading-relaxed"
+                style={{ color: 'var(--pf-text-muted)' }}
+              >
                 Сколько минут не тревожить после кнопки «Ещё N мин».
               </div>
             </div>
@@ -203,7 +210,7 @@ export const SettingsView: React.FC<SettingsViewProps> = ({ controller }) => {
                   snoozeMinutes: Math.max(1, Math.min(60, Number(e.target.value) || 5)),
                 })
               }
-              className="pixel-input w-20 px-2 py-1 text-center text-sm font-bold"
+              className="pixel-input w-20 px-2 py-1 text-center text-[15px] font-bold"
             />
           </div>
         </div>
@@ -212,18 +219,18 @@ export const SettingsView: React.FC<SettingsViewProps> = ({ controller }) => {
           {settings.distractionRules.map((rule) => (
             <div
               key={rule.id}
-              className="flex flex-wrap items-center justify-between gap-2 border-2 px-2.5 py-1.5"
-              style={{ borderColor: 'var(--pf-border)', backgroundColor: 'var(--pf-bg)' }}
+              className="flex flex-wrap items-center justify-between gap-2 border-2 px-3 py-2"
+              style={{ borderColor: 'var(--pf-border)', backgroundColor: 'var(--pf-surface)' }}
             >
-              <div className="flex items-center gap-2">
+              <div className="flex min-w-0 flex-wrap items-center gap-2">
                 <input
                   type="checkbox"
                   checked={rule.enabled}
                   onChange={() => void handleToggleRule(rule.id)}
                   aria-label={`Включить правило ${rule.label}`}
                 />
-                <span className="text-xs font-bold">{rule.label}</span>
-                <span className="text-xs" style={{ color: 'var(--pf-text-muted)' }}>
+                <span className="text-[15px] font-bold">{rule.label}</span>
+                <span className="break-all text-[14px]" style={{ color: 'var(--pf-text-muted)' }}>
                   ({rule.pattern} · {MATCH_TARGET_LABEL[rule.matchTarget]})
                 </span>
               </div>
@@ -238,26 +245,29 @@ export const SettingsView: React.FC<SettingsViewProps> = ({ controller }) => {
           ))}
         </div>
 
-        <form onSubmit={(e) => void handleAddRule(e)} className="mt-3 grid gap-2 sm:grid-cols-4">
+        <form
+          onSubmit={(e) => void handleAddRule(e)}
+          className="mt-3 grid grid-cols-1 gap-2 min-[540px]:grid-cols-2 min-[760px]:grid-cols-4"
+        >
           <input
             type="text"
             value={newRuleLabel}
             onChange={(e) => setNewRuleLabel(e.target.value)}
             placeholder="Название (напр. Reddit)"
-            className="pixel-input px-2 py-1 text-xs font-bold"
+            className="pixel-input px-2.5 py-1.5 text-[14px] font-bold"
           />
           <input
             type="text"
             value={newRulePattern}
             onChange={(e) => setNewRulePattern(e.target.value)}
             placeholder="Ключевое слово / процесс"
-            className="pixel-input px-2 py-1 text-xs font-bold"
+            className="pixel-input px-2.5 py-1.5 text-[14px] font-bold"
           />
           <select
             aria-label="Где искать совпадение"
             value={newRuleTarget}
             onChange={(e) => setNewRuleTarget(e.target.value as DistractionMatchTarget)}
-            className="pixel-input px-2 py-1 text-xs font-bold"
+            className="pixel-input px-2.5 py-1.5 text-[14px] font-bold"
           >
             <option value="process">Процесс (.exe)</option>
             <option value="title">Заголовок окна</option>
@@ -268,26 +278,26 @@ export const SettingsView: React.FC<SettingsViewProps> = ({ controller }) => {
           </PixelButton>
         </form>
         {ruleError ? (
-          <div className="mt-1 text-xs font-bold" style={{ color: 'var(--pf-danger)' }}>
+          <div className="mt-1.5 text-[14px] font-bold" style={{ color: 'var(--pf-danger)' }}>
             {ruleError}
           </div>
         ) : null}
       </PixelCard>
 
-      <PixelCard alt className="p-4">
+      <PixelCard alt className="p-4 sm:p-5">
         <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
-          <div>
-            <h3 className="text-sm font-bold">Синхронизация с сервером</h3>
-            <p className="text-xs" style={{ color: 'var(--pf-text-muted)' }}>
+          <div className="min-w-0">
+            <h3 className="text-[19px] font-bold leading-snug">Синхронизация с сервером</h3>
+            <p className="text-[15px] leading-relaxed" style={{ color: 'var(--pf-text-muted)' }}>
               Неотправленных событий в очереди: {pendingCount}
             </p>
           </div>
           <PixelBadge tone={statusMeta.tone}>{statusMeta.text}</PixelBadge>
         </div>
 
-        <form onSubmit={(e) => void handleSaveSync(e)} className="space-y-2.5">
+        <form onSubmit={(e) => void handleSaveSync(e)} className="space-y-3">
           <div>
-            <label className="mb-1 block text-xs font-bold" htmlFor="sync-server-url">
+            <label className="mb-1 block text-[14px] font-bold" htmlFor="sync-server-url">
               Адрес сервера
             </label>
             <input
@@ -296,12 +306,12 @@ export const SettingsView: React.FC<SettingsViewProps> = ({ controller }) => {
               value={serverUrl}
               onChange={(e) => setServerUrl(e.target.value)}
               placeholder="https://focus.mark-kun.ru"
-              className="pixel-input w-full px-2.5 py-1.5 text-xs font-bold"
+              className="pixel-input w-full px-3 py-1.5 text-[15px] font-bold"
             />
           </div>
 
           <div>
-            <label className="mb-1 block text-xs font-bold" htmlFor="sync-token-input">
+            <label className="mb-1 block text-[14px] font-bold" htmlFor="sync-token-input">
               Токен синхронизации (SYNC_TOKEN)
             </label>
             <input
@@ -310,17 +320,17 @@ export const SettingsView: React.FC<SettingsViewProps> = ({ controller }) => {
               value={syncToken}
               onChange={(e) => setSyncToken(e.target.value)}
               placeholder="Введите ваш секретный токен"
-              className="pixel-input w-full px-2.5 py-1.5 text-xs font-bold"
+              className="pixel-input w-full px-3 py-1.5 text-[15px] font-bold"
             />
           </div>
 
           {syncError ? (
-            <div className="text-xs font-bold" style={{ color: 'var(--pf-warning)' }}>
+            <div className="text-[14px] font-bold" style={{ color: 'var(--pf-warning)' }}>
               {syncError}
             </div>
           ) : null}
           {syncSavedMsg ? (
-            <div className="text-xs font-bold" style={{ color: 'var(--pf-success)' }}>
+            <div className="text-[14px] font-bold" style={{ color: 'var(--pf-success)' }}>
               {syncSavedMsg}
             </div>
           ) : null}
@@ -336,23 +346,28 @@ export const SettingsView: React.FC<SettingsViewProps> = ({ controller }) => {
         </form>
       </PixelCard>
 
-      <PixelCard alt className="p-4">
-        <div className="mb-2 flex items-center justify-between">
-          <h3 className="text-sm font-bold">О программе PixelFocus</h3>
+      <PixelCard alt className="p-4 sm:p-5">
+        <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
+          <h3 className="text-[19px] font-bold leading-snug">О программе PixelFocus</h3>
           <PixelBadge tone="secondary">v{APP_VERSION}</PixelBadge>
         </div>
-        {CHANGELOG.map((entry) => (
-          <div key={entry.version} className="space-y-1">
-            <div className="text-xs font-bold">
-              Версия {entry.version} ({entry.date}) — {entry.title}
+        <div className="space-y-4">
+          {CHANGELOG.map((entry) => (
+            <div key={entry.version} className="space-y-1.5">
+              <div className="text-[15px] font-bold leading-snug">
+                Версия {entry.version} ({entry.date}) — {entry.title}
+              </div>
+              <ul
+                className="list-disc space-y-1 pl-5 text-[15px] leading-relaxed"
+                style={{ color: 'var(--pf-text-muted)' }}
+              >
+                {entry.items.map((item) => (
+                  <li key={item}>{item}</li>
+                ))}
+              </ul>
             </div>
-            <ul className="list-disc space-y-1 pl-4 text-xs" style={{ color: 'var(--pf-text-muted)' }}>
-              {entry.items.map((item) => (
-                <li key={item}>{item}</li>
-              ))}
-            </ul>
-          </div>
-        ))}
+          ))}
+        </div>
       </PixelCard>
     </div>
   );

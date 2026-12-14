@@ -3,7 +3,7 @@ import os from 'node:os';
 import path from 'node:path';
 import { afterEach, describe, expect, it } from 'vitest';
 import { WebSocket } from 'ws';
-import { SyncMutation, WsServerMessage } from '@pixel-focus/shared';
+import { APP_VERSION, SyncMutation, WsServerMessage } from '@pixel-focus/shared';
 import { createSyncServer, SyncServerHandle } from '../app.js';
 
 function makeTempStorePath(): string {
@@ -81,7 +81,8 @@ describe('PixelFocus sync server integration', () => {
       connectedClients: number;
     };
     expect(health.ok).toBe(true);
-    expect(health.version).toBe('0.1.0');
+    expect(APP_VERSION).toBe('0.1.1');
+    expect(health.version).toBe(APP_VERSION);
 
     // 2. Protected state endpoint rejects missing or wrong token
     const unauthRes = await fetch(`${baseUrl}/api/state`);

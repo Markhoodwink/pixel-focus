@@ -47,10 +47,10 @@ export class WindowManager {
     }
 
     const win = new BrowserWindow({
-      width: 980,
+      width: 920,
       height: 680,
-      minWidth: 800,
-      minHeight: 560,
+      minWidth: 380,
+      minHeight: 440,
       title: 'PixelFocus',
       show: false,
       autoHideMenuBar: true,

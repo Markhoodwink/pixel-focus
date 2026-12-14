@@ -19,6 +19,8 @@ export const ThemeProvider: React.FC<ThemeProviderProps> = ({
     root.style.setProperty('--pf-bg-alt', tokens.bgAlt);
     root.style.setProperty('--pf-surface', tokens.surface);
     root.style.setProperty('--pf-surface-hover', tokens.surfaceHover);
+    root.style.setProperty('--pf-header-bg', tokens.headerBg);
+    root.style.setProperty('--pf-bevel', tokens.bevel);
     root.style.setProperty('--pf-border', tokens.border);
     root.style.setProperty('--pf-shadow', tokens.shadow);
     root.style.setProperty('--pf-text', tokens.text);

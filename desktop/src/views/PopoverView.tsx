@@ -80,16 +80,16 @@ export const PopoverView: React.FC<PopoverViewProps> = ({ controller }) => {
   };
 
   return (
-    <div className="flex h-full flex-col justify-between p-3">
+    <div className="flex h-full flex-col justify-between overflow-y-auto p-3">
       <div className="space-y-2.5">
         <div className="flex items-center justify-between gap-2">
           <div className="flex items-center gap-2">
-            <span className="font-digits text-xs font-bold">PixelFocus</span>
+            <span className="font-digits text-[12px]">PixelFocus</span>
             {statusBadge}
           </div>
           <div className="flex items-center gap-1.5">
             <PixelButton
-              size="sm"
+              size="xs"
               variant={snapshot.localConfig.popoverPinned ? 'secondary' : 'neutral'}
               onClick={() => void controller.windowAction('toggle-popover-pin')}
               title={
@@ -116,9 +116,12 @@ export const PopoverView: React.FC<PopoverViewProps> = ({ controller }) => {
         />
 
         {modes.length === 0 && !activeSession ? (
-          <PixelCard className="p-3 text-center">
-            <div className="mb-1 text-sm font-bold">Пока нет ни одного режима</div>
-            <div className="mb-2.5 text-xs" style={{ color: 'var(--pf-text-muted)' }}>
+          <PixelCard className="p-3.5 text-center">
+            <div className="mb-1 text-[16px] font-bold">Пока нет ни одного режима</div>
+            <div
+              className="mb-3 text-[14px] leading-snug"
+              style={{ color: 'var(--pf-text-muted)' }}
+            >
               Создайте свой первый режим для учёбы или работы.
             </div>
             <PixelButton variant="primary" size="sm" onClick={() => setModalOpen(true)}>
@@ -126,25 +129,25 @@ export const PopoverView: React.FC<PopoverViewProps> = ({ controller }) => {
             </PixelButton>
           </PixelCard>
         ) : (
-          <PixelCard className="p-2.5">
+          <PixelCard className="p-3">
             {activeSession ? (
               <div className="mb-2 flex items-center justify-between gap-2">
-                <div className="flex items-center gap-1.5 text-sm font-bold">
+                <div className="flex min-w-0 items-center gap-1.5 text-[15px] font-bold">
                   <PixelIcon id={activeSession.modeIcon} size={16} />
                   <span className="truncate">{activeSession.modeName}</span>
                 </div>
-                <span className="text-xs" style={{ color: 'var(--pf-text-muted)' }}>
+                <span className="shrink-0 text-[13px]" style={{ color: 'var(--pf-text-muted)' }}>
                   {activeSession.timerKind === 'timer' ? 'Таймер' : 'Секундомер'}
                 </span>
               </div>
             ) : (
-              <div className="mb-2 space-y-1.5">
+              <div className="mb-2 space-y-2">
                 <div className="flex items-center gap-1.5">
                   <select
                     aria-label="Выбор режима"
                     value={selectedMode?.id ?? ''}
                     onChange={(e) => handleSelectMode(e.target.value)}
-                    className="pixel-input min-w-0 flex-1 px-2 py-1 text-xs font-bold"
+                    className="pixel-input min-w-0 flex-1 px-2 py-1 text-[14px] font-bold"
                   >
                     {modes.map((m) => (
                       <option key={m.id} value={m.id}>
@@ -152,21 +155,21 @@ export const PopoverView: React.FC<PopoverViewProps> = ({ controller }) => {
                       </option>
                     ))}
                   </select>
-                  <PixelButton size="sm" onClick={() => setModalOpen(true)} title="Новый режим">
+                  <PixelButton size="xs" onClick={() => setModalOpen(true)} title="Новый режим">
                     +
                   </PixelButton>
                 </div>
                 <div className="flex items-center justify-between gap-1.5">
                   <div className="flex gap-1">
                     <PixelButton
-                      size="sm"
+                      size="xs"
                       variant={timerKind === 'timer' ? 'secondary' : 'neutral'}
                       onClick={() => setTimerKind('timer')}
                     >
                       Таймер
                     </PixelButton>
                     <PixelButton
-                      size="sm"
+                      size="xs"
                       variant={timerKind === 'stopwatch' ? 'secondary' : 'neutral'}
                       onClick={() => setTimerKind('stopwatch')}
                     >
@@ -184,22 +187,23 @@ export const PopoverView: React.FC<PopoverViewProps> = ({ controller }) => {
                         onChange={(e) =>
                           setDurationMinutes(Math.max(1, Number(e.target.value) || 1))
                         }
-                        className="pixel-input w-14 px-1.5 py-0.5 text-center text-xs font-bold"
+                        className="pixel-input w-14 px-1.5 py-0.5 text-center text-[14px] font-bold"
                       />
-                      <span className="text-xs">м</span>
+                      <span className="text-[13px] font-bold">м</span>
                     </div>
                   ) : null}
                 </div>
               </div>
             )}
 
-            <div className="my-2 text-center font-digits text-2xl">
+            <div className="my-2.5 text-center font-digits text-[28px] leading-none">
               {formatClock(displaySeconds)}
             </div>
 
             {!activeSession ? (
               <PixelButton
                 variant="primary"
+                size="sm"
                 className="w-full"
                 disabled={!selectedMode}
                 onClick={() => {
@@ -214,7 +218,7 @@ export const PopoverView: React.FC<PopoverViewProps> = ({ controller }) => {
               <div className="grid grid-cols-3 gap-1.5">
                 {activeSession.status === 'running' ? (
                   <PixelButton
-                    size="sm"
+                    size="xs"
                     variant="secondary"
                     onClick={() => void controller.pauseSession(activeSession.id, activeElapsed)}
                   >
@@ -222,7 +226,7 @@ export const PopoverView: React.FC<PopoverViewProps> = ({ controller }) => {
                   </PixelButton>
                 ) : (
                   <PixelButton
-                    size="sm"
+                    size="xs"
                     variant="primary"
                     onClick={() => void controller.resumeSession(activeSession.id)}
                   >
@@ -230,7 +234,7 @@ export const PopoverView: React.FC<PopoverViewProps> = ({ controller }) => {
                   </PixelButton>
                 )}
                 <PixelButton
-                  size="sm"
+                  size="xs"
                   variant="neutral"
                   disabled={activeElapsed < 60}
                   title={
@@ -249,7 +253,7 @@ export const PopoverView: React.FC<PopoverViewProps> = ({ controller }) => {
                   Завершить
                 </PixelButton>
                 <PixelButton
-                  size="sm"
+                  size="xs"
                   variant="danger"
                   onClick={() => void controller.cancelSession(activeSession.id, activeElapsed)}
                 >
@@ -261,12 +265,12 @@ export const PopoverView: React.FC<PopoverViewProps> = ({ controller }) => {
         )}
       </div>
 
-      <div className="flex items-center justify-between gap-2 pt-1">
-        <div className="text-xs font-bold" style={{ color: 'var(--pf-text-muted)' }}>
+      <div className="flex items-center justify-between gap-2 pt-2">
+        <div className="text-[13px] font-bold" style={{ color: 'var(--pf-text-muted)' }}>
           Сегодня: {formatDurationRu(stats.todaySec)}
         </div>
         <PixelButton
-          size="sm"
+          size="xs"
           variant="secondary"
           onClick={() => void controller.windowAction('open-main')}
         >

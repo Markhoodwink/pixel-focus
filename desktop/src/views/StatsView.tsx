@@ -35,83 +35,89 @@ export const StatsView: React.FC<StatsViewProps> = ({ controller }) => {
   }, [stats]);
 
   return (
-    <div className="space-y-4">
-      <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
-        <PixelCard className="p-3">
-          <div className="text-xs font-bold" style={{ color: 'var(--pf-text-muted)' }}>
+    <div className="flex flex-1 flex-col gap-4">
+      <div className="grid grid-cols-1 gap-3 min-[460px]:grid-cols-2 min-[900px]:grid-cols-4">
+        <PixelCard className="p-3.5 sm:p-4">
+          <div className="text-[14px] font-semibold" style={{ color: 'var(--pf-text-muted)' }}>
             Сегодня
           </div>
-          <div className="mt-1 font-digits text-lg">{formatDurationRu(stats.todaySec)}</div>
+          <div className="mt-1.5 text-[26px] font-bold leading-tight xl:text-[32px]">
+            {formatDurationRu(stats.todaySec)}
+          </div>
         </PixelCard>
 
-        <PixelCard className="p-3">
-          <div className="text-xs font-bold" style={{ color: 'var(--pf-text-muted)' }}>
+        <PixelCard className="p-3.5 sm:p-4">
+          <div className="text-[14px] font-semibold" style={{ color: 'var(--pf-text-muted)' }}>
             За 7 дней
           </div>
-          <div className="mt-1 font-digits text-lg">
+          <div className="mt-1.5 text-[26px] font-bold leading-tight xl:text-[32px]">
             {formatDurationRu(stats.last7DaysSec)}
           </div>
         </PixelCard>
 
-        <PixelCard className="p-3">
-          <div className="text-xs font-bold" style={{ color: 'var(--pf-text-muted)' }}>
+        <PixelCard className="p-3.5 sm:p-4">
+          <div className="text-[14px] font-semibold" style={{ color: 'var(--pf-text-muted)' }}>
             За 30 дней
           </div>
-          <div className="mt-1 font-digits text-lg">
+          <div className="mt-1.5 text-[26px] font-bold leading-tight xl:text-[32px]">
             {formatDurationRu(stats.last30DaysSec)}
           </div>
         </PixelCard>
 
-        <PixelCard className="p-3">
-          <div className="text-xs font-bold" style={{ color: 'var(--pf-text-muted)' }}>
+        <PixelCard className="p-3.5 sm:p-4">
+          <div className="text-[14px] font-semibold" style={{ color: 'var(--pf-text-muted)' }}>
             За всё время
           </div>
-          <div className="mt-1 font-digits text-lg">{formatDurationRu(stats.allTimeSec)}</div>
+          <div className="mt-1.5 text-[26px] font-bold leading-tight xl:text-[32px]">
+            {formatDurationRu(stats.allTimeSec)}
+          </div>
         </PixelCard>
       </div>
 
-      <div className="grid gap-4 md:grid-cols-2">
-        <PixelCard alt className="p-4">
-          <div className="mb-3 flex items-center justify-between">
-            <h3 className="text-sm font-bold">Календарь активности (12 недель)</h3>
-            <div className="flex items-center gap-2 text-xs font-bold">
-              <span>
-                Серия: {stats.currentStreakDays}{' '}
-                {pluralizeRu(stats.currentStreakDays, 'день', 'дня', 'дней')}
-              </span>
-              <span style={{ color: 'var(--pf-text-muted)' }}>
-                · Рекорд: {stats.bestStreakDays}
-              </span>
+      <div className="grid grid-cols-1 gap-4 min-[760px]:grid-cols-2">
+        <PixelCard alt className="flex flex-col justify-between p-4 sm:p-5">
+          <div>
+            <div className="mb-3 flex flex-wrap items-center justify-between gap-x-3 gap-y-2">
+              <h3 className="text-[19px] font-bold leading-snug">
+                Календарь активности (12 недель)
+              </h3>
+              <div className="flex flex-wrap items-center gap-1.5">
+                <PixelBadge tone="secondary">
+                  Серия: {stats.currentStreakDays}{' '}
+                  {pluralizeRu(stats.currentStreakDays, 'день', 'дня', 'дней')}
+                </PixelBadge>
+                <PixelBadge tone="neutral">Рекорд: {stats.bestStreakDays}</PixelBadge>
+              </div>
+            </div>
+
+            <div className="flex gap-1.5 overflow-x-auto pb-1">
+              {heatmapWeeks.map((week, wIdx) => (
+                <div key={wIdx} className="flex flex-col gap-1.5">
+                  {week.map((day) => (
+                    <div
+                      key={day.dateKey}
+                      title={`${formatDateRu(day.dateKey)}: ${formatDurationRu(day.totalSec)}`}
+                      className="h-4 w-4 border"
+                      style={{
+                        borderColor: 'var(--pf-border)',
+                        backgroundColor: `var(--pf-heatmap-${day.level})`,
+                      }}
+                    />
+                  ))}
+                </div>
+              ))}
             </div>
           </div>
 
-          <div className="flex gap-1 overflow-x-auto pb-1">
-            {heatmapWeeks.map((week, wIdx) => (
-              <div key={wIdx} className="flex flex-col gap-1">
-                {week.map((day) => (
-                  <div
-                    key={day.dateKey}
-                    title={`${formatDateRu(day.dateKey)}: ${formatDurationRu(day.totalSec)}`}
-                    className="h-3.5 w-3.5 border"
-                    style={{
-                      borderColor: 'var(--pf-border)',
-                      backgroundColor: `var(--pf-heatmap-${day.level})`,
-                    }}
-                  />
-                ))}
-              </div>
-            ))}
-          </div>
-
           <div
-            className="mt-2 flex items-center justify-end gap-1 text-xs"
+            className="mt-3 flex items-center justify-end gap-1.5 text-[13px] font-semibold"
             style={{ color: 'var(--pf-text-muted)' }}
           >
             <span>Меньше</span>
             {[0, 1, 2, 3, 4].map((lvl) => (
               <span
                 key={lvl}
-                className="inline-block h-2.5 w-2.5 border"
+                className="inline-block h-3 w-3 border"
                 style={{
                   borderColor: 'var(--pf-border)',
                   backgroundColor: `var(--pf-heatmap-${lvl})`,
@@ -122,45 +128,61 @@ export const StatsView: React.FC<StatsViewProps> = ({ controller }) => {
           </div>
         </PixelCard>
 
-        <PixelCard alt className="p-4">
-          <div className="mb-3 flex items-center justify-between">
-            <h3 className="text-sm font-bold">Дисциплина и анти-отвлечения</h3>
-            <PixelBadge tone="success">{stats.discipline.cleanPercent}% чистых</PixelBadge>
+        <PixelCard alt className="flex flex-col justify-between p-4 sm:p-5">
+          <div>
+            <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
+              <h3 className="text-[19px] font-bold leading-snug">
+                Дисциплина и анти-отвлечения
+              </h3>
+              <PixelBadge tone="success">{stats.discipline.cleanPercent}% чистых</PixelBadge>
+            </div>
+
+            <div className="grid grid-cols-3 gap-2.5 text-center">
+              <div
+                className="border-2 p-2.5 sm:p-3"
+                style={{ borderColor: 'var(--pf-border)', backgroundColor: 'var(--pf-surface)' }}
+              >
+                <div
+                  className="text-[26px] font-bold leading-none"
+                  style={{ color: 'var(--pf-success)' }}
+                >
+                  {stats.discipline.resistedCount}
+                </div>
+                <div className="mt-1.5 text-[14px] font-bold">Отбито</div>
+              </div>
+
+              <div
+                className="border-2 p-2.5 sm:p-3"
+                style={{ borderColor: 'var(--pf-border)', backgroundColor: 'var(--pf-surface)' }}
+              >
+                <div
+                  className="text-[26px] font-bold leading-none"
+                  style={{ color: 'var(--pf-warning)' }}
+                >
+                  {stats.discipline.snoozedCount}
+                </div>
+                <div className="mt-1.5 text-[14px] font-bold">Отложено</div>
+              </div>
+
+              <div
+                className="border-2 p-2.5 sm:p-3"
+                style={{ borderColor: 'var(--pf-border)', backgroundColor: 'var(--pf-surface)' }}
+              >
+                <div
+                  className="text-[26px] font-bold leading-none"
+                  style={{ color: 'var(--pf-danger)' }}
+                >
+                  {stats.discipline.brokenCount}
+                </div>
+                <div className="mt-1.5 text-[14px] font-bold">Сорвано</div>
+              </div>
+            </div>
           </div>
 
-          <div className="grid grid-cols-3 gap-2 text-center">
-            <div
-              className="border-2 p-2"
-              style={{ borderColor: 'var(--pf-border)', backgroundColor: 'var(--pf-bg)' }}
-            >
-              <div className="font-digits text-base" style={{ color: 'var(--pf-success)' }}>
-                {stats.discipline.resistedCount}
-              </div>
-              <div className="mt-1 text-xs font-bold">Отбито</div>
-            </div>
-
-            <div
-              className="border-2 p-2"
-              style={{ borderColor: 'var(--pf-border)', backgroundColor: 'var(--pf-bg)' }}
-            >
-              <div className="font-digits text-base" style={{ color: 'var(--pf-warning)' }}>
-                {stats.discipline.snoozedCount}
-              </div>
-              <div className="mt-1 text-xs font-bold">Отложено</div>
-            </div>
-
-            <div
-              className="border-2 p-2"
-              style={{ borderColor: 'var(--pf-border)', backgroundColor: 'var(--pf-bg)' }}
-            >
-              <div className="font-digits text-base" style={{ color: 'var(--pf-danger)' }}>
-                {stats.discipline.brokenCount}
-              </div>
-              <div className="mt-1 text-xs font-bold">Сорвано</div>
-            </div>
-          </div>
-
-          <div className="mt-3 text-xs" style={{ color: 'var(--pf-text-muted)' }}>
+          <div
+            className="mt-3 border-t-2 pt-3 text-[14px] leading-relaxed"
+            style={{ borderColor: 'var(--pf-border)', color: 'var(--pf-text-muted)' }}
+          >
             Чистых сессий: {stats.discipline.cleanSessionsCount} из{' '}
             {stats.discipline.totalFinishedCount}. Засчитано сессий (≥ 1 мин):{' '}
             {stats.totalCompletedSessions}.
@@ -168,19 +190,19 @@ export const StatsView: React.FC<StatsViewProps> = ({ controller }) => {
         </PixelCard>
       </div>
 
-      <div className="grid gap-4 md:grid-cols-[1.2fr_1fr]">
-        <PixelCard alt className="p-4">
-          <h3 className="mb-3 text-sm font-bold">Фокус по дням (14 дней)</h3>
-          <div className="flex h-36 items-end gap-1.5">
+      <div className="grid flex-1 grid-cols-1 gap-4 min-[760px]:grid-cols-[1.25fr_1fr]">
+        <PixelCard alt className="flex flex-col justify-between p-4 sm:p-5">
+          <h3 className="mb-3 text-[19px] font-bold leading-snug">Фокус по дням (14 дней)</h3>
+          <div className="flex h-40 min-w-0 items-end gap-1 overflow-x-auto pb-1 sm:gap-1.5">
             {stats.dailyBars.map((bar) => {
               const heightPct =
                 bar.totalSec > 0
-                  ? Math.max(8, Math.round((bar.totalSec / maxBarSec) * 100))
-                  : 4;
+                  ? Math.max(10, Math.round((bar.totalSec / maxBarSec) * 100))
+                  : 5;
               return (
                 <div
                   key={bar.dateKey}
-                  className="flex flex-1 flex-col items-center justify-end gap-1"
+                  className="flex h-full min-w-[18px] flex-1 flex-col items-center justify-end gap-1"
                   title={`${formatDateRu(bar.dateKey)}: ${formatDurationRu(bar.totalSec)}`}
                 >
                   <div
@@ -192,51 +214,53 @@ export const StatsView: React.FC<StatsViewProps> = ({ controller }) => {
                         bar.totalSec > 0 ? 'var(--pf-accent)' : 'var(--pf-heatmap-0)',
                     }}
                   />
-                  <span className="text-[10px] font-bold">{bar.label}</span>
+                  <span className="text-[12px] font-bold leading-none">{bar.label}</span>
                 </div>
               );
             })}
           </div>
         </PixelCard>
 
-        <PixelCard alt className="p-4">
-          <h3 className="mb-3 text-sm font-bold">Разбивка по режимам</h3>
-          {stats.modeBreakdown.length === 0 ? (
-            <div className="text-xs" style={{ color: 'var(--pf-text-muted)' }}>
-              Завершённых сессий пока нет. Проведите хотя бы одну минуту в фокусе.
-            </div>
-          ) : (
-            <div className="space-y-2.5">
-              {stats.modeBreakdown.map((item) => (
-                <div key={item.modeId} className="space-y-1">
-                  <div className="flex items-center justify-between text-xs font-bold">
-                    <span className="flex items-center gap-1.5">
-                      <PixelIcon id={item.modeIcon} size={14} />
-                      <span>{item.modeName}</span>
-                    </span>
-                    <span>
-                      {formatShortDurationRu(item.totalSec)} ({item.percent}%)
-                    </span>
-                  </div>
-                  <div
-                    className="h-2.5 w-full border"
-                    style={{
-                      borderColor: 'var(--pf-border)',
-                      backgroundColor: 'var(--pf-bg)',
-                    }}
-                  >
+        <PixelCard alt className="flex flex-col justify-between p-4 sm:p-5">
+          <div>
+            <h3 className="mb-3 text-[19px] font-bold leading-snug">Разбивка по режимам</h3>
+            {stats.modeBreakdown.length === 0 ? (
+              <div className="text-[15px] leading-relaxed" style={{ color: 'var(--pf-text-muted)' }}>
+                Завершённых сессий пока нет. Проведите хотя бы одну минуту в фокусе.
+              </div>
+            ) : (
+              <div className="space-y-3">
+                {stats.modeBreakdown.map((item) => (
+                  <div key={item.modeId} className="space-y-1">
+                    <div className="flex items-center justify-between gap-2 text-[15px] font-bold">
+                      <span className="flex min-w-0 items-center gap-1.5">
+                        <PixelIcon id={item.modeIcon} size={16} />
+                        <span className="truncate">{item.modeName}</span>
+                      </span>
+                      <span className="shrink-0 text-[14px]">
+                        {formatShortDurationRu(item.totalSec)} ({item.percent}%)
+                      </span>
+                    </div>
                     <div
-                      className="h-full"
+                      className="h-3 w-full border"
                       style={{
-                        width: `${item.percent}%`,
-                        backgroundColor: 'var(--pf-secondary)',
+                        borderColor: 'var(--pf-border)',
+                        backgroundColor: 'var(--pf-surface)',
                       }}
-                    />
+                    >
+                      <div
+                        className="h-full"
+                        style={{
+                          width: `${item.percent}%`,
+                          backgroundColor: 'var(--pf-secondary)',
+                        }}
+                      />
+                    </div>
                   </div>
-                </div>
-              ))}
-            </div>
-          )}
+                ))}
+              </div>
+            )}
+          </div>
         </PixelCard>
       </div>
     </div>
