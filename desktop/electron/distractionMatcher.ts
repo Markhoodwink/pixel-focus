@@ -11,21 +11,103 @@ export interface ForegroundWindowInfo {
   processName: string;
   windowTitle: string;
   hwnd: number;
+  processId?: number;
   bounds?: WindowBounds | null;
   isMaximized?: boolean;
 }
 
+export interface SelfWindowContext {
+  ownPid?: number;
+  ownHwnds?: ReadonlySet<number> | ReadonlyArray<number>;
+}
+
 const SELF_PROCESS_NAMES = new Set(['pixelfocus', 'pixelfocus.exe']);
 
-export function isSelfWindow(info: ForegroundWindowInfo): boolean {
+const PROCESS_ALIASES: Readonly<Record<string, ReadonlyArray<string>>> = {
+  telegram: ['telegram', 'ayugram', 'kotatogram'],
+};
+
+const TITLE_ALIASES: Readonly<Record<string, ReadonlyArray<string>>> = {
+  youtube: ['youtube', 'shorts', 'ютуб'],
+  vk: ['vk', 'вконтакте', 'vkontakte'],
+  telegram: ['telegram', 'телеграм'],
+};
+
+function stripExe(value: string): string {
+  const lower = value.trim().toLowerCase();
+  return lower.endsWith('.exe') ? lower.slice(0, -4) : lower;
+}
+
+function hasOwnHwnd(
+  hwnd: number,
+  ownHwnds?: ReadonlySet<number> | ReadonlyArray<number>,
+): boolean {
+  if (!ownHwnds || hwnd <= 0) {
+    return false;
+  }
+  if (Array.isArray(ownHwnds)) {
+    return ownHwnds.includes(hwnd);
+  }
+  return (ownHwnds as ReadonlySet<number>).has(hwnd);
+}
+
+export function isSelfWindow(
+  info: ForegroundWindowInfo,
+  context?: SelfWindowContext,
+): boolean {
+  if (
+    context?.ownPid &&
+    context.ownPid > 0 &&
+    typeof info.processId === 'number' &&
+    info.processId === context.ownPid
+  ) {
+    return true;
+  }
+
+  if (hasOwnHwnd(info.hwnd, context?.ownHwnds)) {
+    return true;
+  }
+
   const proc = info.processName.trim().toLowerCase();
   const title = info.windowTitle.trim().toLowerCase();
 
-  if (SELF_PROCESS_NAMES.has(proc)) {
+  if (SELF_PROCESS_NAMES.has(proc) || stripExe(proc) === 'pixelfocus') {
     return true;
   }
   if (title.includes('pixelfocus')) {
     return true;
+  }
+  return false;
+}
+
+function matchesProcess(procRaw: string, patternRaw: string): boolean {
+  const proc = stripExe(procRaw);
+  const pattern = stripExe(patternRaw);
+  if (!proc || !pattern) {
+    return false;
+  }
+  if (proc.includes(pattern)) {
+    return true;
+  }
+  const aliases = PROCESS_ALIASES[pattern];
+  if (aliases) {
+    return aliases.some((alias) => proc.includes(alias));
+  }
+  return false;
+}
+
+function matchesTitle(titleRaw: string, patternRaw: string): boolean {
+  const title = titleRaw.trim().toLowerCase();
+  const pattern = patternRaw.trim().toLowerCase();
+  if (!title || !pattern) {
+    return false;
+  }
+  if (title.includes(pattern)) {
+    return true;
+  }
+  const aliases = TITLE_ALIASES[pattern];
+  if (aliases) {
+    return aliases.some((alias) => title.includes(alias));
   }
   return false;
 }
@@ -35,19 +117,17 @@ export function matchDistractionRule(
   rules: DistractionRule[],
   snoozedUntilByRule: ReadonlyMap<string, number>,
   nowMs = Date.now(),
+  selfContext?: SelfWindowContext,
 ): DistractionRule | null {
-  if (isSelfWindow(info)) {
+  if (isSelfWindow(info, selfContext)) {
     return null;
   }
-
-  const proc = info.processName.trim().toLowerCase();
-  const title = info.windowTitle.trim().toLowerCase();
 
   for (const rule of rules) {
     if (!rule.enabled) {
       continue;
     }
-    const pattern = rule.pattern.trim().toLowerCase();
+    const pattern = rule.pattern.trim();
     if (!pattern) {
       continue;
     }
@@ -57,15 +137,15 @@ export function matchDistractionRule(
       continue;
     }
 
-    if (rule.matchTarget === 'process' && proc.includes(pattern)) {
+    if (rule.matchTarget === 'process' && matchesProcess(info.processName, pattern)) {
       return rule;
     }
-    if (rule.matchTarget === 'title' && title.includes(pattern)) {
+    if (rule.matchTarget === 'title' && matchesTitle(info.windowTitle, pattern)) {
       return rule;
     }
     if (
       rule.matchTarget === 'both' &&
-      (proc.includes(pattern) || title.includes(pattern))
+      (matchesProcess(info.processName, pattern) || matchesTitle(info.windowTitle, pattern))
     ) {
       return rule;
     }

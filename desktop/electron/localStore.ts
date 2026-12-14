@@ -140,8 +140,20 @@ export class LocalDesktopStore {
     );
 
     const pendingIdSet = new Set(remainingPending.map((m) => m.id));
+    const currentRules = this.data.state.settings.distractionRules;
+    const remoteSettings = remoteState.settings
+      ? {
+          ...this.data.state.settings,
+          ...remoteState.settings,
+          distractionRules: Array.isArray(remoteState.settings.distractionRules)
+            ? remoteState.settings.distractionRules.map((rule) => ({ ...rule }))
+            : currentRules,
+        }
+      : this.data.state.settings;
+
     const baseSyncState: SyncState = {
       ...remoteState,
+      settings: remoteSettings,
       appliedMutationIds: this.data.state.appliedMutationIds.filter(
         (id) => !pendingIdSet.has(id),
       ),

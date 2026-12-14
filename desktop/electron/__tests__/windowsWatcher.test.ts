@@ -19,12 +19,13 @@ describe('windowsWatcher helpers', () => {
     expect(formatMinimizeCommand(Number.NaN)).toBeNull();
   });
 
-  it('parses watcher JSON lines with DWM/GetWindowRect bounds and validates fallback', () => {
+  it('parses watcher JSON lines with processId and DWM/GetWindowRect bounds', () => {
     const valid = parseWatcherLine(
       JSON.stringify({
         processName: 'Telegram',
         windowTitle: 'Telegram Desktop',
         hwnd: 98765,
+        processId: 4321,
         isMaximized: false,
         bounds: { x: 100, y: 80, width: 1100, height: 740 },
       }),
@@ -34,6 +35,7 @@ describe('windowsWatcher helpers', () => {
       processName: 'Telegram',
       windowTitle: 'Telegram Desktop',
       hwnd: 98765,
+      processId: 4321,
       isMaximized: false,
       bounds: { x: 100, y: 80, width: 1100, height: 740 },
     });
@@ -43,6 +45,7 @@ describe('windowsWatcher helpers', () => {
         processName: 'chrome',
         windowTitle: 'YouTube',
         hwnd: '555',
+        processId: '888',
         isMaximized: true,
         bounds: { x: 0, y: 0, width: 0, height: 400 },
       }),
@@ -52,6 +55,7 @@ describe('windowsWatcher helpers', () => {
       processName: 'chrome',
       windowTitle: 'YouTube',
       hwnd: 555,
+      processId: 888,
       isMaximized: true,
       bounds: null,
     });

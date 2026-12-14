@@ -25,6 +25,7 @@ function createFallbackSnapshot(): AppSnapshot {
     pendingCount: 0,
     clientId: 'web-preview',
     activeAlert: null,
+    watcherStatus: { state: 'idle', error: null },
   };
 }
 

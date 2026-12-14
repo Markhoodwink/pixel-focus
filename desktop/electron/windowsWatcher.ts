@@ -4,6 +4,13 @@ import type { ForegroundWindowInfo, WindowBounds } from './distractionMatcher.js
 
 export const WATCHER_POLL_INTERVAL_MS = 250;
 
+export type WatcherStatusState = 'idle' | 'active' | 'error';
+
+export interface WatcherStatusInfo {
+  state: WatcherStatusState;
+  error: string | null;
+}
+
 export function formatMinimizeCommand(hwnd: number): string | null {
   if (!Number.isFinite(hwnd) || Math.trunc(hwnd) <= 0) {
     return null;
@@ -16,7 +23,11 @@ export function buildForegroundSignature(info: ForegroundWindowInfo): string {
   const boundsPart = b
     ? `${Math.round(b.x)},${Math.round(b.y)},${Math.round(b.width)},${Math.round(b.height)}`
     : 'none';
-  return `${Math.trunc(info.hwnd)}|${info.processName}|${info.windowTitle}|${Boolean(info.isMaximized)}|${boundsPart}`;
+  const pidPart =
+    typeof info.processId === 'number' && Number.isFinite(info.processId)
+      ? Math.trunc(info.processId)
+      : 0;
+  return `${Math.trunc(info.hwnd)}|${pidPart}|${info.processName}|${info.windowTitle}|${Boolean(info.isMaximized)}|${boundsPart}`;
 }
 
 export function parseWatcherLine(line: string): ForegroundWindowInfo | null {
@@ -25,6 +36,7 @@ export function parseWatcherLine(line: string): ForegroundWindowInfo | null {
       processName?: unknown;
       windowTitle?: unknown;
       hwnd?: unknown;
+      processId?: unknown;
       isMaximized?: unknown;
       bounds?: unknown;
     };
@@ -34,6 +46,13 @@ export function parseWatcherLine(line: string): ForegroundWindowInfo | null {
         ? Math.trunc(parsed.hwnd)
         : typeof parsed.hwnd === 'string' && /^\d+$/.test(parsed.hwnd)
           ? Number.parseInt(parsed.hwnd, 10)
+          : 0;
+
+    const processId =
+      typeof parsed.processId === 'number' && Number.isFinite(parsed.processId)
+        ? Math.trunc(parsed.processId)
+        : typeof parsed.processId === 'string' && /^\d+$/.test(parsed.processId)
+          ? Number.parseInt(parsed.processId, 10)
           : 0;
 
     let bounds: WindowBounds | null = null;
@@ -64,6 +83,7 @@ export function parseWatcherLine(line: string): ForegroundWindowInfo | null {
       processName: typeof parsed.processName === 'string' ? parsed.processName : '',
       windowTitle: typeof parsed.windowTitle === 'string' ? parsed.windowTitle : '',
       hwnd,
+      processId,
       isMaximized: Boolean(parsed.isMaximized),
       bounds,
     };
@@ -72,13 +92,17 @@ export function parseWatcherLine(line: string): ForegroundWindowInfo | null {
   }
 }
 
-const WATCHER_SCRIPT = `
+export const WATCHER_SCRIPT = `
+$ProgressPreference = 'SilentlyContinue'
 [Console]::OutputEncoding = [System.Text.Encoding]::UTF8
 [Console]::InputEncoding = [System.Text.Encoding]::UTF8
-Add-Type @"
+
+try {
+  Add-Type -ErrorAction Stop @"
 using System;
+using System.Collections.Concurrent;
 using System.Text;
-using System.Threading.Tasks;
+using System.Threading;
 using System.Runtime.InteropServices;
 
 [StructLayout(LayoutKind.Sequential)]
@@ -92,6 +116,7 @@ public struct PF_RECT {
 public static class PfWin32 {
   private const int DWMWA_EXTENDED_FRAME_BOUNDS = 9;
   private const int SW_MINIMIZE = 6;
+  private static readonly ConcurrentQueue<string> CommandQueue = new ConcurrentQueue<string>();
 
   [DllImport("user32.dll")]
   public static extern IntPtr GetForegroundWindow();
@@ -115,7 +140,7 @@ public static class PfWin32 {
   public static extern int DwmGetWindowAttribute(IntPtr hwnd, int dwAttribute, out PF_RECT pvAttribute, int cbAttribute);
 
   public static bool TryGetBounds(IntPtr hwnd, out int x, out int y, out int w, out int h) {
-    PF_RECT rect;
+    PF_RECT rect = new PF_RECT();
     int hr = -1;
     try {
       hr = DwmGetWindowAttribute(hwnd, DWMWA_EXTENDED_FRAME_BOUNDS, out rect, Marshal.SizeOf(typeof(PF_RECT)));
@@ -123,10 +148,12 @@ public static class PfWin32 {
       hr = -1;
     }
     if (hr != 0 || rect.Right <= rect.Left || rect.Bottom <= rect.Top) {
-      if (!GetWindowRect(hwnd, out rect) || rect.Right <= rect.Left || rect.Bottom <= rect.Top) {
+      PF_RECT fallbackRect = new PF_RECT();
+      if (!GetWindowRect(hwnd, out fallbackRect) || fallbackRect.Right <= fallbackRect.Left || fallbackRect.Bottom <= fallbackRect.Top) {
         x = 0; y = 0; w = 0; h = 0;
         return false;
       }
+      rect = fallbackRect;
     }
     x = rect.Left;
     y = rect.Top;
@@ -135,28 +162,46 @@ public static class PfWin32 {
     return true;
   }
 
-  public static void StartCommandLoop() {
-    Task.Run(() => {
-      try {
-        string line;
-        while ((line = Console.In.ReadLine()) != null) {
-          line = line.Trim();
-          if (line.StartsWith("MINIMIZE ", StringComparison.OrdinalIgnoreCase)) {
-            string arg = line.Substring(9).Trim();
-            long hVal;
-            if (long.TryParse(arg, out hVal) && hVal > 0) {
-              ShowWindow(new IntPtr(hVal), SW_MINIMIZE);
-            }
-          }
+  public static void StartStdinReader() {
+    Thread readerThread = new Thread(new ThreadStart(ReadStdinLoop));
+    readerThread.IsBackground = true;
+    readerThread.Start();
+  }
+
+  private static void ReadStdinLoop() {
+    try {
+      string line;
+      while ((line = Console.In.ReadLine()) != null) {
+        string trimmed = line.Trim();
+        if (trimmed.Length > 0) {
+          CommandQueue.Enqueue(trimmed);
         }
-      } catch {
       }
-    });
+    } catch {
+    }
+  }
+
+  public static void DrainCommands() {
+    string cmd;
+    while (CommandQueue.TryDequeue(out cmd)) {
+      if (cmd.StartsWith("MINIMIZE ", StringComparison.OrdinalIgnoreCase)) {
+        string arg = cmd.Substring(9).Trim();
+        long hVal;
+        if (long.TryParse(arg, out hVal) && hVal > 0) {
+          ShowWindow(new IntPtr(hVal), SW_MINIMIZE);
+        }
+      }
+    }
   }
 }
 "@
+} catch {
+  [Console]::Error.WriteLine("PF_WATCHER_INIT_ERROR: " + $_.Exception.Message)
+  [Console]::Error.Flush()
+  exit 1
+}
 
-[PfWin32]::StartCommandLoop()
+[PfWin32]::StartStdinReader()
 
 $lastPid = [uint32]0
 $lastProcName = ""
@@ -164,6 +209,7 @@ $lastSig = ""
 
 while ($true) {
   try {
+    [PfWin32]::DrainCommands()
     $hwnd = [PfWin32]::GetForegroundWindow()
     if ($hwnd -ne [IntPtr]::Zero) {
       $hwndVal = $hwnd.ToInt64()
@@ -193,7 +239,7 @@ while ($true) {
       [int]$bx = 0; [int]$by = 0; [int]$bw = 0; [int]$bh = 0
       $hasBounds = [PfWin32]::TryGetBounds($hwnd, [ref]$bx, [ref]$by, [ref]$bw, [ref]$bh)
       $boundsPart = if ($hasBounds) { "$bx,$by,$bw,$bh" } else { "none" }
-      $sig = "$hwndVal|$procName|$title|$isMax|$boundsPart"
+      $sig = "$hwndVal|$pidVal|$procName|$title|$isMax|$boundsPart"
 
       if ($sig -ne $lastSig) {
         $lastSig = $sig
@@ -206,6 +252,7 @@ while ($true) {
           processName = $procName
           windowTitle = $title
           hwnd = $hwndVal
+          processId = [int64]$pidVal
           isMaximized = $isMax
           bounds = $boundsObj
         } | ConvertTo-Json -Compress
@@ -214,27 +261,67 @@ while ($true) {
       }
     }
   } catch {
+    [Console]::Error.WriteLine("PF_WATCHER_LOOP_ERROR: " + $_.Exception.Message)
+    [Console]::Error.Flush()
   }
   Start-Sleep -Milliseconds ${WATCHER_POLL_INTERVAL_MS}
 }
 `;
 
 export class WindowsForegroundWatcher {
-  private child: ChildProcessByStdio<Writable, Readable, null> | null = null;
+  private child: ChildProcessByStdio<Writable, Readable, Readable> | null = null;
   private buffer = '';
+  private stderrBuffer = '';
   private lastSignature = '';
-  private readonly onForeground: (info: ForegroundWindowInfo) => void;
+  private desiredRunning = false;
+  private restartTimer: NodeJS.Timeout | null = null;
+  private restartAttempt = 0;
+  private statusInfo: WatcherStatusInfo = { state: 'idle', error: null };
 
-  constructor(onForeground: (info: ForegroundWindowInfo) => void) {
+  private readonly onForeground: (info: ForegroundWindowInfo) => void;
+  private readonly onStatusChange?: (status: WatcherStatusInfo) => void;
+
+  constructor(
+    onForeground: (info: ForegroundWindowInfo) => void,
+    onStatusChange?: (status: WatcherStatusInfo) => void,
+  ) {
     this.onForeground = onForeground;
+    this.onStatusChange = onStatusChange;
   }
 
   isRunning(): boolean {
     return this.child !== null;
   }
 
+  getStatus(): WatcherStatusInfo {
+    return { ...this.statusInfo };
+  }
+
+  private setStatus(state: WatcherStatusState, error: string | null): void {
+    if (this.statusInfo.state === state && this.statusInfo.error === error) {
+      return;
+    }
+    this.statusInfo = { state, error };
+    this.onStatusChange?.(this.getStatus());
+  }
+
   start(): void {
-    if (process.platform !== 'win32' || this.child !== null) {
+    if (process.platform !== 'win32') {
+      return;
+    }
+    this.desiredRunning = true;
+    if (this.restartTimer) {
+      clearTimeout(this.restartTimer);
+      this.restartTimer = null;
+    }
+    if (this.child !== null) {
+      return;
+    }
+    this.spawnWatcherProcess();
+  }
+
+  private spawnWatcherProcess(): void {
+    if (!this.desiredRunning || this.child !== null) {
       return;
     }
 
@@ -244,16 +331,22 @@ export class WindowsForegroundWatcher {
       ['-NoProfile', '-NonInteractive', '-WindowStyle', 'Hidden', '-EncodedCommand', encoded],
       {
         windowsHide: true,
-        stdio: ['pipe', 'pipe', 'ignore'],
+        stdio: ['pipe', 'pipe', 'pipe'],
       },
     );
 
     this.child = child;
     this.buffer = '';
+    this.stderrBuffer = '';
     this.lastSignature = '';
+    this.setStatus('active', null);
 
     child.stdout.setEncoding('utf8');
     child.stdout.on('data', (chunk: string) => {
+      this.restartAttempt = 0;
+      if (this.statusInfo.state !== 'active' || this.statusInfo.error !== null) {
+        this.setStatus('active', null);
+      }
       this.buffer += chunk;
       let newlineIdx = this.buffer.indexOf('\n');
       while (newlineIdx >= 0) {
@@ -266,11 +359,58 @@ export class WindowsForegroundWatcher {
       }
     });
 
-    child.on('exit', () => {
-      if (this.child === child) {
-        this.child = null;
+    child.stderr.setEncoding('utf8');
+    child.stderr.on('data', (chunk: string) => {
+      this.stderrBuffer += chunk;
+      let newlineIdx = this.stderrBuffer.indexOf('\n');
+      while (newlineIdx >= 0) {
+        const errLine = this.stderrBuffer.slice(0, newlineIdx).trim();
+        this.stderrBuffer = this.stderrBuffer.slice(newlineIdx + 1);
+        if (errLine && !errLine.startsWith('#< CLIXML') && !errLine.startsWith('<Objs ')) {
+          console.error('[PixelFocus Watcher stderr]', errLine);
+          this.setStatus('error', errLine);
+        }
+        newlineIdx = this.stderrBuffer.indexOf('\n');
       }
     });
+
+    child.on('error', (error) => {
+      if (this.child !== child) return;
+      this.child = null;
+      const msg = error instanceof Error ? error.message : String(error);
+      console.error('[PixelFocus Watcher] Ошибка запуска PowerShell:', msg);
+      this.setStatus('error', `Ошибка запуска PowerShell: ${msg}`);
+      this.scheduleRestart();
+    });
+
+    child.on('exit', (code, signal) => {
+      if (this.child !== child) return;
+      this.child = null;
+      if (!this.desiredRunning) {
+        this.setStatus('idle', null);
+        return;
+      }
+      const reason =
+        this.statusInfo.error ||
+        `Наблюдатель завершился (код ${code ?? 'null'}, сигнал ${signal ?? 'none'})`;
+      console.warn('[PixelFocus Watcher] Неожиданное завершение:', reason);
+      this.setStatus('error', reason);
+      this.scheduleRestart();
+    });
+  }
+
+  private scheduleRestart(): void {
+    if (!this.desiredRunning || this.restartTimer) {
+      return;
+    }
+    const delayMs = Math.min(15000, 1000 * Math.pow(2, this.restartAttempt));
+    this.restartAttempt += 1;
+    this.restartTimer = setTimeout(() => {
+      this.restartTimer = null;
+      if (this.desiredRunning) {
+        this.spawnWatcherProcess();
+      }
+    }, delayMs);
   }
 
   private handleLine(line: string): void {
@@ -287,13 +427,22 @@ export class WindowsForegroundWatcher {
   }
 
   stop(): void {
+    this.desiredRunning = false;
+    this.restartAttempt = 0;
+    if (this.restartTimer) {
+      clearTimeout(this.restartTimer);
+      this.restartTimer = null;
+    }
     if (!this.child) {
+      this.setStatus('idle', null);
       return;
     }
     const target = this.child;
     this.child = null;
     this.buffer = '';
+    this.stderrBuffer = '';
     this.lastSignature = '';
+    this.setStatus('idle', null);
     try {
       target.stdin.end();
     } catch {
@@ -322,6 +471,7 @@ export class WindowsForegroundWatcher {
     }
 
     const script = `
+$ProgressPreference = 'SilentlyContinue'
 Add-Type @"
 using System;
 using System.Runtime.InteropServices;

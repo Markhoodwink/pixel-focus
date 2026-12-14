@@ -38,7 +38,8 @@ const MATCH_TARGET_LABEL: Record<DistractionMatchTarget, string> = {
 };
 
 export const SettingsView: React.FC<SettingsViewProps> = ({ controller }) => {
-  const { state, localConfig, syncStatus, syncError, pendingCount } = controller.snapshot;
+  const { state, localConfig, syncStatus, syncError, pendingCount, watcherStatus } =
+    controller.snapshot;
   const { settings } = state;
 
   const [serverUrl, setServerUrl] = useState(localConfig.serverUrl);
@@ -162,13 +163,37 @@ export const SettingsView: React.FC<SettingsViewProps> = ({ controller }) => {
       </PixelCard>
 
       <PixelCard alt className="p-4 sm:p-5">
-        <h3 className="mb-1 text-[19px] font-bold leading-snug">
-          Список отвлечений (анти-деградация)
-        </h3>
-        <p className="mb-3 text-[15px] leading-relaxed" style={{ color: 'var(--pf-text-muted)' }}>
+        <div className="mb-1 flex flex-wrap items-center justify-between gap-2">
+          <h3 className="text-[19px] font-bold leading-snug">
+            Список отвлечений (анти-деградация)
+          </h3>
+          <PixelButton
+            size="sm"
+            variant="secondary"
+            onClick={() => void controller.windowAction('test-overlay')}
+          >
+            Проверить шторку
+          </PixelButton>
+        </div>
+        <p className="mb-2 text-[15px] leading-relaxed" style={{ color: 'var(--pf-text-muted)' }}>
           Во время активной фокус-сессии PixelFocus отслеживает активное окно Windows и мягко
           напоминает вернуться к задаче.
         </p>
+        <div
+          className="mb-3 flex flex-wrap items-center gap-2 border-2 px-3 py-1.5 text-[14px]"
+          style={{ borderColor: 'var(--pf-border)', backgroundColor: 'var(--pf-surface)' }}
+        >
+          <span className="font-bold">Статус наблюдателя:</span>
+          {watcherStatus.state === 'active' ? (
+            <PixelBadge tone="success">Активен</PixelBadge>
+          ) : watcherStatus.state === 'error' ? (
+            <PixelBadge tone="accent">
+              Ошибка ({watcherStatus.error || 'сбой наблюдателя'})
+            </PixelBadge>
+          ) : (
+            <PixelBadge tone="neutral">Ожидание фокуса</PixelBadge>
+          )}
+        </div>
 
         <div className="space-y-2.5 border-b-2 pb-3" style={{ borderColor: 'var(--pf-border)' }}>
           <PixelToggle

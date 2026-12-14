@@ -294,11 +294,12 @@ export function applyMutation(
     }
 
     case 'settings:update': {
+      const hasRulesUpdate = Array.isArray(mutation.payload.distractionRules);
       const settings = {
         ...state.settings,
         ...mutation.payload,
-        distractionRules: mutation.payload.distractionRules
-          ? mutation.payload.distractionRules.map((rule) => ({ ...rule }))
+        distractionRules: hasRulesUpdate
+          ? mutation.payload.distractionRules!.map((rule) => ({ ...rule }))
           : state.settings.distractionRules,
         updatedAt: mutation.payload.updatedAt,
       };

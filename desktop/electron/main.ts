@@ -8,14 +8,9 @@ import {
   LocalDesktopConfig,
   SyncMutation,
 } from '@pixel-focus/shared';
-import {
-  ForegroundWindowInfo,
-  isSelfWindow,
-  matchDistractionRule,
-} from './distractionMatcher.js';
+import { DistractionController } from './distractionController.js';
 import {
   AppSnapshot,
-  DistractionAlert,
   IPC_CHANNELS,
   WindowAction,
 } from './ipcChannels.js';
@@ -29,12 +24,11 @@ let store: LocalDesktopStore;
 let syncClient: DesktopSyncClient;
 let windowManager: WindowManager;
 let watcher: WindowsForegroundWatcher;
+let distractionController: DistractionController;
 let tray: Tray | null = null;
 let tickInterval: NodeJS.Timeout | null = null;
 
-let activeAlert: DistractionAlert | null = null;
 let lastTrayState: TrayVisualState | null = null;
-const snoozedUntilByRule = new Map<string, number>();
 
 function buildSnapshot(): AppSnapshot {
   const syncInfo = syncClient.getStatus();
@@ -45,13 +39,18 @@ function buildSnapshot(): AppSnapshot {
     syncError: syncInfo.error,
     pendingCount: store.getPendingMutations().length,
     clientId: store.getClientId(),
-    activeAlert,
+    activeAlert: distractionController.getActiveAlert(),
+    watcherStatus: watcher.getStatus(),
   };
 }
 
-function broadcastSnapshot(): void {
+function broadcastSnapshotOnly(): void {
   windowManager.broadcast(IPC_CHANNELS.SNAPSHOT_UPDATED, buildSnapshot());
+}
+
+function broadcastSnapshot(): void {
   syncRuntimeEffects();
+  broadcastSnapshotOnly();
 }
 
 function applyAutostartSetting(enabled: boolean): void {
@@ -124,24 +123,7 @@ function updateTrayPresentation(): void {
 }
 
 function syncRuntimeEffects(): void {
-  const state = store.getState();
-  const active = state.activeSession;
-  const shouldWatch =
-    Boolean(active) &&
-    active?.status === 'running' &&
-    state.settings.antiDistractionEnabled;
-
-  if (shouldWatch) {
-    watcher.start();
-  } else {
-    watcher.stop();
-    if (activeAlert) {
-      activeAlert = null;
-      windowManager.hideOverlay();
-      windowManager.broadcast(IPC_CHANNELS.DISTRACTION_ALERT, null);
-    }
-  }
-
+  distractionController.syncRuntimeState(store.getState());
   updateTrayPresentation();
   rebuildTrayMenu();
 }
@@ -173,150 +155,6 @@ function checkCountdownAutoComplete(): void {
       },
     });
   }
-}
-
-function handleForegroundChange(info: ForegroundWindowInfo): void {
-  const state = store.getState();
-  const active = state.activeSession;
-  if (!active || active.status !== 'running' || !state.settings.antiDistractionEnabled) {
-    return;
-  }
-
-  if (isSelfWindow(info)) {
-    return;
-  }
-
-  const matchedRule = matchDistractionRule(
-    info,
-    state.settings.distractionRules,
-    snoozedUntilByRule,
-  );
-
-  if (!matchedRule) {
-    if (activeAlert !== null) {
-      activeAlert = null;
-      windowManager.hideOverlay();
-      windowManager.broadcast(IPC_CHANNELS.DISTRACTION_ALERT, null);
-      windowManager.broadcast(IPC_CHANNELS.SNAPSHOT_UPDATED, buildSnapshot());
-    }
-    return;
-  }
-
-  if (
-    activeAlert &&
-    activeAlert.ruleId === matchedRule.id &&
-    activeAlert.hwnd === info.hwnd
-  ) {
-    const prevBounds = activeAlert.bounds;
-    const nextBounds = info.bounds ?? null;
-    const boundsChanged =
-      Boolean(prevBounds) !== Boolean(nextBounds) ||
-      (prevBounds &&
-        nextBounds &&
-        (prevBounds.x !== nextBounds.x ||
-          prevBounds.y !== nextBounds.y ||
-          prevBounds.width !== nextBounds.width ||
-          prevBounds.height !== nextBounds.height)) ||
-      Boolean(activeAlert.isMaximized) !== Boolean(info.isMaximized);
-
-    if (boundsChanged) {
-      activeAlert = {
-        ...activeAlert,
-        windowTitle: info.windowTitle,
-        bounds: nextBounds,
-        isMaximized: info.isMaximized ?? false,
-      };
-      windowManager.showOverlay({
-        bounds: info.bounds,
-        isMaximized: info.isMaximized,
-      });
-    }
-    return;
-  }
-
-  activeAlert = {
-    sessionId: active.id,
-    modeName: active.modeName,
-    ruleId: matchedRule.id,
-    ruleLabel: matchedRule.label || matchedRule.pattern,
-    processName: info.processName,
-    windowTitle: info.windowTitle,
-    hwnd: info.hwnd,
-    bounds: info.bounds ?? null,
-    isMaximized: info.isMaximized ?? false,
-    snoozeMinutes: state.settings.snoozeMinutes,
-  };
-
-  windowManager.broadcast(IPC_CHANNELS.DISTRACTION_ALERT, activeAlert);
-  windowManager.broadcast(IPC_CHANNELS.SNAPSHOT_UPDATED, buildSnapshot());
-  windowManager.showOverlay({
-    bounds: info.bounds,
-    isMaximized: info.isMaximized,
-  });
-}
-
-function handleResolveDistraction(action: DistractionAction): void {
-  const currentAlert = activeAlert;
-  const state = store.getState();
-  const active = state.activeSession;
-  if (!currentAlert) {
-    windowManager.hideOverlay();
-    return;
-  }
-
-  const nowIso = new Date().toISOString();
-  const clientId = store.getClientId();
-
-  store.enqueueAndApplyMutation({
-    id: crypto.randomUUID(),
-    timestamp: nowIso,
-    clientId,
-    type: 'distraction:log',
-    payload: {
-      event: {
-        id: crypto.randomUUID(),
-        sessionId: currentAlert.sessionId,
-        ruleId: currentAlert.ruleId,
-        ruleLabel: currentAlert.ruleLabel,
-        processName: currentAlert.processName,
-        windowTitle: currentAlert.windowTitle,
-        action,
-        occurredAt: nowIso,
-      },
-    },
-  });
-
-  if (action === 'resisted') {
-    snoozedUntilByRule.set(currentAlert.ruleId, Date.now() + 5000);
-    windowManager.hideOverlay();
-    if (currentAlert.hwnd > 0) {
-      watcher.minimizeWindow(currentAlert.hwnd);
-    }
-  } else if (action === 'snoozed') {
-    const snoozeMs = Math.max(1, state.settings.snoozeMinutes) * 60 * 1000;
-    snoozedUntilByRule.set(currentAlert.ruleId, Date.now() + snoozeMs);
-  } else if (action === 'broken' && active && active.id === currentAlert.sessionId) {
-    const elapsedSec = computeActiveElapsedSec(active);
-    store.enqueueAndApplyMutation({
-      id: crypto.randomUUID(),
-      timestamp: nowIso,
-      clientId,
-      type: 'session:finish',
-      payload: {
-        sessionId: active.id,
-        endedAt: nowIso,
-        elapsedSec,
-        status: 'broken',
-        hadBrokenDistraction: true,
-      },
-    });
-  }
-
-  activeAlert = null;
-  windowManager.hideOverlay();
-  windowManager.broadcast(IPC_CHANNELS.DISTRACTION_ALERT, null);
-  broadcastSnapshot();
-  void syncClient.syncNow();
 }
 
 function registerIpc(): void {
@@ -369,14 +207,16 @@ function registerIpc(): void {
       windowManager.setPopoverPinned(next.popoverPinned);
       broadcastSnapshot();
     } else if (action === 'hide-overlay') {
-      windowManager.hideOverlay();
+      distractionController.dismissPreviewOverlay();
+    } else if (action === 'test-overlay') {
+      distractionController.triggerPreviewOverlay(store.getState());
     }
   });
 
   ipcMain.handle(
     IPC_CHANNELS.RESOLVE_DISTRACTION,
     (_event, action: DistractionAction) => {
-      handleResolveDistraction(action);
+      distractionController.resolveDistraction(action, store.getState());
     },
   );
 }
@@ -398,11 +238,31 @@ if (!gotSingleInstanceLock) {
     windowManager.setPopoverPinned(store.getLocalConfig().popoverPinned);
     applyAutostartSetting(store.getLocalConfig().autostart);
 
-    watcher = new WindowsForegroundWatcher((info) => handleForegroundChange(info));
+    watcher = new WindowsForegroundWatcher(
+      (info) => distractionController.handleForegroundChange(info, store.getState()),
+      () => {
+        if (syncClient && distractionController) {
+          broadcastSnapshotOnly();
+        }
+      },
+    );
+
+    distractionController = new DistractionController({
+      watcher,
+      overlayHost: windowManager,
+      ownPid: process.pid,
+      getClientId: () => store.getClientId(),
+      enqueueMutation: (mutation) => store.enqueueAndApplyMutation(mutation),
+      onAlertChanged: (alert) =>
+        windowManager.broadcast(IPC_CHANNELS.DISTRACTION_ALERT, alert),
+      onStateBroadcast: () => broadcastSnapshot(),
+      onSyncNow: () => void syncClient.syncNow(),
+    });
+
     syncClient = new DesktopSyncClient(
       store,
       () => broadcastSnapshot(),
-      () => windowManager.broadcast(IPC_CHANNELS.SNAPSHOT_UPDATED, buildSnapshot()),
+      () => broadcastSnapshotOnly(),
     );
 
     tray = new Tray(getTrayIcon('idle'));

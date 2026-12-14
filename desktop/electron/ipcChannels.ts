@@ -6,6 +6,7 @@ import {
   SyncMutation,
 } from '@pixel-focus/shared';
 import type { WindowBounds } from './distractionMatcher.js';
+import type { WatcherStatusInfo } from './windowsWatcher.js';
 
 export const IPC_CHANNELS = {
   GET_SNAPSHOT: 'pf:get-snapshot',
@@ -29,6 +30,7 @@ export interface DistractionAlert {
   bounds?: WindowBounds | null;
   isMaximized?: boolean;
   snoozeMinutes: number;
+  isPreview?: boolean;
 }
 
 export interface AppSnapshot {
@@ -39,13 +41,15 @@ export interface AppSnapshot {
   pendingCount: number;
   clientId: string;
   activeAlert: DistractionAlert | null;
+  watcherStatus: WatcherStatusInfo;
 }
 
 export type WindowAction =
   | 'open-main'
   | 'hide-popover'
   | 'toggle-popover-pin'
-  | 'hide-overlay';
+  | 'hide-overlay'
+  | 'test-overlay';
 
 export interface PixelFocusBridge {
   getSnapshot: () => Promise<AppSnapshot>;

@@ -20,12 +20,24 @@ export interface OverlayTargetInput {
   workArea: DipRect;
 }
 
+function isValidRect(rect: DipRect | null | undefined): rect is DipRect {
+  return (
+    Boolean(rect) &&
+    Number.isFinite(rect!.x) &&
+    Number.isFinite(rect!.y) &&
+    Number.isFinite(rect!.width) &&
+    Number.isFinite(rect!.height) &&
+    rect!.width > 0 &&
+    rect!.height > 0
+  );
+}
+
 function roundRect(rect: DipRect): DipRect {
   return {
     x: Math.round(rect.x),
     y: Math.round(rect.y),
-    width: Math.round(rect.width),
-    height: Math.round(rect.height),
+    width: Math.max(1, Math.round(rect.width)),
+    height: Math.max(1, Math.round(rect.height)),
   };
 }
 
@@ -34,29 +46,55 @@ export function resolveOverlayTargetBounds({
   isMaximized,
   workArea,
 }: OverlayTargetInput): DipRect {
-  if (!windowDipBounds || isMaximized) {
-    return roundRect(workArea);
+  const safeWorkArea: DipRect = isValidRect(workArea)
+    ? roundRect(workArea)
+    : { x: 0, y: 0, width: OVERLAY_MIN_WIDTH, height: OVERLAY_MIN_HEIGHT };
+
+  if (!isValidRect(windowDipBounds) || isMaximized) {
+    return safeWorkArea;
   }
   if (
     windowDipBounds.width < OVERLAY_MIN_WIDTH ||
     windowDipBounds.height < OVERLAY_MIN_HEIGHT
   ) {
-    return roundRect(workArea);
+    return safeWorkArea;
   }
 
   const margin = 16;
-  const offLeft = windowDipBounds.x < workArea.x - margin;
-  const offTop = windowDipBounds.y < workArea.y - margin;
+  const offLeft = windowDipBounds.x < safeWorkArea.x - margin;
+  const offTop = windowDipBounds.y < safeWorkArea.y - margin;
   const offRight =
-    windowDipBounds.x + windowDipBounds.width > workArea.x + workArea.width + margin;
+    windowDipBounds.x + windowDipBounds.width >
+    safeWorkArea.x + safeWorkArea.width + margin;
   const offBottom =
-    windowDipBounds.y + windowDipBounds.height > workArea.y + workArea.height + margin;
+    windowDipBounds.y + windowDipBounds.height >
+    safeWorkArea.y + safeWorkArea.height + margin;
 
   if (offLeft || offTop || offRight || offBottom) {
-    return roundRect(workArea);
+    return safeWorkArea;
   }
 
   return roundRect(windowDipBounds);
+}
+
+function readNativeHwnd(win: BrowserWindow | null): number | null {
+  if (!win || win.isDestroyed()) {
+    return null;
+  }
+  try {
+    const buf = win.getNativeWindowHandle();
+    if (buf.length >= 8) {
+      const value = Number(buf.readBigInt64LE(0));
+      return Number.isSafeInteger(value) && value > 0 ? value : null;
+    }
+    if (buf.length >= 4) {
+      const value = buf.readUInt32LE(0);
+      return value > 0 ? value : null;
+    }
+  } catch {
+    // ignore platform without native HWND
+  }
+  return null;
 }
 
 export class WindowManager {
@@ -270,9 +308,21 @@ export class WindowManager {
     win.setResizable(false);
 
     win.setAlwaysOnTop(true, 'screen-saver');
+    win.moveTop();
     win.show();
     win.focus();
     return win;
+  }
+
+  getOwnWindowHwnds(): number[] {
+    const hwnds: number[] = [];
+    for (const win of [this.mainWin, this.popoverWin, this.overlayWin]) {
+      const hwnd = readNativeHwnd(win);
+      if (hwnd !== null) {
+        hwnds.push(hwnd);
+      }
+    }
+    return hwnds;
   }
 
   hideOverlay(): void {

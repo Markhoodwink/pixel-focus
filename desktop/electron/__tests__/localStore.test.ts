@@ -59,4 +59,44 @@ describe('LocalDesktopStore', () => {
     store2.reconcileRemoteState(store2.getState(), ['mut-local-1']);
     expect(store2.getPendingMutations()).toHaveLength(0);
   });
+
+  it('preserves desktop distractionRules when Android syncs theme or colorScheme changes', () => {
+    const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'pixelfocus-localstore-rules-'));
+    dirs.push(dir);
+    const file = path.join(dir, 'pixelfocus-store.json');
+
+    const store = new LocalDesktopStore(file);
+    const initialRules = store.getState().settings.distractionRules;
+    expect(initialRules.length).toBeGreaterThan(0);
+
+    // Android updates colorScheme without sending distractionRules
+    store.enqueueAndApplyMutation({
+      id: 'android-theme-update',
+      timestamp: '2026-12-14T15:00:00.000Z',
+      clientId: 'android-pixel',
+      type: 'settings:update',
+      payload: {
+        colorScheme: 'dark',
+        themeId: 'tropical-forest',
+        updatedAt: '2026-12-14T15:00:00.000Z',
+      },
+    });
+
+    expect(store.getState().settings.colorScheme).toBe('dark');
+    expect(store.getState().settings.themeId).toBe('tropical-forest');
+    expect(store.getState().settings.distractionRules).toEqual(initialRules);
+
+    // Even if a malformed remote payload omits distractionRules, local desktop rules are preserved
+    const malformedRemote = {
+      ...store.getState(),
+      settings: {
+        ...store.getState().settings,
+        colorScheme: 'light' as const,
+        distractionRules: undefined as unknown as typeof initialRules,
+      },
+    };
+    store.reconcileRemoteState(malformedRemote, ['android-theme-update']);
+    expect(store.getState().settings.colorScheme).toBe('light');
+    expect(store.getState().settings.distractionRules).toEqual(initialRules);
+  });
 });

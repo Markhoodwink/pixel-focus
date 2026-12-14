@@ -53,14 +53,17 @@ describe('PixelFocus Desktop UI', () => {
     expect(screen.getByText('Календарь активности (12 недель)')).toBeTruthy();
   });
 
-  it('switches to SettingsView and displays v0.2.0 and Russian changelog entry', () => {
+  it('switches to SettingsView and displays v0.2.1, watcher status, test button, and Russian changelog entry', () => {
     window.location.hash = '#/main';
     render(<App />);
 
     fireEvent.click(screen.getByRole('button', { name: 'Настройки' }));
-    expect(screen.getByText('v0.2.0')).toBeTruthy();
+    expect(screen.getByText('v0.2.1')).toBeTruthy();
+    expect(screen.getByText('Статус наблюдателя:')).toBeTruthy();
+    expect(screen.getByText('Ожидание фокуса')).toBeTruthy();
+    expect(screen.getByRole('button', { name: 'Проверить шторку' })).toBeTruthy();
     expect(
-      screen.getByText(/Версия 0\.2\.0 \(2026-12-14\) — Мгновенная блокирующая шторка и нативное Android-приложение/),
+      screen.getByText(/Версия 0\.2\.1 \(2026-12-14\) — Исправление блокировки Telegram и YouTube на Windows/),
     ).toBeTruthy();
   });
 
@@ -116,6 +119,10 @@ describe('PixelFocus Desktop UI', () => {
           windowTitle: 'Telegram',
           hwnd: 123,
           snoozeMinutes: 5,
+        },
+        watcherStatus: {
+          state: 'active',
+          error: null,
         },
       }),
       dispatchMutation: vi.fn(),

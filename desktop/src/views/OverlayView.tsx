@@ -25,6 +25,8 @@ export const OverlayView: React.FC<OverlayViewProps> = ({ controller }) => {
       : computeActiveElapsedSec(activeSession, controller.nowMs)
     : 0;
 
+  const isPreview = Boolean(activeAlert?.isPreview);
+
   return (
     <div
       className="pf-overlay-veil flex h-full w-full select-none items-center justify-center p-4"
@@ -33,7 +35,9 @@ export const OverlayView: React.FC<OverlayViewProps> = ({ controller }) => {
     >
       <PixelCard className="w-full max-w-[490px] overflow-hidden">
         <div className="pixel-card-header flex flex-wrap items-center justify-between gap-2 px-4 py-3">
-          <PixelBadge tone="warning">Анти-отвлечение</PixelBadge>
+          <PixelBadge tone={isPreview ? 'accent' : 'warning'}>
+            {isPreview ? 'Тест шторки' : 'Анти-отвлечение'}
+          </PixelBadge>
           <PixelBadge tone="secondary">
             {activeAlert?.processName || targetLabel}
           </PixelBadge>
@@ -69,32 +73,45 @@ export const OverlayView: React.FC<OverlayViewProps> = ({ controller }) => {
             </p>
           </div>
 
-          <div className="grid grid-cols-1 gap-2.5 sm:grid-cols-3">
-            <PixelButton
-              size="md"
-              variant="primary"
-              className="w-full text-[16px]"
-              onClick={() => void controller.resolveDistraction('resisted')}
-            >
-              Вернуться к делу
-            </PixelButton>
-            <PixelButton
-              size="md"
-              variant="secondary"
-              className="w-full text-[16px]"
-              onClick={() => void controller.resolveDistraction('snoozed')}
-            >
-              Ещё {snoozeMinutes} мин
-            </PixelButton>
-            <PixelButton
-              size="md"
-              variant="danger"
-              className="w-full text-[16px]"
-              onClick={() => void controller.resolveDistraction('broken')}
-            >
-              Завершить фокус
-            </PixelButton>
-          </div>
+          {isPreview ? (
+            <div className="flex justify-end">
+              <PixelButton
+                size="md"
+                variant="primary"
+                className="w-full text-[16px]"
+                onClick={() => void controller.windowAction('hide-overlay')}
+              >
+                Закрыть проверку
+              </PixelButton>
+            </div>
+          ) : (
+            <div className="grid grid-cols-1 gap-2.5 sm:grid-cols-3">
+              <PixelButton
+                size="md"
+                variant="primary"
+                className="w-full text-[16px]"
+                onClick={() => void controller.resolveDistraction('resisted')}
+              >
+                Вернуться к делу
+              </PixelButton>
+              <PixelButton
+                size="md"
+                variant="secondary"
+                className="w-full text-[16px]"
+                onClick={() => void controller.resolveDistraction('snoozed')}
+              >
+                Ещё {snoozeMinutes} мин
+              </PixelButton>
+              <PixelButton
+                size="md"
+                variant="danger"
+                className="w-full text-[16px]"
+                onClick={() => void controller.resolveDistraction('broken')}
+              >
+                Завершить фокус
+              </PixelButton>
+            </div>
+          )}
         </div>
       </PixelCard>
     </div>
