@@ -5,6 +5,7 @@ import {
   PixelIconId,
   TimerKind,
 } from '@pixel-focus/shared';
+import { useInterfaceStyle } from '../theme/interfaceStyleContext';
 import { PixelIcon } from './PixelIcons';
 import { PixelButton, PixelModal } from './PixelUI';
 
@@ -28,6 +29,7 @@ export const ModeFormModal: React.FC<ModeFormModalProps> = ({
   onClose,
   onSave,
 }) => {
+  const isGlass = useInterfaceStyle() === 'glass';
   const [name, setName] = useState('');
   const [icon, setIcon] = useState<PixelIconId>('book');
   const [timerKind, setTimerKind] = useState<TimerKind>('timer');
@@ -101,7 +103,7 @@ export const ModeFormModal: React.FC<ModeFormModalProps> = ({
         </div>
 
         <div>
-          <div className="mb-1.5 text-[14px] font-bold">Пиксельная иконка</div>
+          <div className="mb-1.5 text-[14px] font-bold">Иконка режима</div>
           <div className="grid grid-cols-6 gap-1.5">
             {PIXEL_ICON_CATALOG.map((item) => {
               const selected = item.id === icon;
@@ -111,11 +113,25 @@ export const ModeFormModal: React.FC<ModeFormModalProps> = ({
                   type="button"
                   onClick={() => setIcon(item.id)}
                   title={item.label}
-                  className="pixel-btn flex flex-col items-center justify-center p-2"
-                  style={{
-                    backgroundColor: selected ? 'var(--pf-accent)' : 'var(--pf-bg-alt)',
-                    color: selected ? 'var(--pf-accent-text)' : 'var(--pf-text)',
-                  }}
+                  className={`${
+                    isGlass ? 'pf-glass-btn rounded-xl' : 'pixel-btn'
+                  } flex flex-col items-center justify-center p-2`}
+                  style={
+                    isGlass
+                      ? {
+                          backgroundColor: selected
+                            ? 'rgba(255, 158, 0, 0.22)'
+                            : 'rgba(255, 255, 255, 0.05)',
+                          borderColor: selected
+                            ? 'rgba(255, 158, 0, 0.55)'
+                            : 'rgba(255, 255, 255, 0.10)',
+                          color: selected ? '#fff2cc' : 'var(--pf-text)',
+                        }
+                      : {
+                          backgroundColor: selected ? 'var(--pf-accent)' : 'var(--pf-bg-alt)',
+                          color: selected ? 'var(--pf-accent-text)' : 'var(--pf-text)',
+                        }
+                  }
                 >
                   <PixelIcon id={item.id} size={18} />
                 </button>

@@ -10,12 +10,44 @@ import {
 } from '../index.js';
 
 describe('shared reducer & session helpers', () => {
-  it('starts with zero hardcoded modes and light new-year defaults', () => {
+  it('starts with zero hardcoded modes and light new-year glass defaults', () => {
     const state = createInitialSyncState('2026-12-14T10:00:00.000Z');
     expect(state.modes).toEqual([]);
     expect(state.activeSession).toBeNull();
     expect(state.settings.themeId).toBe('new-year');
     expect(state.settings.colorScheme).toBe('light');
+    expect(state.settings.interfaceStyle).toBe('glass');
+  });
+
+  it('toggles interfaceStyle and preserves it when settings:update omits interfaceStyle', () => {
+    let state = createInitialSyncState('2026-12-15T10:00:00.000Z');
+    expect(state.settings.interfaceStyle).toBe('glass');
+
+    state = applyMutation(state, {
+      id: 'style-1',
+      timestamp: '2026-12-15T10:01:00.000Z',
+      clientId: 'c1',
+      type: 'settings:update',
+      payload: {
+        interfaceStyle: 'pixel',
+        updatedAt: '2026-12-15T10:01:00.000Z',
+      },
+    }).state;
+    expect(state.settings.interfaceStyle).toBe('pixel');
+
+    // Legacy client updates colorScheme without sending interfaceStyle -> preserves 'pixel'
+    state = applyMutation(state, {
+      id: 'style-2',
+      timestamp: '2026-12-15T10:02:00.000Z',
+      clientId: 'android-v031',
+      type: 'settings:update',
+      payload: {
+        colorScheme: 'dark',
+        updatedAt: '2026-12-15T10:02:00.000Z',
+      },
+    }).state;
+    expect(state.settings.colorScheme).toBe('dark');
+    expect(state.settings.interfaceStyle).toBe('pixel');
   });
 
   it('creates, updates, reorders, and deletes modes idempotently', () => {

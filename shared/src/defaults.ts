@@ -1,5 +1,6 @@
 import {
   DistractionRule,
+  InterfaceStyle,
   LocalDesktopConfig,
   MascotAccessory,
   MascotFlameColor,
@@ -7,6 +8,10 @@ import {
   PixelIconId,
   SyncState,
 } from './types.js';
+
+export function normalizeInterfaceStyle(value?: unknown): InterfaceStyle {
+  return value === 'pixel' ? 'pixel' : 'glass';
+}
 
 export const DEFAULT_MASCOT_NAME = 'Искорка';
 
@@ -112,6 +117,7 @@ export function createInitialSyncState(nowIso = new Date().toISOString()): SyncS
     settings: {
       themeId: 'new-year',
       colorScheme: 'light',
+      interfaceStyle: 'glass',
       antiDistractionEnabled: true,
       snoozeMinutes: 5,
       minimizeOnReturn: true,

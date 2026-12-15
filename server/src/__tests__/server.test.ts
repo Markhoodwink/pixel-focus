@@ -81,7 +81,7 @@ describe('PixelFocus sync server integration', () => {
       connectedClients: number;
     };
     expect(health.ok).toBe(true);
-    expect(APP_VERSION).toBe('0.3.1');
+    expect(APP_VERSION).toBe('0.4.0');
     expect(health.version).toBe(APP_VERSION);
 
     // 2. Protected state endpoint rejects missing or wrong token
@@ -283,10 +283,12 @@ describe('PixelFocus sync server integration', () => {
     const initialRes = await fetch(`${baseUrl}/api/state`);
     const initialState = (await initialRes.json()) as {
       mascot: { name: string; flameColor: string; treats: number };
+      settings: { interfaceStyle: string };
     };
     expect(initialState.mascot.name).toBe('Искорка');
     expect(initialState.mascot.flameColor).toBe('classic');
     expect(initialState.mascot.treats).toBe(0);
+    expect(initialState.settings.interfaceStyle).toBe('glass');
 
     const mutations: SyncMutation[] = [
       {

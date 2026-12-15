@@ -2,6 +2,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { cleanup, fireEvent, render, screen } from '@testing-library/react';
 import { App } from '../App';
 import { drawPixelFlame } from '../components/mascot/flameSprites';
+import { drawSmoothFlame } from '../components/mascot/smoothFlameRenderer';
 
 function createMockSnapshot(treats = 0) {
   return {
@@ -122,12 +123,14 @@ describe('PixelFocus Desktop UI', () => {
     expect(screen.getByText('Календарь активности (12 недель)')).toBeTruthy();
   });
 
-  it('switches to SettingsView and displays v0.3.1, watcher status, dev autostart note, and Russian changelog entry', () => {
+  it('switches to SettingsView, displays v0.4.0, watcher status, style toggle, and Russian changelog entry', () => {
     window.location.hash = '#/main';
     render(<App />);
 
+    expect(document.documentElement.dataset.style).toBe('glass');
     fireEvent.click(screen.getByRole('button', { name: 'Настройки' }));
-    expect(screen.getByText('v0.3.1')).toBeTruthy();
+    expect(screen.getByText('v0.4.0')).toBeTruthy();
+    expect(screen.getByText('Стиль интерфейса')).toBeTruthy();
     expect(screen.getByText('Статус наблюдателя:')).toBeTruthy();
     expect(screen.getByText('Ожидание фокуса')).toBeTruthy();
     expect(screen.getByRole('button', { name: 'Проверить шторку' })).toBeTruthy();
@@ -135,8 +138,76 @@ describe('PixelFocus Desktop UI', () => {
       screen.getByText(/Режим разработки: автозапуск с Windows активируется автоматически/),
     ).toBeTruthy();
     expect(
-      screen.getByText(/Версия 0\.3\.1 \(2026-12-15\) — Яркий светящийся Огонёк, полный паритет на Android и фикс сборки \.exe/),
+      screen.getByText(/Версия 0\.4\.0 \(2026-12-15\) — Современный Glassmorphism, плавный светящийся Огонёк и Bento-сетка/),
     ).toBeTruthy();
+
+    fireEvent.click(screen.getByRole('button', { name: /Пиксельный \(Ретро\)/i }));
+    expect(document.documentElement.dataset.style).toBe('pixel');
+    fireEvent.click(screen.getByRole('button', { name: /Стекло \(Glassmorphism\)/i }));
+    expect(document.documentElement.dataset.style).toBe('glass');
+  });
+
+  it('renders smooth vector flame across all moods and accessories', () => {
+    const beginPath = vi.fn();
+    const fill = vi.fn();
+    const stroke = vi.fn();
+    const mockGrad = { addColorStop: vi.fn() };
+    const mockCtx = {
+      fillStyle: '',
+      strokeStyle: '',
+      lineWidth: 1,
+      lineCap: 'round',
+      lineJoin: 'round',
+      globalAlpha: 1,
+      shadowColor: '',
+      shadowBlur: 0,
+      font: '',
+      save: vi.fn(),
+      restore: vi.fn(),
+      translate: vi.fn(),
+      scale: vi.fn(),
+      beginPath,
+      closePath: vi.fn(),
+      moveTo: vi.fn(),
+      lineTo: vi.fn(),
+      bezierCurveTo: vi.fn(),
+      quadraticCurveTo: vi.fn(),
+      arc: vi.fn(),
+      ellipse: vi.fn(),
+      rect: vi.fn(),
+      fill,
+      stroke,
+      fillRect: vi.fn(),
+      fillText: vi.fn(),
+      createRadialGradient: vi.fn(() => mockGrad),
+      createLinearGradient: vi.fn(() => mockGrad),
+    } as unknown as CanvasRenderingContext2D;
+
+    const moods = ['idle', 'focus', 'glaring', 'eating', 'celebrating', 'shivering', 'tickled', 'sleeping', 'paused'] as const;
+    const accessories = ['none', 'scarf', 'glasses', 'headphones', 'helmet', 'crown'] as const;
+
+    for (const mood of moods) {
+      for (const accessory of accessories) {
+        beginPath.mockClear();
+        fill.mockClear();
+        drawSmoothFlame({
+          ctx: mockCtx,
+          anchorX: 48,
+          anchorY: 86,
+          size: 84,
+          phase: 1.2,
+          stageId: 'solar_spirit',
+          heatTier: 'hyperfocus',
+          flameColor: 'classic',
+          accessory,
+          mood,
+          microScene: mood === 'focus' ? 'book' : 'none',
+          showHalo: true,
+          showGroundPool: true,
+        });
+        expect(beginPath.mock.calls.length).toBeGreaterThan(2);
+      }
+    }
   });
 
   it('renders high-contrast outlined pixel flame across moods and accessories', () => {

@@ -8,9 +8,11 @@ import {
   MascotProgressSummary,
   MascotState,
 } from '@pixel-focus/shared';
+import { useInterfaceStyle } from '../../theme/interfaceStyleContext';
 import { PixelBadge, PixelButton, PixelModal } from '../PixelUI';
 import { FLAME_PALETTES, MascotMood } from './flameTypes';
 import { PixelFlameCanvas } from './PixelFlameCanvas';
+import { SmoothFlameCanvas } from './SmoothFlameCanvas';
 
 interface MascotWardrobeModalProps {
   open: boolean;
@@ -34,6 +36,8 @@ export const MascotWardrobeModal: React.FC<MascotWardrobeModalProps> = ({
   onRename,
   onCustomize,
 }) => {
+  const interfaceStyle = useInterfaceStyle();
+  const isGlass = interfaceStyle === 'glass';
   const [nameDraft, setNameDraft] = useState(mascot.name);
   const [savedNotice, setSavedNotice] = useState(false);
 
@@ -61,31 +65,47 @@ export const MascotWardrobeModal: React.FC<MascotWardrobeModalProps> = ({
     >
       <div className="space-y-4">
         <div
-          className="flex items-center gap-3 border-2 p-3"
+          className={`flex items-center gap-3 p-3 ${
+            isGlass ? 'rounded-2xl border' : 'border-2'
+          }`}
           style={{
             borderColor: 'var(--pf-border)',
-            backgroundColor: 'var(--pf-bg-alt)',
+            backgroundColor: isGlass ? 'rgba(255, 255, 255, 0.04)' : 'var(--pf-bg-alt)',
           }}
         >
           <div
-            className="shrink-0 overflow-hidden border-2"
+            className={`shrink-0 overflow-hidden ${
+              isGlass ? 'rounded-full border' : 'border-2'
+            }`}
             style={{
               borderColor: 'var(--pf-border)',
               background: `radial-gradient(circle at 50% 60%, ${
                 FLAME_PALETTES[mascot.flameColor]?.showcaseTint ?? FLAME_PALETTES.classic.showcaseTint
-              }, #181424 76%)`,
+              }, #141934 76%)`,
             }}
           >
-            <PixelFlameCanvas
-              stageId={progress.stage.id}
-              heatTier={progress.heatTier.id}
-              flameColor={mascot.flameColor}
-              accessory={mascot.accessory}
-              mood={mood === 'paused' ? 'idle' : mood}
-              width={84}
-              height={84}
-              scale={3}
-            />
+            {isGlass ? (
+              <SmoothFlameCanvas
+                stageId={progress.stage.id}
+                heatTier={progress.heatTier.id}
+                flameColor={mascot.flameColor}
+                accessory={mascot.accessory}
+                mood={mood === 'paused' ? 'idle' : mood}
+                width={84}
+                height={84}
+              />
+            ) : (
+              <PixelFlameCanvas
+                stageId={progress.stage.id}
+                heatTier={progress.heatTier.id}
+                flameColor={mascot.flameColor}
+                accessory={mascot.accessory}
+                mood={mood === 'paused' ? 'idle' : mood}
+                width={84}
+                height={84}
+                scale={3}
+              />
+            )}
           </div>
           <div className="min-w-0 space-y-1">
             <div className="flex flex-wrap items-center gap-1.5">
@@ -141,13 +161,27 @@ export const MascotWardrobeModal: React.FC<MascotWardrobeModalProps> = ({
                   type="button"
                   disabled={!unlocked}
                   onClick={() => void onCustomize({ flameColor: item.id })}
-                  className="pixel-btn flex flex-col items-start gap-1 p-2.5 text-left"
-                  style={{
-                    backgroundColor: selected
-                      ? 'var(--pf-header-bg)'
-                      : 'var(--pf-surface)',
-                    color: 'var(--pf-text)',
-                  }}
+                  className={`${
+                    isGlass ? 'pf-glass-btn rounded-xl' : 'pixel-btn'
+                  } flex flex-col items-start gap-1 p-2.5 text-left`}
+                  style={
+                    isGlass
+                      ? {
+                          backgroundColor: selected
+                            ? 'rgba(255, 158, 0, 0.16)'
+                            : 'rgba(255, 255, 255, 0.05)',
+                          borderColor: selected
+                            ? 'rgba(255, 158, 0, 0.45)'
+                            : 'rgba(255, 255, 255, 0.10)',
+                          color: 'var(--pf-text)',
+                        }
+                      : {
+                          backgroundColor: selected
+                            ? 'var(--pf-header-bg)'
+                            : 'var(--pf-surface)',
+                          color: 'var(--pf-text)',
+                        }
+                  }
                 >
                   <div className="flex w-full items-center justify-between gap-2">
                     <span className="text-[14px] font-bold">{item.label}</span>
@@ -155,7 +189,7 @@ export const MascotWardrobeModal: React.FC<MascotWardrobeModalProps> = ({
                       {item.swatches.map((hex) => (
                         <span
                           key={hex}
-                          className="inline-block h-3 w-3 border"
+                          className={`inline-block h-3 w-3 border ${isGlass ? 'rounded-full' : ''}`}
                           style={{ borderColor: 'var(--pf-border)', backgroundColor: hex }}
                         />
                       ))}
@@ -189,13 +223,27 @@ export const MascotWardrobeModal: React.FC<MascotWardrobeModalProps> = ({
                   type="button"
                   disabled={!unlocked}
                   onClick={() => void onCustomize({ accessory: item.id })}
-                  className="pixel-btn flex flex-col items-start gap-1 p-2.5 text-left"
-                  style={{
-                    backgroundColor: selected
-                      ? 'var(--pf-header-bg)'
-                      : 'var(--pf-surface)',
-                    color: 'var(--pf-text)',
-                  }}
+                  className={`${
+                    isGlass ? 'pf-glass-btn rounded-xl' : 'pixel-btn'
+                  } flex flex-col items-start gap-1 p-2.5 text-left`}
+                  style={
+                    isGlass
+                      ? {
+                          backgroundColor: selected
+                            ? 'rgba(255, 158, 0, 0.16)'
+                            : 'rgba(255, 255, 255, 0.05)',
+                          borderColor: selected
+                            ? 'rgba(255, 158, 0, 0.45)'
+                            : 'rgba(255, 255, 255, 0.10)',
+                          color: 'var(--pf-text)',
+                        }
+                      : {
+                          backgroundColor: selected
+                            ? 'var(--pf-header-bg)'
+                            : 'var(--pf-surface)',
+                          color: 'var(--pf-text)',
+                        }
+                  }
                 >
                   <div className="flex w-full items-center justify-between gap-2">
                     <span className="text-[14px] font-bold">{item.label}</span>

@@ -1,7 +1,8 @@
-export const APP_VERSION = '0.3.1';
+export const APP_VERSION = '0.4.0';
 
 export type ThemeId = 'new-year' | 'tropical-forest';
 export type ColorScheme = 'light' | 'dark';
+export type InterfaceStyle = 'glass' | 'pixel';
 
 export type PixelIconId =
   | 'book'
@@ -125,12 +126,15 @@ export interface MascotState {
 export interface SyncedSettings {
   themeId: ThemeId;
   colorScheme: ColorScheme;
+  interfaceStyle: InterfaceStyle;
   antiDistractionEnabled: boolean;
   snoozeMinutes: number;
   minimizeOnReturn: boolean;
   distractionRules: DistractionRule[];
   updatedAt: string;
 }
+
+export type AppSettings = SyncedSettings;
 
 export interface LocalDesktopConfig {
   serverUrl: string;

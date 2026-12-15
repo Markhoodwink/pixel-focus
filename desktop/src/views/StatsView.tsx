@@ -3,6 +3,7 @@ import { computeFocusStats } from '@pixel-focus/shared';
 import { PixelIcon } from '../components/PixelIcons';
 import { PixelBadge, PixelCard } from '../components/PixelUI';
 import { usePixelFocus } from '../hooks/usePixelFocus';
+import { useInterfaceStyle } from '../theme/interfaceStyleContext';
 import {
   formatDateRu,
   formatDurationRu,
@@ -15,6 +16,7 @@ interface StatsViewProps {
 }
 
 export const StatsView: React.FC<StatsViewProps> = ({ controller }) => {
+  const isGlass = useInterfaceStyle() === 'glass';
   const { sessions, distractionEvents, modes } = controller.snapshot.state;
   const stats = useMemo(
     () => computeFocusStats(sessions, distractionEvents, modes),
@@ -97,9 +99,9 @@ export const StatsView: React.FC<StatsViewProps> = ({ controller }) => {
                     <div
                       key={day.dateKey}
                       title={`${formatDateRu(day.dateKey)}: ${formatDurationRu(day.totalSec)}`}
-                      className="h-4 w-4 border"
+                      className={`h-4 w-4 border ${isGlass ? 'rounded-[4px]' : ''}`}
                       style={{
-                        borderColor: 'var(--pf-border)',
+                        borderColor: isGlass ? 'rgba(255, 255, 255, 0.08)' : 'var(--pf-border)',
                         backgroundColor: `var(--pf-heatmap-${day.level})`,
                       }}
                     />
@@ -117,9 +119,9 @@ export const StatsView: React.FC<StatsViewProps> = ({ controller }) => {
             {[0, 1, 2, 3, 4].map((lvl) => (
               <span
                 key={lvl}
-                className="inline-block h-3 w-3 border"
+                className={`inline-block h-3 w-3 border ${isGlass ? 'rounded-[3px]' : ''}`}
                 style={{
-                  borderColor: 'var(--pf-border)',
+                  borderColor: isGlass ? 'rgba(255, 255, 255, 0.08)' : 'var(--pf-border)',
                   backgroundColor: `var(--pf-heatmap-${lvl})`,
                 }}
               />
@@ -139,8 +141,11 @@ export const StatsView: React.FC<StatsViewProps> = ({ controller }) => {
 
             <div className="grid grid-cols-3 gap-2.5 text-center">
               <div
-                className="border-2 p-2.5 sm:p-3"
-                style={{ borderColor: 'var(--pf-border)', backgroundColor: 'var(--pf-surface)' }}
+                className={`${isGlass ? 'rounded-2xl border' : 'border-2'} p-2.5 sm:p-3`}
+                style={{
+                  borderColor: isGlass ? 'rgba(0, 240, 255, 0.22)' : 'var(--pf-border)',
+                  backgroundColor: isGlass ? 'rgba(0, 240, 255, 0.06)' : 'var(--pf-surface)',
+                }}
               >
                 <div
                   className="text-[26px] font-bold leading-none"
@@ -152,8 +157,11 @@ export const StatsView: React.FC<StatsViewProps> = ({ controller }) => {
               </div>
 
               <div
-                className="border-2 p-2.5 sm:p-3"
-                style={{ borderColor: 'var(--pf-border)', backgroundColor: 'var(--pf-surface)' }}
+                className={`${isGlass ? 'rounded-2xl border' : 'border-2'} p-2.5 sm:p-3`}
+                style={{
+                  borderColor: isGlass ? 'rgba(255, 158, 0, 0.22)' : 'var(--pf-border)',
+                  backgroundColor: isGlass ? 'rgba(255, 158, 0, 0.06)' : 'var(--pf-surface)',
+                }}
               >
                 <div
                   className="text-[26px] font-bold leading-none"
@@ -165,8 +173,11 @@ export const StatsView: React.FC<StatsViewProps> = ({ controller }) => {
               </div>
 
               <div
-                className="border-2 p-2.5 sm:p-3"
-                style={{ borderColor: 'var(--pf-border)', backgroundColor: 'var(--pf-surface)' }}
+                className={`${isGlass ? 'rounded-2xl border' : 'border-2'} p-2.5 sm:p-3`}
+                style={{
+                  borderColor: isGlass ? 'rgba(255, 77, 109, 0.22)' : 'var(--pf-border)',
+                  backgroundColor: isGlass ? 'rgba(255, 77, 109, 0.06)' : 'var(--pf-surface)',
+                }}
               >
                 <div
                   className="text-[26px] font-bold leading-none"
@@ -180,7 +191,7 @@ export const StatsView: React.FC<StatsViewProps> = ({ controller }) => {
           </div>
 
           <div
-            className="mt-3 border-t-2 pt-3 text-[14px] leading-relaxed"
+            className={`mt-3 pt-3 text-[14px] leading-relaxed ${isGlass ? 'border-t' : 'border-t-2'}`}
             style={{ borderColor: 'var(--pf-border)', color: 'var(--pf-text-muted)' }}
           >
             Чистых сессий: {stats.discipline.cleanSessionsCount} из{' '}
@@ -206,12 +217,20 @@ export const StatsView: React.FC<StatsViewProps> = ({ controller }) => {
                   title={`${formatDateRu(bar.dateKey)}: ${formatDurationRu(bar.totalSec)}`}
                 >
                   <div
-                    className="w-full border"
+                    className={`w-full border ${isGlass ? 'rounded-t-lg' : ''}`}
                     style={{
                       height: `${heightPct}%`,
-                      borderColor: 'var(--pf-border)',
+                      borderColor: isGlass ? 'rgba(255, 255, 255, 0.08)' : 'var(--pf-border)',
+                      background:
+                        isGlass && bar.totalSec > 0
+                          ? 'linear-gradient(180deg, #ff9e00 0%, #ff6b00 100%)'
+                          : undefined,
                       backgroundColor:
-                        bar.totalSec > 0 ? 'var(--pf-accent)' : 'var(--pf-heatmap-0)',
+                        isGlass && bar.totalSec > 0
+                          ? undefined
+                          : bar.totalSec > 0
+                            ? 'var(--pf-accent)'
+                            : 'var(--pf-heatmap-0)',
                     }}
                   />
                   <span className="text-[12px] font-bold leading-none">{bar.label}</span>
@@ -242,17 +261,20 @@ export const StatsView: React.FC<StatsViewProps> = ({ controller }) => {
                       </span>
                     </div>
                     <div
-                      className="h-3 w-full border"
+                      className={`h-3 w-full overflow-hidden border ${isGlass ? 'rounded-full' : ''}`}
                       style={{
-                        borderColor: 'var(--pf-border)',
-                        backgroundColor: 'var(--pf-surface)',
+                        borderColor: isGlass ? 'rgba(255, 255, 255, 0.08)' : 'var(--pf-border)',
+                        backgroundColor: isGlass ? 'rgba(255, 255, 255, 0.05)' : 'var(--pf-surface)',
                       }}
                     >
                       <div
-                        className="h-full"
+                        className={`h-full ${isGlass ? 'rounded-full' : ''}`}
                         style={{
                           width: `${item.percent}%`,
-                          backgroundColor: 'var(--pf-secondary)',
+                          background: isGlass
+                            ? 'linear-gradient(90deg, #ff9e00 0%, #00f0ff 100%)'
+                            : undefined,
+                          backgroundColor: isGlass ? undefined : 'var(--pf-secondary)',
                         }}
                       />
                     </div>

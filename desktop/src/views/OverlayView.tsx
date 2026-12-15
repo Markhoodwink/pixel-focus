@@ -7,9 +7,11 @@ import {
 } from '@pixel-focus/shared';
 import { FLAME_PALETTES } from '../components/mascot/flameTypes';
 import { PixelFlameCanvas } from '../components/mascot/PixelFlameCanvas';
+import { SmoothFlameCanvas } from '../components/mascot/SmoothFlameCanvas';
 import { PixelIcon } from '../components/PixelIcons';
 import { PixelBadge, PixelButton, PixelCard } from '../components/PixelUI';
 import { usePixelFocus } from '../hooks/usePixelFocus';
+import { useInterfaceStyle } from '../theme/interfaceStyleContext';
 import { formatClock } from '../utils/formatters';
 
 interface OverlayViewProps {
@@ -25,6 +27,7 @@ function hashSeed(text: string): number {
 }
 
 export const OverlayView: React.FC<OverlayViewProps> = ({ controller }) => {
+  const isGlass = useInterfaceStyle() === 'glass';
   const { activeAlert, state } = controller.snapshot;
   const activeSession = state.activeSession;
 
@@ -65,14 +68,19 @@ export const OverlayView: React.FC<OverlayViewProps> = ({ controller }) => {
     targetLabel,
   ]);
 
+  const flamePalette = FLAME_PALETTES[state.mascot.flameColor] ?? FLAME_PALETTES.classic;
+
   return (
     <div
       className="pf-overlay-veil flex h-full w-full select-none items-center justify-center p-4"
       onMouseDown={(e) => e.stopPropagation()}
       onWheel={(e) => e.stopPropagation()}
     >
-      <PixelCard className="w-full max-w-[500px] overflow-hidden">
-        <div className="pixel-card-header flex flex-wrap items-center justify-between gap-2 px-4 py-3">
+      <PixelCard
+        active={isGlass}
+        className={`w-full overflow-hidden ${isGlass ? 'max-w-[520px] rounded-3xl' : 'max-w-[500px]'}`}
+      >
+        <div className="pixel-card-header flex flex-wrap items-center justify-between gap-2 px-5 py-3">
           <PixelBadge tone={isPreview ? 'accent' : 'warning'}>
             {isPreview ? 'Тест шторки' : 'Анти-отвлечение'}
           </PixelBadge>
@@ -83,15 +91,17 @@ export const OverlayView: React.FC<OverlayViewProps> = ({ controller }) => {
 
         <div className="space-y-4 p-5">
           <div
-            className="flex items-center justify-between gap-3 border-2 px-3.5 py-2.5"
+            className={`flex items-center justify-between gap-3 px-4 py-2.5 ${
+              isGlass ? 'rounded-2xl border' : 'border-2'
+            }`}
             style={{
               borderColor: 'var(--pf-border)',
-              backgroundColor: 'var(--pf-bg-alt)',
+              backgroundColor: isGlass ? 'rgba(255, 255, 255, 0.04)' : 'var(--pf-bg-alt)',
             }}
           >
             <div className="flex min-w-0 items-center gap-2">
               <PixelIcon id={modeIcon} size={18} />
-              <span className="truncate text-[16px] font-bold">{modeName}</span>
+              <span className="truncate text-[15px] font-bold">{modeName}</span>
             </div>
             <span className="font-digits shrink-0 text-[16px]" aria-label="Таймер фокуса">
               {formatClock(displaySec)}
@@ -99,49 +109,64 @@ export const OverlayView: React.FC<OverlayViewProps> = ({ controller }) => {
           </div>
 
           <div
-            className="flex items-center gap-3 border-2 p-3"
+            className={`flex items-center gap-3.5 p-3.5 ${
+              isGlass ? 'rounded-2xl border' : 'border-2'
+            }`}
             style={{
-              borderColor: 'var(--pf-border)',
-              backgroundColor: 'var(--pf-bg-alt)',
+              borderColor: isGlass ? 'rgba(255, 158, 0, 0.24)' : 'var(--pf-border)',
+              backgroundColor: isGlass ? 'rgba(255, 158, 0, 0.06)' : 'var(--pf-bg-alt)',
             }}
           >
             <div
-              className="shrink-0 overflow-hidden border-2"
+              className={`shrink-0 overflow-hidden ${
+                isGlass ? 'rounded-full border' : 'border-2'
+              }`}
               style={{
-                borderColor: 'var(--pf-border)',
-                background: `radial-gradient(circle at 50% 60%, ${
-                  FLAME_PALETTES[state.mascot.flameColor]?.showcaseTint ??
-                  FLAME_PALETTES.classic.showcaseTint
-                }, #181424 76%)`,
+                borderColor: isGlass ? 'rgba(255, 158, 0, 0.35)' : 'var(--pf-border)',
+                background: `radial-gradient(circle at 50% 60%, ${flamePalette.showcaseTint}, #141934 76%)`,
+                boxShadow: isGlass ? `0 0 28px ${flamePalette.glow}` : undefined,
               }}
             >
-              <PixelFlameCanvas
-                stageId={mascotProgress.stage.id}
-                heatTier={mascotProgress.heatTier.id}
-                flameColor={state.mascot.flameColor}
-                accessory={state.mascot.accessory}
-                mood={isPreview ? 'shivering' : 'glaring'}
-                width={96}
-                height={96}
-                scale={3}
-                ariaLabel={`Маскот ${state.mascot.name} недоволен отвлечением`}
-              />
+              {isGlass ? (
+                <SmoothFlameCanvas
+                  stageId={mascotProgress.stage.id}
+                  heatTier={mascotProgress.heatTier.id}
+                  flameColor={state.mascot.flameColor}
+                  accessory={state.mascot.accessory}
+                  mood={isPreview ? 'shivering' : 'glaring'}
+                  width={100}
+                  height={100}
+                  ariaLabel={`Маскот ${state.mascot.name} недоволен отвлечением`}
+                />
+              ) : (
+                <PixelFlameCanvas
+                  stageId={mascotProgress.stage.id}
+                  heatTier={mascotProgress.heatTier.id}
+                  flameColor={state.mascot.flameColor}
+                  accessory={state.mascot.accessory}
+                  mood={isPreview ? 'shivering' : 'glaring'}
+                  width={96}
+                  height={96}
+                  scale={3}
+                  ariaLabel={`Маскот ${state.mascot.name} недоволен отвлечением`}
+                />
+              )}
             </div>
 
             <div className="min-w-0 flex-1 space-y-1">
               <div className="text-[13px] font-bold" style={{ color: 'var(--pf-accent)' }}>
                 {state.mascot.name} ворчит:
               </div>
-              <p className="text-[15px] font-bold leading-snug">{sarcasticLine}</p>
+              <p className="text-[15px] font-semibold leading-snug">{sarcasticLine}</p>
             </div>
           </div>
 
           <div className="space-y-1">
-            <h2 className="text-[18px] font-bold leading-snug">
+            <h2 className="text-[17px] font-bold leading-snug">
               Идёт режим «{modeName}» — отвлечение: {targetLabel}
             </h2>
             <p
-              className="truncate text-[15px] leading-relaxed"
+              className="truncate text-[14px] leading-relaxed"
               style={{ color: 'var(--pf-text-muted)' }}
             >
               {activeAlert?.windowTitle ||
@@ -154,7 +179,7 @@ export const OverlayView: React.FC<OverlayViewProps> = ({ controller }) => {
               <PixelButton
                 size="md"
                 variant="primary"
-                className="w-full text-[16px]"
+                className="w-full text-[15px]"
                 onClick={() => void controller.windowAction('hide-overlay')}
               >
                 Закрыть проверку
@@ -165,7 +190,7 @@ export const OverlayView: React.FC<OverlayViewProps> = ({ controller }) => {
               <PixelButton
                 size="md"
                 variant="primary"
-                className="w-full text-[16px]"
+                className="w-full text-[15px]"
                 onClick={() => void controller.resolveDistraction('resisted', 'close-tab')}
               >
                 Закрыть вкладку
@@ -173,7 +198,7 @@ export const OverlayView: React.FC<OverlayViewProps> = ({ controller }) => {
               <PixelButton
                 size="md"
                 variant="secondary"
-                className="w-full text-[16px]"
+                className="w-full text-[15px]"
                 onClick={() => void controller.resolveDistraction('resisted', 'minimize')}
               >
                 Свернуть браузер
@@ -181,7 +206,7 @@ export const OverlayView: React.FC<OverlayViewProps> = ({ controller }) => {
               <PixelButton
                 size="md"
                 variant="secondary"
-                className="w-full text-[16px]"
+                className="w-full text-[15px]"
                 onClick={() => void controller.resolveDistraction('snoozed')}
               >
                 Ещё {snoozeMinutes} мин
@@ -189,7 +214,7 @@ export const OverlayView: React.FC<OverlayViewProps> = ({ controller }) => {
               <PixelButton
                 size="md"
                 variant="danger"
-                className="w-full text-[16px]"
+                className="w-full text-[15px]"
                 onClick={() => void controller.resolveDistraction('broken')}
               >
                 Завершить фокус
@@ -200,7 +225,7 @@ export const OverlayView: React.FC<OverlayViewProps> = ({ controller }) => {
               <PixelButton
                 size="md"
                 variant="primary"
-                className="w-full text-[16px]"
+                className="w-full text-[15px]"
                 onClick={() => void controller.resolveDistraction('resisted', 'minimize')}
               >
                 Свернуть окно
@@ -208,7 +233,7 @@ export const OverlayView: React.FC<OverlayViewProps> = ({ controller }) => {
               <PixelButton
                 size="md"
                 variant="secondary"
-                className="w-full text-[16px]"
+                className="w-full text-[15px]"
                 onClick={() => void controller.resolveDistraction('snoozed')}
               >
                 Ещё {snoozeMinutes} мин
@@ -216,7 +241,7 @@ export const OverlayView: React.FC<OverlayViewProps> = ({ controller }) => {
               <PixelButton
                 size="md"
                 variant="danger"
-                className="w-full text-[16px]"
+                className="w-full text-[15px]"
                 onClick={() => void controller.resolveDistraction('broken')}
               >
                 Завершить фокус

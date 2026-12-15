@@ -1,5 +1,6 @@
 import {
   ColorScheme,
+  InterfaceStyle,
   MascotAccessory,
   MascotFlameColor,
   MascotHeatTierId,
@@ -22,6 +23,7 @@ export interface SceneMascotConfig {
 
 export interface SceneProps {
   colorScheme: ColorScheme;
+  interfaceStyle?: InterfaceStyle;
   isActive: boolean;
   compact?: boolean;
   mascot?: SceneMascotConfig;

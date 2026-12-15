@@ -1,6 +1,8 @@
 import React, { useEffect, useRef } from 'react';
+import { useInterfaceStyle } from '../../theme/interfaceStyleContext';
 import { drawPixelFlame } from '../mascot/flameSprites';
 import { SceneMascotConfig, SceneProps } from './sceneTypes';
+import { SmoothNewYearScene } from './SmoothNewYearScene';
 
 interface Snowflake {
   x: number;
@@ -38,10 +40,13 @@ function drawPineSilhouette(
 
 export const NewYearScene: React.FC<SceneProps> = ({
   colorScheme,
+  interfaceStyle,
   isActive,
   compact = false,
   mascot,
 }) => {
+  const activeStyle = useInterfaceStyle();
+  const resolvedStyle = interfaceStyle ?? activeStyle;
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
   const mascotRef = useRef<SceneMascotConfig | undefined>(mascot);
   const jumpTicksRef = useRef(0);
@@ -57,6 +62,7 @@ export const NewYearScene: React.FC<SceneProps> = ({
   }, [mascot?.pokeTick]);
 
   useEffect(() => {
+    if (resolvedStyle !== 'pixel') return;
     const canvas = canvasRef.current;
     if (!canvas) return;
     let ctx: CanvasRenderingContext2D | null = null;
@@ -484,7 +490,18 @@ export const NewYearScene: React.FC<SceneProps> = ({
       stopLoop();
       document.removeEventListener('visibilitychange', handleVisibilityChange);
     };
-  }, [colorScheme, isActive, compact]);
+  }, [resolvedStyle, colorScheme, isActive, compact]);
+
+  if (resolvedStyle === 'glass') {
+    return (
+      <SmoothNewYearScene
+        colorScheme={colorScheme}
+        isActive={isActive}
+        compact={compact}
+        mascot={mascot}
+      />
+    );
+  }
 
   return (
     <div className="pixel-panel overflow-hidden">

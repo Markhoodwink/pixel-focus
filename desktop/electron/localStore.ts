@@ -7,6 +7,7 @@ import {
   createDefaultLocalConfig,
   createInitialSyncState,
   LocalDesktopConfig,
+  normalizeInterfaceStyle,
   normalizeMascotState,
   PublicSyncState,
   SyncMutation,
@@ -68,6 +69,9 @@ export class LocalDesktopStore {
                 ? {
                     ...fallbackState.settings,
                     ...parsed.state.settings,
+                    interfaceStyle: normalizeInterfaceStyle(
+                      parsed.state.settings.interfaceStyle,
+                    ),
                     distractionRules: Array.isArray(
                       parsed.state.settings.distractionRules,
                     )
@@ -147,6 +151,10 @@ export class LocalDesktopStore {
       ? {
           ...this.data.state.settings,
           ...remoteState.settings,
+          interfaceStyle:
+            remoteState.settings.interfaceStyle !== undefined
+              ? normalizeInterfaceStyle(remoteState.settings.interfaceStyle)
+              : normalizeInterfaceStyle(this.data.state.settings.interfaceStyle),
           distractionRules: Array.isArray(remoteState.settings.distractionRules)
             ? remoteState.settings.distractionRules.map((rule) => ({ ...rule }))
             : currentRules,

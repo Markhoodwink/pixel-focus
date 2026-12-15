@@ -4,12 +4,14 @@ import { ModeFormModal } from '../components/ModeFormModal';
 import { PixelIcon } from '../components/PixelIcons';
 import { PixelBadge, PixelButton, PixelCard } from '../components/PixelUI';
 import { usePixelFocus } from '../hooks/usePixelFocus';
+import { useInterfaceStyle } from '../theme/interfaceStyleContext';
 
 interface ModesViewProps {
   controller: ReturnType<typeof usePixelFocus>;
 }
 
 export const ModesView: React.FC<ModesViewProps> = ({ controller }) => {
+  const isGlass = useInterfaceStyle() === 'glass';
   const { modes, activeSession } = controller.snapshot.state;
   const [modalOpen, setModalOpen] = useState(false);
   const [editingMode, setEditingMode] = useState<FocusMode | null>(null);
@@ -76,10 +78,12 @@ export const ModesView: React.FC<ModesViewProps> = ({ controller }) => {
               >
                 <div className="flex min-w-0 items-center gap-3">
                   <div
-                    className="flex h-11 w-11 shrink-0 items-center justify-center border-2"
+                    className={`flex h-11 w-11 shrink-0 items-center justify-center ${
+                      isGlass ? 'rounded-xl border' : 'border-2'
+                    }`}
                     style={{
                       borderColor: 'var(--pf-border)',
-                      backgroundColor: 'var(--pf-surface)',
+                      backgroundColor: isGlass ? 'rgba(255, 255, 255, 0.06)' : 'var(--pf-surface)',
                     }}
                   >
                     <PixelIcon id={mode.icon} size={22} />

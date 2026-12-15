@@ -1,5 +1,6 @@
 import React from 'react';
 import { ColorScheme } from '@pixel-focus/shared';
+import { useInterfaceStyle } from '../theme/interfaceStyleContext';
 import { SunMoonIcon } from './PixelIcons';
 
 type ButtonVariant = 'primary' | 'secondary' | 'neutral' | 'danger';
@@ -18,6 +19,32 @@ export const PixelButton: React.FC<PixelButtonProps> = ({
   children,
   ...rest
 }) => {
+  const interfaceStyle = useInterfaceStyle();
+
+  if (interfaceStyle === 'glass') {
+    const glassSizeClass: Record<ButtonSize, string> = {
+      xs: 'px-2.5 py-1 text-[12px] font-semibold leading-snug',
+      sm: 'px-3.5 py-1.5 text-[13px] font-semibold leading-snug',
+      md: 'px-4 py-2.5 text-[14px] font-semibold leading-snug',
+    };
+    const glassVariantClass: Record<ButtonVariant, string> = {
+      primary: 'pf-glass-btn-primary',
+      secondary: 'pf-glass-btn-secondary',
+      neutral: 'pf-glass-btn-neutral',
+      danger: 'pf-glass-btn-danger',
+    };
+    return (
+      <button
+        type="button"
+        className={`pf-glass-btn inline-flex items-center justify-center gap-1.5 ${glassVariantClass[variant]} ${glassSizeClass[size]} ${className}`}
+        style={style}
+        {...rest}
+      >
+        {children}
+      </button>
+    );
+  }
+
   const palette: Record<ButtonVariant, React.CSSProperties> = {
     primary: {
       backgroundColor: 'var(--pf-accent)',
@@ -59,17 +86,31 @@ interface PixelCardProps {
   children: React.ReactNode;
   className?: string;
   alt?: boolean;
+  active?: boolean;
 }
 
 export const PixelCard: React.FC<PixelCardProps> = ({
   children,
   className = '',
   alt = false,
-}) => (
-  <div className={`${alt ? 'pixel-panel-alt' : 'pixel-panel'} ${className}`}>
-    {children}
-  </div>
-);
+  active = false,
+}) => {
+  const interfaceStyle = useInterfaceStyle();
+  if (interfaceStyle === 'glass') {
+    return (
+      <div
+        className={`bento-card ${active ? 'glass-panel-active' : 'glass-panel'} ${className}`}
+      >
+        {children}
+      </div>
+    );
+  }
+  return (
+    <div className={`${alt ? 'pixel-panel-alt' : 'pixel-panel'} ${className}`}>
+      {children}
+    </div>
+  );
+};
 
 interface PixelBadgeProps {
   children: React.ReactNode;
@@ -82,6 +123,50 @@ export const PixelBadge: React.FC<PixelBadgeProps> = ({
   tone = 'neutral',
   className = '',
 }) => {
+  const interfaceStyle = useInterfaceStyle();
+
+  if (interfaceStyle === 'glass') {
+    const glassToneStyle: Record<
+      NonNullable<PixelBadgeProps['tone']>,
+      React.CSSProperties
+    > = {
+      accent: {
+        backgroundColor: 'rgba(255, 158, 0, 0.16)',
+        borderColor: 'rgba(255, 158, 0, 0.36)',
+        color: '#fff2cc',
+      },
+      secondary: {
+        backgroundColor: 'rgba(148, 163, 184, 0.16)',
+        borderColor: 'rgba(255, 255, 255, 0.14)',
+        color: '#e2e8f0',
+      },
+      success: {
+        backgroundColor: 'rgba(0, 240, 255, 0.14)',
+        borderColor: 'rgba(0, 240, 255, 0.34)',
+        color: '#a5f3fc',
+      },
+      warning: {
+        backgroundColor: 'rgba(255, 107, 0, 0.18)',
+        borderColor: 'rgba(255, 158, 0, 0.36)',
+        color: '#fed7aa',
+      },
+      neutral: {
+        backgroundColor: 'rgba(255, 255, 255, 0.08)',
+        borderColor: 'rgba(255, 255, 255, 0.12)',
+        color: '#cbd5e1',
+      },
+    };
+
+    return (
+      <span
+        className={`inline-flex items-center gap-1 whitespace-nowrap rounded-full border px-2.5 py-0.5 text-[12px] font-semibold leading-snug ${className}`}
+        style={glassToneStyle[tone]}
+      >
+        {children}
+      </span>
+    );
+  }
+
   const toneStyle: Record<NonNullable<PixelBadgeProps['tone']>, React.CSSProperties> = {
     accent: { backgroundColor: 'var(--pf-accent)', color: 'var(--pf-accent-text)' },
     secondary: {
@@ -115,38 +200,78 @@ export const PixelToggle: React.FC<PixelToggleProps> = ({
   onChange,
   label,
   description,
-}) => (
-  <label className="flex cursor-pointer items-center justify-between gap-3 py-1">
-    <div className="min-w-0">
-      <div className="text-[15px] font-bold leading-snug">{label}</div>
-      {description ? (
-        <div className="text-[14px] leading-relaxed" style={{ color: 'var(--pf-text-muted)' }}>
-          {description}
+}) => {
+  const interfaceStyle = useInterfaceStyle();
+
+  if (interfaceStyle === 'glass') {
+    return (
+      <label className="flex cursor-pointer items-center justify-between gap-3 py-1">
+        <div className="min-w-0">
+          <div className="text-[14px] font-semibold leading-snug">{label}</div>
+          {description ? (
+            <div className="text-[13px] leading-relaxed" style={{ color: 'var(--pf-text-muted)' }}>
+              {description}
+            </div>
+          ) : null}
         </div>
-      ) : null}
-    </div>
-    <button
-      type="button"
-      role="switch"
-      aria-checked={checked}
-      onClick={() => onChange(!checked)}
-      className="pixel-btn relative h-6 w-12 shrink-0 p-0.5"
-      style={{
-        backgroundColor: checked ? 'var(--pf-accent)' : 'var(--pf-bg-alt)',
-      }}
-    >
-      <span
-        className="block h-4 w-4 border"
+        <button
+          type="button"
+          role="switch"
+          aria-checked={checked}
+          onClick={() => onChange(!checked)}
+          className="relative h-6 w-11 shrink-0 rounded-full border p-0.5 transition-all duration-150"
+          style={{
+            borderColor: checked ? 'rgba(255, 158, 0, 0.55)' : 'rgba(255, 255, 255, 0.14)',
+            background: checked
+              ? 'linear-gradient(135deg, #ff9e00 0%, #ff6b00 100%)'
+              : 'rgba(255, 255, 255, 0.08)',
+            boxShadow: checked ? '0 0 14px rgba(255, 158, 0, 0.34)' : 'none',
+          }}
+        >
+          <span
+            className="block h-4 w-4 rounded-full bg-white shadow transition-transform duration-150"
+            style={{
+              transform: checked ? 'translateX(20px)' : 'translateX(1px)',
+            }}
+          />
+        </button>
+      </label>
+    );
+  }
+
+  return (
+    <label className="flex cursor-pointer items-center justify-between gap-3 py-1">
+      <div className="min-w-0">
+        <div className="text-[15px] font-bold leading-snug">{label}</div>
+        {description ? (
+          <div className="text-[14px] leading-relaxed" style={{ color: 'var(--pf-text-muted)' }}>
+            {description}
+          </div>
+        ) : null}
+      </div>
+      <button
+        type="button"
+        role="switch"
+        aria-checked={checked}
+        onClick={() => onChange(!checked)}
+        className="pixel-btn relative h-6 w-12 shrink-0 p-0.5"
         style={{
-          borderColor: 'var(--pf-border)',
-          backgroundColor: 'var(--pf-surface)',
-          transform: checked ? 'translateX(22px)' : 'translateX(0px)',
-          transition: 'transform 90ms steps(2)',
+          backgroundColor: checked ? 'var(--pf-accent)' : 'var(--pf-bg-alt)',
         }}
-      />
-    </button>
-  </label>
-);
+      >
+        <span
+          className="block h-4 w-4 border"
+          style={{
+            borderColor: 'var(--pf-border)',
+            backgroundColor: 'var(--pf-surface)',
+            transform: checked ? 'translateX(22px)' : 'translateX(0px)',
+            transition: 'transform 90ms steps(2)',
+          }}
+        />
+      </button>
+    </label>
+  );
+};
 
 export const SchemeToggleButton: React.FC<{
   colorScheme: ColorScheme;
@@ -181,7 +306,37 @@ export const PixelModal: React.FC<PixelModalProps> = ({
   onClose,
   children,
 }) => {
+  const interfaceStyle = useInterfaceStyle();
   if (!open) return null;
+
+  if (interfaceStyle === 'glass') {
+    return (
+      <div
+        className="fixed inset-0 z-50 flex items-center justify-center p-3 sm:p-4"
+        style={{
+          backgroundColor: 'rgba(6, 10, 24, 0.72)',
+          backdropFilter: 'blur(10px)',
+        }}
+        role="dialog"
+        aria-modal="true"
+        aria-label={title}
+      >
+        <div
+          className="glass-panel max-h-[90vh] w-full max-w-md overflow-y-auto"
+          style={{ backgroundColor: 'rgba(18, 25, 52, 0.88)' }}
+        >
+          <div className="pixel-card-header flex items-center justify-between gap-2 px-5 py-3.5">
+            <h3 className="text-[17px] font-semibold leading-snug">{title}</h3>
+            <PixelButton size="sm" onClick={onClose} aria-label="Закрыть">
+              ✕
+            </PixelButton>
+          </div>
+          <div className="p-5">{children}</div>
+        </div>
+      </div>
+    );
+  }
+
   return (
     <div
       className="fixed inset-0 z-50 flex items-center justify-center p-3 sm:p-4"
@@ -194,9 +349,7 @@ export const PixelModal: React.FC<PixelModalProps> = ({
         className="pixel-panel max-h-[90vh] w-full max-w-md overflow-y-auto"
         style={{ backgroundColor: 'var(--pf-surface)' }}
       >
-        <div
-          className="pixel-card-header flex items-center justify-between gap-2 px-4 py-3"
-        >
+        <div className="pixel-card-header flex items-center justify-between gap-2 px-4 py-3">
           <h3 className="text-[19px] font-bold leading-snug">{title}</h3>
           <PixelButton size="sm" onClick={onClose} aria-label="Закрыть">
             ✕

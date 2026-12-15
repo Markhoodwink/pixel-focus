@@ -8,6 +8,7 @@ import {
 } from '@pixel-focus/shared';
 import { FLAME_PALETTES } from '../components/mascot/flameTypes';
 import { PixelFlameCanvas } from '../components/mascot/PixelFlameCanvas';
+import { SmoothFlameCanvas } from '../components/mascot/SmoothFlameCanvas';
 import { ModeFormModal } from '../components/ModeFormModal';
 import { PixelIcon } from '../components/PixelIcons';
 import {
@@ -18,6 +19,7 @@ import {
 } from '../components/PixelUI';
 import { PixelScene } from '../components/scenes/PixelScene';
 import { usePixelFocus } from '../hooks/usePixelFocus';
+import { useInterfaceStyle } from '../theme/interfaceStyleContext';
 import { formatClock, formatDurationRu } from '../utils/formatters';
 
 interface PopoverViewProps {
@@ -25,6 +27,7 @@ interface PopoverViewProps {
 }
 
 export const PopoverView: React.FC<PopoverViewProps> = ({ controller }) => {
+  const isGlass = useInterfaceStyle() === 'glass';
   const { snapshot, nowMs } = controller;
   const { activeSession, modes, sessions, distractionEvents, settings } = snapshot.state;
 
@@ -96,7 +99,9 @@ export const PopoverView: React.FC<PopoverViewProps> = ({ controller }) => {
       <div className="space-y-2.5">
         <div className="flex items-center justify-between gap-2">
           <div className="flex items-center gap-2">
-            <span className="font-digits text-[12px]">PixelFocus</span>
+            <span className={isGlass ? 'text-modern text-[14px] font-bold text-white' : 'font-digits text-[12px]'}>
+              PixelFocus
+            </span>
             {statusBadge}
           </div>
           <div className="flex items-center gap-1.5">
@@ -137,33 +142,47 @@ export const PopoverView: React.FC<PopoverViewProps> = ({ controller }) => {
         />
 
         <div
-          className="flex items-center justify-between gap-2 border-2 px-2.5 py-1.5"
+          className={`flex items-center justify-between gap-2 px-2.5 py-1.5 ${
+            isGlass ? 'rounded-2xl border' : 'border-2'
+          }`}
           style={{
             borderColor: 'var(--pf-border)',
-            backgroundColor: 'var(--pf-bg-alt)',
+            backgroundColor: isGlass ? 'rgba(255, 255, 255, 0.04)' : 'var(--pf-bg-alt)',
           }}
         >
           <div className="flex min-w-0 items-center gap-2">
             <div
-              className="shrink-0 overflow-hidden border"
+              className={`shrink-0 overflow-hidden border ${isGlass ? 'rounded-full' : ''}`}
               style={{
                 borderColor: 'var(--pf-border)',
                 background: `radial-gradient(circle at 50% 60%, ${
                   FLAME_PALETTES[snapshot.state.mascot.flameColor]?.showcaseTint ??
                   FLAME_PALETTES.classic.showcaseTint
-                }, #181424 78%)`,
+                }, #141934 78%)`,
               }}
             >
-              <PixelFlameCanvas
-                stageId={mascotProgress.stage.id}
-                heatTier={mascotProgress.heatTier.id}
-                flameColor={snapshot.state.mascot.flameColor}
-                accessory={snapshot.state.mascot.accessory}
-                mood={mascotMood}
-                width={32}
-                height={32}
-                scale={1}
-              />
+              {isGlass ? (
+                <SmoothFlameCanvas
+                  stageId={mascotProgress.stage.id}
+                  heatTier={mascotProgress.heatTier.id}
+                  flameColor={snapshot.state.mascot.flameColor}
+                  accessory={snapshot.state.mascot.accessory}
+                  mood={mascotMood}
+                  width={34}
+                  height={34}
+                />
+              ) : (
+                <PixelFlameCanvas
+                  stageId={mascotProgress.stage.id}
+                  heatTier={mascotProgress.heatTier.id}
+                  flameColor={snapshot.state.mascot.flameColor}
+                  accessory={snapshot.state.mascot.accessory}
+                  mood={mascotMood}
+                  width={32}
+                  height={32}
+                  scale={1}
+                />
+              )}
             </div>
             <span className="truncate text-[13px] font-bold">
               {snapshot.state.mascot.name} · {mascotProgress.stage.label}

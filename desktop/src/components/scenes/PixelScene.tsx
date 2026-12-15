@@ -1,5 +1,6 @@
 import React from 'react';
 import { ColorScheme, ThemeId } from '@pixel-focus/shared';
+import { useInterfaceStyle } from '../../theme/interfaceStyleContext';
 import { NewYearScene } from './NewYearScene';
 import { SceneMascotConfig, SceneProps } from './sceneTypes';
 import { TropicalForestScene } from './TropicalForestScene';
@@ -24,6 +25,7 @@ export const PixelScene: React.FC<PixelSceneProps> = ({
   compact = false,
   mascot,
 }) => {
+  const interfaceStyle = useInterfaceStyle();
   const SceneComponent = SCENE_REGISTRY[themeId] ?? NewYearScene;
   const mascotLeftPercent =
     themeId === 'new-year' ? (compact ? '52.2%' : '53.8%') : '50%';
@@ -32,6 +34,7 @@ export const PixelScene: React.FC<PixelSceneProps> = ({
     <div className="relative">
       <SceneComponent
         colorScheme={colorScheme}
+        interfaceStyle={interfaceStyle}
         isActive={isActive}
         compact={compact}
         mascot={mascot}
@@ -56,11 +59,19 @@ export const PixelScene: React.FC<PixelSceneProps> = ({
         <div
           role="status"
           aria-live="polite"
-          className="pixel-panel pointer-events-none absolute left-1/2 top-2 z-20 max-w-[85%] -translate-x-1/2 px-3 py-1.5 text-center text-[13px] font-bold leading-snug sm:text-[14px]"
-          style={{
-            backgroundColor: 'var(--pf-surface)',
-            color: 'var(--pf-text)',
-          }}
+          className={
+            interfaceStyle === 'glass'
+              ? 'glass-panel-active pointer-events-none absolute left-1/2 top-3 z-20 max-w-[85%] -translate-x-1/2 rounded-full px-4 py-1.5 text-center text-[13px] font-semibold leading-snug sm:text-[14px]'
+              : 'pixel-panel pointer-events-none absolute left-1/2 top-2 z-20 max-w-[85%] -translate-x-1/2 px-3 py-1.5 text-center text-[13px] font-bold leading-snug sm:text-[14px]'
+          }
+          style={
+            interfaceStyle === 'glass'
+              ? { backgroundColor: 'rgba(12, 18, 40, 0.82)', color: 'var(--pf-text)' }
+              : {
+                  backgroundColor: 'var(--pf-surface)',
+                  color: 'var(--pf-text)',
+                }
+          }
         >
           <span className="mr-1.5" style={{ color: 'var(--pf-accent)' }}>
             {mascot.name}:

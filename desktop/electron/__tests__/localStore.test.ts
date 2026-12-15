@@ -140,6 +140,27 @@ describe('LocalDesktopStore', () => {
     const store = new LocalDesktopStore(file);
     expect(store.getState().mascot.name).toBe('Искорка');
     expect(store.getState().mascot.flameColor).toBe('classic');
+    expect(store.getState().settings.interfaceStyle).toBe('glass');
+
+    store.enqueueAndApplyMutation({
+      id: 'style-local-pixel',
+      timestamp: '2026-12-15T09:59:00.000Z',
+      clientId: 'win-legacy',
+      type: 'settings:update',
+      payload: { interfaceStyle: 'pixel', updatedAt: '2026-12-15T09:59:00.000Z' },
+    });
+    expect(store.getState().settings.interfaceStyle).toBe('pixel');
+
+    // Remote state lacking interfaceStyle preserves local interfaceStyle
+    const remoteWithoutStyle = {
+      ...store.getState(),
+      settings: {
+        ...store.getState().settings,
+        interfaceStyle: undefined as unknown as 'glass',
+      },
+    };
+    store.reconcileRemoteState(remoteWithoutStyle, ['style-local-pixel']);
+    expect(store.getState().settings.interfaceStyle).toBe('pixel');
 
     store.enqueueAndApplyMutation({
       id: 'ren-local',

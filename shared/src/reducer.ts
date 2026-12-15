@@ -1,4 +1,4 @@
-import { normalizeMascotState } from './defaults.js';
+import { normalizeInterfaceStyle, normalizeMascotState } from './defaults.js';
 import {
   computeMascotUnlocks,
   isAccessoryUnlocked,
@@ -23,7 +23,10 @@ export function toPublicSyncState(state: SyncState): PublicSyncState {
     modes: state.modes,
     sessions: state.sessions,
     distractionEvents: state.distractionEvents,
-    settings: state.settings,
+    settings: {
+      ...state.settings,
+      interfaceStyle: normalizeInterfaceStyle(state.settings.interfaceStyle),
+    },
     mascot: normalizeMascotState(state.mascot),
     updatedAt: state.updatedAt,
   };
@@ -344,9 +347,14 @@ export function applyMutation(
 
     case 'settings:update': {
       const hasRulesUpdate = Array.isArray(mutation.payload.distractionRules);
+      const nextInterfaceStyle =
+        mutation.payload.interfaceStyle !== undefined
+          ? normalizeInterfaceStyle(mutation.payload.interfaceStyle)
+          : normalizeInterfaceStyle(state.settings.interfaceStyle);
       const settings = {
         ...state.settings,
         ...mutation.payload,
+        interfaceStyle: nextInterfaceStyle,
         distractionRules: hasRulesUpdate
           ? mutation.payload.distractionRules!.map((rule) => ({ ...rule }))
           : state.settings.distractionRules,

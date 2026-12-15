@@ -3,6 +3,8 @@ import {
   APP_VERSION,
   DistractionMatchTarget,
   DistractionRule,
+  InterfaceStyle,
+  normalizeInterfaceStyle,
   SyncConnectionStatus,
   THEME_LIST,
 } from '@pixel-focus/shared';
@@ -15,6 +17,7 @@ import {
   SchemeToggleButton,
 } from '../components/PixelUI';
 import { usePixelFocus } from '../hooks/usePixelFocus';
+import { useInterfaceStyle } from '../theme/interfaceStyleContext';
 
 interface SettingsViewProps {
   controller: ReturnType<typeof usePixelFocus>;
@@ -37,10 +40,29 @@ const MATCH_TARGET_LABEL: Record<DistractionMatchTarget, string> = {
   both: 'Процесс или заголовок',
 };
 
+const STYLE_OPTIONS: ReadonlyArray<{
+  id: InterfaceStyle;
+  title: string;
+  description: string;
+}> = [
+  {
+    id: 'glass',
+    title: 'Стекло (Glassmorphism)',
+    description: 'Матовое тёмное стекло, плавный светящийся Огонёк и Bento-компоновка',
+  },
+  {
+    id: 'pixel',
+    title: 'Пиксельный (Ретро)',
+    description: 'Классическая пиксельная графика, чёткие грани и ретро-сцены',
+  },
+];
+
 export const SettingsView: React.FC<SettingsViewProps> = ({ controller }) => {
+  const isGlass = useInterfaceStyle() === 'glass';
   const { state, localConfig, syncStatus, syncError, pendingCount, watcherStatus, isPackaged } =
     controller.snapshot;
   const { settings } = state;
+  const currentInterfaceStyle = normalizeInterfaceStyle(settings.interfaceStyle);
 
   const [serverUrl, setServerUrl] = useState(localConfig.serverUrl);
   const [syncToken, setSyncToken] = useState(localConfig.syncToken);
@@ -106,15 +128,61 @@ export const SettingsView: React.FC<SettingsViewProps> = ({ controller }) => {
       <PixelCard alt className="p-4 sm:p-5">
         <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
           <div className="min-w-0">
-            <h3 className="text-[19px] font-bold leading-snug">Пиксельная тема и оформление</h3>
-            <p className="text-[15px] leading-relaxed" style={{ color: 'var(--pf-text-muted)' }}>
-              Выберите сцену и переключите светлую или тёмную палитру.
+            <h3 className={isGlass ? 'text-[18px] font-semibold leading-snug' : 'text-[19px] font-bold leading-snug'}>
+              Стиль интерфейса и тема
+            </h3>
+            <p className="text-[14px] leading-relaxed" style={{ color: 'var(--pf-text-muted)' }}>
+              Переключайте современный Glassmorphism или классический пиксельный стиль, сцену и палитру.
             </p>
           </div>
           <SchemeToggleButton
             colorScheme={settings.colorScheme}
             onToggle={() => void controller.toggleColorScheme()}
           />
+        </div>
+
+        <div className="mb-4">
+          <div className="mb-2 text-[14px] font-bold">Стиль интерфейса</div>
+          <div className="grid grid-cols-1 gap-3 min-[580px]:grid-cols-2">
+            {STYLE_OPTIONS.map((option) => {
+              const active = currentInterfaceStyle === option.id;
+              return (
+                <button
+                  key={option.id}
+                  type="button"
+                  onClick={() => void controller.updateSettings({ interfaceStyle: option.id })}
+                  className={`${
+                    isGlass ? 'pf-glass-btn rounded-2xl' : 'pixel-btn'
+                  } flex flex-col items-start gap-1.5 p-3.5 text-left`}
+                  style={
+                    isGlass
+                      ? {
+                          backgroundColor: active
+                            ? 'rgba(255, 158, 0, 0.16)'
+                            : 'rgba(255, 255, 255, 0.04)',
+                          borderColor: active
+                            ? 'rgba(255, 158, 0, 0.52)'
+                            : 'rgba(255, 255, 255, 0.10)',
+                          color: 'var(--pf-text)',
+                          boxShadow: active ? '0 0 20px rgba(255, 158, 0, 0.14)' : 'none',
+                        }
+                      : {
+                          backgroundColor: active ? 'var(--pf-header-bg)' : 'var(--pf-surface)',
+                          color: 'var(--pf-text)',
+                        }
+                  }
+                >
+                  <div className="flex w-full items-center justify-between gap-2">
+                    <span className="text-[15px] font-bold leading-snug">{option.title}</span>
+                    {active ? <PixelBadge tone="accent">Активен</PixelBadge> : null}
+                  </div>
+                  <p className="text-[13px] leading-relaxed" style={{ color: 'var(--pf-text-muted)' }}>
+                    {option.description}
+                  </p>
+                </button>
+              );
+            })}
+          </div>
         </div>
 
         <div className="grid grid-cols-1 gap-3 min-[580px]:grid-cols-2">
@@ -125,24 +193,38 @@ export const SettingsView: React.FC<SettingsViewProps> = ({ controller }) => {
                 key={theme.id}
                 type="button"
                 onClick={() => void controller.updateSettings({ themeId: theme.id })}
-                className="pixel-btn flex flex-col items-start gap-2 p-3.5 text-left"
-                style={{
-                  backgroundColor: active ? 'var(--pf-header-bg)' : 'var(--pf-surface)',
-                  color: 'var(--pf-text)',
-                }}
+                className={`${
+                  isGlass ? 'pf-glass-btn rounded-2xl' : 'pixel-btn'
+                } flex flex-col items-start gap-2 p-3.5 text-left`}
+                style={
+                  isGlass
+                    ? {
+                        backgroundColor: active
+                          ? 'rgba(255, 158, 0, 0.14)'
+                          : 'rgba(255, 255, 255, 0.04)',
+                        borderColor: active
+                          ? 'rgba(255, 158, 0, 0.45)'
+                          : 'rgba(255, 255, 255, 0.10)',
+                        color: 'var(--pf-text)',
+                      }
+                    : {
+                        backgroundColor: active ? 'var(--pf-header-bg)' : 'var(--pf-surface)',
+                        color: 'var(--pf-text)',
+                      }
+                }
               >
                 <div className="flex w-full items-center justify-between gap-2">
                   <span className="text-[16px] font-bold leading-snug">{theme.name}</span>
                   {active ? <PixelBadge tone="accent">Выбрана</PixelBadge> : null}
                 </div>
-                <p className="text-[15px] leading-relaxed" style={{ color: 'var(--pf-text-muted)' }}>
+                <p className="text-[14px] leading-relaxed" style={{ color: 'var(--pf-text-muted)' }}>
                   {theme.description}
                 </p>
                 <div className="flex gap-1.5">
                   {theme.swatches.map((hex) => (
                     <span
                       key={hex}
-                      className="inline-block h-4 w-4 border"
+                      className={`inline-block h-4 w-4 border ${isGlass ? 'rounded-full' : ''}`}
                       style={{ borderColor: 'var(--pf-border)', backgroundColor: hex }}
                     />
                   ))}
@@ -152,7 +234,7 @@ export const SettingsView: React.FC<SettingsViewProps> = ({ controller }) => {
           })}
         </div>
 
-        <div className="mt-4 border-t-2 pt-3" style={{ borderColor: 'var(--pf-border)' }}>
+        <div className={`mt-4 pt-3 ${isGlass ? 'border-t' : 'border-t-2'}`} style={{ borderColor: 'var(--pf-border)' }}>
           <PixelToggle
             checked={localConfig.autostart}
             onChange={(checked) => void controller.updateLocalConfig({ autostart: checked })}
@@ -185,8 +267,13 @@ export const SettingsView: React.FC<SettingsViewProps> = ({ controller }) => {
           напоминает вернуться к задаче.
         </p>
         <div
-          className="mb-3 flex flex-wrap items-center gap-2 border-2 px-3 py-1.5 text-[14px]"
-          style={{ borderColor: 'var(--pf-border)', backgroundColor: 'var(--pf-surface)' }}
+          className={`mb-3 flex flex-wrap items-center gap-2 px-3 py-1.5 text-[14px] ${
+            isGlass ? 'rounded-xl border' : 'border-2'
+          }`}
+          style={{
+            borderColor: 'var(--pf-border)',
+            backgroundColor: isGlass ? 'rgba(255, 255, 255, 0.04)' : 'var(--pf-surface)',
+          }}
         >
           <span className="font-bold">Статус наблюдателя:</span>
           {watcherStatus.state === 'active' ? (
@@ -200,7 +287,7 @@ export const SettingsView: React.FC<SettingsViewProps> = ({ controller }) => {
           )}
         </div>
 
-        <div className="space-y-2.5 border-b-2 pb-3" style={{ borderColor: 'var(--pf-border)' }}>
+        <div className={`space-y-2.5 pb-3 ${isGlass ? 'border-b' : 'border-b-2'}`} style={{ borderColor: 'var(--pf-border)' }}>
           <PixelToggle
             checked={settings.antiDistractionEnabled}
             onChange={(checked) =>
@@ -249,8 +336,13 @@ export const SettingsView: React.FC<SettingsViewProps> = ({ controller }) => {
           {settings.distractionRules.map((rule) => (
             <div
               key={rule.id}
-              className="flex flex-wrap items-center justify-between gap-2 border-2 px-3 py-2"
-              style={{ borderColor: 'var(--pf-border)', backgroundColor: 'var(--pf-surface)' }}
+              className={`flex flex-wrap items-center justify-between gap-2 px-3 py-2 ${
+                isGlass ? 'rounded-xl border' : 'border-2'
+              }`}
+              style={{
+                borderColor: 'var(--pf-border)',
+                backgroundColor: isGlass ? 'rgba(255, 255, 255, 0.04)' : 'var(--pf-surface)',
+              }}
             >
               <div className="flex min-w-0 flex-wrap items-center gap-2">
                 <input

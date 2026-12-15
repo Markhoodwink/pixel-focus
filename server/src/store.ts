@@ -3,6 +3,7 @@ import path from 'node:path';
 import {
   applyMutations,
   createInitialSyncState,
+  normalizeInterfaceStyle,
   normalizeMascotState,
   SyncMutation,
   SyncState,
@@ -39,6 +40,7 @@ export class JsonFileStore {
           ? {
               ...fallback.settings,
               ...parsed.settings,
+              interfaceStyle: normalizeInterfaceStyle(parsed.settings.interfaceStyle),
               distractionRules: Array.isArray(parsed.settings.distractionRules)
                 ? parsed.settings.distractionRules
                 : fallback.settings.distractionRules,

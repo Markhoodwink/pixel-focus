@@ -190,6 +190,7 @@ export class WindowManager {
       height: 680,
       minWidth: 380,
       minHeight: 440,
+      backgroundColor: '#0a0f24',
       title: 'PixelFocus',
       show: false,
       autoHideMenuBar: true,
@@ -249,6 +250,7 @@ export class WindowManager {
     const win = new BrowserWindow({
       width: POPOVER_WIDTH,
       height: POPOVER_HEIGHT,
+      backgroundColor: '#0a0f24',
       frame: false,
       resizable: false,
       movable: false,
