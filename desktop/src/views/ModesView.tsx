@@ -28,10 +28,10 @@ export const ModesView: React.FC<ModesViewProps> = ({ controller }) => {
 
   return (
     <div className="space-y-4">
-      <div className="flex flex-wrap items-center justify-between gap-3">
+      <PixelCard className={isGlass ? 'flex flex-wrap items-center justify-between gap-3 p-4 sm:p-5' : 'border-0 bg-transparent p-0 shadow-none'}>
         <div className="min-w-0">
-          <h2 className="text-[21px] font-bold leading-snug">Режимы фокуса</h2>
-          <p className="text-[15px] leading-relaxed" style={{ color: 'var(--pf-text-muted)' }}>
+          <h2 className="text-[20px] font-bold leading-snug">Режимы фокуса</h2>
+          <p className="text-[14px] leading-relaxed" style={{ color: 'var(--pf-text-muted)' }}>
             Создавайте, настраивайте и меняйте порядок своих режимов для любых задач.
           </p>
         </div>
@@ -44,13 +44,13 @@ export const ModesView: React.FC<ModesViewProps> = ({ controller }) => {
         >
           + Создать режим
         </PixelButton>
-      </div>
+      </PixelCard>
 
       {modes.length === 0 ? (
         <PixelCard className="p-6 text-center sm:p-8">
-          <h3 className="mb-2 text-[19px] font-bold leading-snug">Список режимов пока пуст</h3>
+          <h3 className="mb-2 text-[18px] font-bold leading-snug">Список режимов пока пуст</h3>
           <p
-            className="mx-auto mb-4 max-w-md text-[15px] leading-relaxed"
+            className="mx-auto mb-4 max-w-md text-[14px] leading-relaxed"
             style={{ color: 'var(--pf-text-muted)' }}
           >
             Мы не навязываем стандартные пресеты — добавьте именно те направления, над которыми
@@ -67,14 +67,17 @@ export const ModesView: React.FC<ModesViewProps> = ({ controller }) => {
           </PixelButton>
         </PixelCard>
       ) : (
-        <div className="space-y-3">
+        <div className={isGlass ? 'grid grid-cols-1 gap-3 min-[760px]:grid-cols-2' : 'space-y-3'}>
           {modes.map((mode, idx) => {
             const isActiveMode = activeSession?.modeId === mode.id;
             return (
               <PixelCard
                 key={mode.id}
                 alt
-                className="flex flex-wrap items-center justify-between gap-3 p-3.5 sm:p-4"
+                active={isGlass && isActiveMode}
+                className={`flex flex-wrap items-center justify-between gap-3 p-3.5 sm:p-4 ${
+                  isGlass ? 'bento-card-interactive' : ''
+                }`}
               >
                 <div className="flex min-w-0 items-center gap-3">
                   <div
@@ -82,20 +85,20 @@ export const ModesView: React.FC<ModesViewProps> = ({ controller }) => {
                       isGlass ? 'rounded-xl border' : 'border-2'
                     }`}
                     style={{
-                      borderColor: 'var(--pf-border)',
-                      backgroundColor: isGlass ? 'rgba(255, 255, 255, 0.06)' : 'var(--pf-surface)',
+                      borderColor: isGlass ? 'var(--pf-glass-border)' : 'var(--pf-border)',
+                      backgroundColor: isGlass ? 'var(--pf-glass-inset-bg)' : 'var(--pf-surface)',
                     }}
                   >
                     <PixelIcon id={mode.icon} size={22} />
                   </div>
                   <div className="min-w-0">
                     <div className="flex flex-wrap items-center gap-2">
-                      <span className="truncate text-[16px] font-bold leading-snug">
+                      <span className="truncate text-[15px] font-bold leading-snug">
                         {mode.name}
                       </span>
                       {isActiveMode ? <PixelBadge tone="accent">Сейчас активен</PixelBadge> : null}
                     </div>
-                    <div className="text-[14px]" style={{ color: 'var(--pf-text-muted)' }}>
+                    <div className="text-[13px] tabular-nums" style={{ color: 'var(--pf-text-muted)' }}>
                       {mode.defaultTimerKind === 'timer'
                         ? `Таймер · ${mode.defaultDurationMinutes} мин`
                         : 'Секундомер · свободный отсчёт'}

@@ -48,7 +48,7 @@ const STYLE_OPTIONS: ReadonlyArray<{
   {
     id: 'glass',
     title: 'Стекло (Glassmorphism)',
-    description: 'Матовое тёмное стекло, плавный светящийся Огонёк и Bento-компоновка',
+    description: 'Матовое тёмное и светлое стекло, плавный светящийся Огонёк и Bento-компоновка',
   },
   {
     id: 'pixel',
@@ -157,14 +157,14 @@ export const SettingsView: React.FC<SettingsViewProps> = ({ controller }) => {
                   style={
                     isGlass
                       ? {
-                          backgroundColor: active
-                            ? 'rgba(255, 158, 0, 0.16)'
-                            : 'rgba(255, 255, 255, 0.04)',
+                          background: active
+                            ? 'var(--pf-glass-chip-active-bg)'
+                            : 'var(--pf-glass-inset-bg)',
                           borderColor: active
-                            ? 'rgba(255, 158, 0, 0.52)'
-                            : 'rgba(255, 255, 255, 0.10)',
+                            ? 'var(--pf-glass-chip-active-border)'
+                            : 'var(--pf-glass-border)',
                           color: 'var(--pf-text)',
-                          boxShadow: active ? '0 0 20px rgba(255, 158, 0, 0.14)' : 'none',
+                          boxShadow: active ? '0 0 18px rgba(255, 158, 0, 0.14)' : 'none',
                         }
                       : {
                           backgroundColor: active ? 'var(--pf-header-bg)' : 'var(--pf-surface)',
@@ -199,12 +199,12 @@ export const SettingsView: React.FC<SettingsViewProps> = ({ controller }) => {
                 style={
                   isGlass
                     ? {
-                        backgroundColor: active
-                          ? 'rgba(255, 158, 0, 0.14)'
-                          : 'rgba(255, 255, 255, 0.04)',
+                        background: active
+                          ? 'var(--pf-glass-chip-active-bg)'
+                          : 'var(--pf-glass-inset-bg)',
                         borderColor: active
-                          ? 'rgba(255, 158, 0, 0.45)'
-                          : 'rgba(255, 255, 255, 0.10)',
+                          ? 'var(--pf-glass-chip-active-border)'
+                          : 'var(--pf-glass-border)',
                         color: 'var(--pf-text)',
                       }
                     : {
@@ -271,8 +271,8 @@ export const SettingsView: React.FC<SettingsViewProps> = ({ controller }) => {
             isGlass ? 'rounded-xl border' : 'border-2'
           }`}
           style={{
-            borderColor: 'var(--pf-border)',
-            backgroundColor: isGlass ? 'rgba(255, 255, 255, 0.04)' : 'var(--pf-surface)',
+            borderColor: isGlass ? 'var(--pf-glass-border)' : 'var(--pf-border)',
+            backgroundColor: isGlass ? 'var(--pf-glass-inset-bg)' : 'var(--pf-surface)',
           }}
         >
           <span className="font-bold">Статус наблюдателя:</span>
@@ -340,8 +340,8 @@ export const SettingsView: React.FC<SettingsViewProps> = ({ controller }) => {
                 isGlass ? 'rounded-xl border' : 'border-2'
               }`}
               style={{
-                borderColor: 'var(--pf-border)',
-                backgroundColor: isGlass ? 'rgba(255, 255, 255, 0.04)' : 'var(--pf-surface)',
+                borderColor: isGlass ? 'var(--pf-glass-border)' : 'var(--pf-border)',
+                backgroundColor: isGlass ? 'var(--pf-glass-inset-bg)' : 'var(--pf-surface)',
               }}
             >
               <div className="flex min-w-0 flex-wrap items-center gap-2">

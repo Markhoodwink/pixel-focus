@@ -26,5 +26,6 @@ export interface SceneProps {
   interfaceStyle?: InterfaceStyle;
   isActive: boolean;
   compact?: boolean;
+  embedded?: boolean;
   mascot?: SceneMascotConfig;
 }

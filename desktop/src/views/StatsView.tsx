@@ -36,51 +36,33 @@ export const StatsView: React.FC<StatsViewProps> = ({ controller }) => {
     return weeks;
   }, [stats]);
 
+  const kpiCards = [
+    { label: 'Сегодня', value: formatDurationRu(stats.todaySec) },
+    { label: 'За 7 дней', value: formatDurationRu(stats.last7DaysSec) },
+    { label: 'За 30 дней', value: formatDurationRu(stats.last30DaysSec) },
+    { label: 'За всё время', value: formatDurationRu(stats.allTimeSec) },
+  ];
+
   return (
     <div className="flex flex-1 flex-col gap-4">
       <div className="grid grid-cols-1 gap-3 min-[460px]:grid-cols-2 min-[900px]:grid-cols-4">
-        <PixelCard className="p-3.5 sm:p-4">
-          <div className="text-[14px] font-semibold" style={{ color: 'var(--pf-text-muted)' }}>
-            Сегодня
-          </div>
-          <div className="mt-1.5 text-[26px] font-bold leading-tight xl:text-[32px]">
-            {formatDurationRu(stats.todaySec)}
-          </div>
-        </PixelCard>
-
-        <PixelCard className="p-3.5 sm:p-4">
-          <div className="text-[14px] font-semibold" style={{ color: 'var(--pf-text-muted)' }}>
-            За 7 дней
-          </div>
-          <div className="mt-1.5 text-[26px] font-bold leading-tight xl:text-[32px]">
-            {formatDurationRu(stats.last7DaysSec)}
-          </div>
-        </PixelCard>
-
-        <PixelCard className="p-3.5 sm:p-4">
-          <div className="text-[14px] font-semibold" style={{ color: 'var(--pf-text-muted)' }}>
-            За 30 дней
-          </div>
-          <div className="mt-1.5 text-[26px] font-bold leading-tight xl:text-[32px]">
-            {formatDurationRu(stats.last30DaysSec)}
-          </div>
-        </PixelCard>
-
-        <PixelCard className="p-3.5 sm:p-4">
-          <div className="text-[14px] font-semibold" style={{ color: 'var(--pf-text-muted)' }}>
-            За всё время
-          </div>
-          <div className="mt-1.5 text-[26px] font-bold leading-tight xl:text-[32px]">
-            {formatDurationRu(stats.allTimeSec)}
-          </div>
-        </PixelCard>
+        {kpiCards.map((card) => (
+          <PixelCard key={card.label} className={isGlass ? 'bento-card-interactive p-4' : 'p-3.5 sm:p-4'}>
+            <div className="text-[13px] font-semibold" style={{ color: 'var(--pf-text-muted)' }}>
+              {card.label}
+            </div>
+            <div className="mt-1.5 text-[26px] font-bold leading-tight tabular-nums xl:text-[30px]">
+              {card.value}
+            </div>
+          </PixelCard>
+        ))}
       </div>
 
       <div className="grid grid-cols-1 gap-4 min-[760px]:grid-cols-2">
         <PixelCard alt className="flex flex-col justify-between p-4 sm:p-5">
           <div>
             <div className="mb-3 flex flex-wrap items-center justify-between gap-x-3 gap-y-2">
-              <h3 className="text-[19px] font-bold leading-snug">
+              <h3 className={isGlass ? 'text-[17px] font-bold leading-snug' : 'text-[19px] font-bold leading-snug'}>
                 Календарь активности (12 недель)
               </h3>
               <div className="flex flex-wrap items-center gap-1.5">
@@ -101,7 +83,7 @@ export const StatsView: React.FC<StatsViewProps> = ({ controller }) => {
                       title={`${formatDateRu(day.dateKey)}: ${formatDurationRu(day.totalSec)}`}
                       className={`h-4 w-4 border ${isGlass ? 'rounded-[4px]' : ''}`}
                       style={{
-                        borderColor: isGlass ? 'rgba(255, 255, 255, 0.08)' : 'var(--pf-border)',
+                        borderColor: isGlass ? 'var(--pf-glass-border)' : 'var(--pf-border)',
                         backgroundColor: `var(--pf-heatmap-${day.level})`,
                       }}
                     />
@@ -112,7 +94,7 @@ export const StatsView: React.FC<StatsViewProps> = ({ controller }) => {
           </div>
 
           <div
-            className="mt-3 flex items-center justify-end gap-1.5 text-[13px] font-semibold"
+            className="mt-3 flex items-center justify-end gap-1.5 text-[12px] font-semibold"
             style={{ color: 'var(--pf-text-muted)' }}
           >
             <span>Меньше</span>
@@ -121,7 +103,7 @@ export const StatsView: React.FC<StatsViewProps> = ({ controller }) => {
                 key={lvl}
                 className={`inline-block h-3 w-3 border ${isGlass ? 'rounded-[3px]' : ''}`}
                 style={{
-                  borderColor: isGlass ? 'rgba(255, 255, 255, 0.08)' : 'var(--pf-border)',
+                  borderColor: isGlass ? 'var(--pf-glass-border)' : 'var(--pf-border)',
                   backgroundColor: `var(--pf-heatmap-${lvl})`,
                 }}
               />
@@ -133,7 +115,7 @@ export const StatsView: React.FC<StatsViewProps> = ({ controller }) => {
         <PixelCard alt className="flex flex-col justify-between p-4 sm:p-5">
           <div>
             <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
-              <h3 className="text-[19px] font-bold leading-snug">
+              <h3 className={isGlass ? 'text-[17px] font-bold leading-snug' : 'text-[19px] font-bold leading-snug'}>
                 Дисциплина и анти-отвлечения
               </h3>
               <PixelBadge tone="success">{stats.discipline.cleanPercent}% чистых</PixelBadge>
@@ -143,55 +125,55 @@ export const StatsView: React.FC<StatsViewProps> = ({ controller }) => {
               <div
                 className={`${isGlass ? 'rounded-2xl border' : 'border-2'} p-2.5 sm:p-3`}
                 style={{
-                  borderColor: isGlass ? 'rgba(0, 240, 255, 0.22)' : 'var(--pf-border)',
-                  backgroundColor: isGlass ? 'rgba(0, 240, 255, 0.06)' : 'var(--pf-surface)',
+                  borderColor: isGlass ? 'rgba(13, 148, 136, 0.30)' : 'var(--pf-border)',
+                  backgroundColor: isGlass ? 'rgba(13, 148, 136, 0.08)' : 'var(--pf-surface)',
                 }}
               >
                 <div
-                  className="text-[26px] font-bold leading-none"
+                  className="text-[26px] font-bold leading-none tabular-nums"
                   style={{ color: 'var(--pf-success)' }}
                 >
                   {stats.discipline.resistedCount}
                 </div>
-                <div className="mt-1.5 text-[14px] font-bold">Отбито</div>
+                <div className="mt-1.5 text-[13px] font-bold">Отбито</div>
               </div>
 
               <div
                 className={`${isGlass ? 'rounded-2xl border' : 'border-2'} p-2.5 sm:p-3`}
                 style={{
-                  borderColor: isGlass ? 'rgba(255, 158, 0, 0.22)' : 'var(--pf-border)',
-                  backgroundColor: isGlass ? 'rgba(255, 158, 0, 0.06)' : 'var(--pf-surface)',
+                  borderColor: isGlass ? 'rgba(217, 119, 6, 0.30)' : 'var(--pf-border)',
+                  backgroundColor: isGlass ? 'rgba(217, 119, 6, 0.08)' : 'var(--pf-surface)',
                 }}
               >
                 <div
-                  className="text-[26px] font-bold leading-none"
+                  className="text-[26px] font-bold leading-none tabular-nums"
                   style={{ color: 'var(--pf-warning)' }}
                 >
                   {stats.discipline.snoozedCount}
                 </div>
-                <div className="mt-1.5 text-[14px] font-bold">Отложено</div>
+                <div className="mt-1.5 text-[13px] font-bold">Отложено</div>
               </div>
 
               <div
                 className={`${isGlass ? 'rounded-2xl border' : 'border-2'} p-2.5 sm:p-3`}
                 style={{
-                  borderColor: isGlass ? 'rgba(255, 77, 109, 0.22)' : 'var(--pf-border)',
-                  backgroundColor: isGlass ? 'rgba(255, 77, 109, 0.06)' : 'var(--pf-surface)',
+                  borderColor: isGlass ? 'rgba(225, 29, 72, 0.30)' : 'var(--pf-border)',
+                  backgroundColor: isGlass ? 'rgba(225, 29, 72, 0.08)' : 'var(--pf-surface)',
                 }}
               >
                 <div
-                  className="text-[26px] font-bold leading-none"
+                  className="text-[26px] font-bold leading-none tabular-nums"
                   style={{ color: 'var(--pf-danger)' }}
                 >
                   {stats.discipline.brokenCount}
                 </div>
-                <div className="mt-1.5 text-[14px] font-bold">Сорвано</div>
+                <div className="mt-1.5 text-[13px] font-bold">Сорвано</div>
               </div>
             </div>
           </div>
 
           <div
-            className={`mt-3 pt-3 text-[14px] leading-relaxed ${isGlass ? 'border-t' : 'border-t-2'}`}
+            className={`mt-3 pt-3 text-[13px] leading-relaxed tabular-nums ${isGlass ? 'border-t' : 'border-t-2 text-[14px]'}`}
             style={{ borderColor: 'var(--pf-border)', color: 'var(--pf-text-muted)' }}
           >
             Чистых сессий: {stats.discipline.cleanSessionsCount} из{' '}
@@ -203,7 +185,9 @@ export const StatsView: React.FC<StatsViewProps> = ({ controller }) => {
 
       <div className="grid flex-1 grid-cols-1 gap-4 min-[760px]:grid-cols-[1.25fr_1fr]">
         <PixelCard alt className="flex flex-col justify-between p-4 sm:p-5">
-          <h3 className="mb-3 text-[19px] font-bold leading-snug">Фокус по дням (14 дней)</h3>
+          <h3 className={`mb-3 font-bold leading-snug ${isGlass ? 'text-[17px]' : 'text-[19px]'}`}>
+            Фокус по дням (14 дней)
+          </h3>
           <div className="flex h-40 min-w-0 items-end gap-1 overflow-x-auto pb-1 sm:gap-1.5">
             {stats.dailyBars.map((bar) => {
               const heightPct =
@@ -220,10 +204,10 @@ export const StatsView: React.FC<StatsViewProps> = ({ controller }) => {
                     className={`w-full border ${isGlass ? 'rounded-t-lg' : ''}`}
                     style={{
                       height: `${heightPct}%`,
-                      borderColor: isGlass ? 'rgba(255, 255, 255, 0.08)' : 'var(--pf-border)',
+                      borderColor: isGlass ? 'var(--pf-glass-border)' : 'var(--pf-border)',
                       background:
                         isGlass && bar.totalSec > 0
-                          ? 'linear-gradient(180deg, #ff9e00 0%, #ff6b00 100%)'
+                          ? 'linear-gradient(180deg, #fbbf24 0%, #ff6b00 100%)'
                           : undefined,
                       backgroundColor:
                         isGlass && bar.totalSec > 0
@@ -231,9 +215,15 @@ export const StatsView: React.FC<StatsViewProps> = ({ controller }) => {
                           : bar.totalSec > 0
                             ? 'var(--pf-accent)'
                             : 'var(--pf-heatmap-0)',
+                      boxShadow:
+                        isGlass && bar.totalSec > 0
+                          ? '0 0 12px rgba(255, 158, 0, 0.25)'
+                          : undefined,
                     }}
                   />
-                  <span className="text-[12px] font-bold leading-none">{bar.label}</span>
+                  <span className="text-[11px] font-bold leading-none" style={{ color: 'var(--pf-text-muted)' }}>
+                    {bar.label}
+                  </span>
                 </div>
               );
             })}
@@ -242,29 +232,31 @@ export const StatsView: React.FC<StatsViewProps> = ({ controller }) => {
 
         <PixelCard alt className="flex flex-col justify-between p-4 sm:p-5">
           <div>
-            <h3 className="mb-3 text-[19px] font-bold leading-snug">Разбивка по режимам</h3>
+            <h3 className={`mb-3 font-bold leading-snug ${isGlass ? 'text-[17px]' : 'text-[19px]'}`}>
+              Разбивка по режимам
+            </h3>
             {stats.modeBreakdown.length === 0 ? (
-              <div className="text-[15px] leading-relaxed" style={{ color: 'var(--pf-text-muted)' }}>
+              <div className="text-[14px] leading-relaxed" style={{ color: 'var(--pf-text-muted)' }}>
                 Завершённых сессий пока нет. Проведите хотя бы одну минуту в фокусе.
               </div>
             ) : (
               <div className="space-y-3">
                 {stats.modeBreakdown.map((item) => (
                   <div key={item.modeId} className="space-y-1">
-                    <div className="flex items-center justify-between gap-2 text-[15px] font-bold">
+                    <div className="flex items-center justify-between gap-2 text-[14px] font-bold">
                       <span className="flex min-w-0 items-center gap-1.5">
                         <PixelIcon id={item.modeIcon} size={16} />
                         <span className="truncate">{item.modeName}</span>
                       </span>
-                      <span className="shrink-0 text-[14px]">
+                      <span className="shrink-0 text-[13px] tabular-nums">
                         {formatShortDurationRu(item.totalSec)} ({item.percent}%)
                       </span>
                     </div>
                     <div
-                      className={`h-3 w-full overflow-hidden border ${isGlass ? 'rounded-full' : ''}`}
+                      className={`h-2.5 w-full overflow-hidden border ${isGlass ? 'rounded-full' : ''}`}
                       style={{
-                        borderColor: isGlass ? 'rgba(255, 255, 255, 0.08)' : 'var(--pf-border)',
-                        backgroundColor: isGlass ? 'rgba(255, 255, 255, 0.05)' : 'var(--pf-surface)',
+                        borderColor: isGlass ? 'var(--pf-glass-border)' : 'var(--pf-border)',
+                        backgroundColor: isGlass ? 'var(--pf-glass-inset-bg)' : 'var(--pf-surface)',
                       }}
                     >
                       <div

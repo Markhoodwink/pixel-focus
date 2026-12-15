@@ -17,18 +17,74 @@ interface ThemeProviderProps {
 }
 
 function getGlassThemeTokens(themeId: ThemeId, colorScheme: ColorScheme): ThemeTokens {
-  const isDeepDark = colorScheme === 'dark';
+  const isLight = colorScheme === 'light';
   const isForest = themeId === 'tropical-forest';
+
+  if (isLight) {
+    if (isForest) {
+      return {
+        bg: '#f6f3ec',
+        bgAlt: 'rgba(255, 252, 245, 0.62)',
+        surface: 'rgba(255, 255, 255, 0.74)',
+        surfaceHover: 'rgba(255, 255, 255, 0.88)',
+        headerBg: 'rgba(255, 252, 245, 0.76)',
+        bevel: 'rgba(255, 255, 255, 0.95)',
+        border: 'rgba(20, 40, 32, 0.11)',
+        shadow: 'rgba(20, 40, 32, 0.09)',
+        text: '#0f172a',
+        textMuted: '#475569',
+        accent: '#d97706',
+        accentHover: '#b45309',
+        accentText: '#ffffff',
+        secondary: 'rgba(15, 23, 42, 0.06)',
+        secondaryText: '#0f172a',
+        success: '#059669',
+        warning: '#d97706',
+        danger: '#e11d48',
+        heatmap0: 'rgba(20, 40, 32, 0.07)',
+        heatmap1: 'rgba(217, 119, 6, 0.22)',
+        heatmap2: 'rgba(217, 119, 6, 0.44)',
+        heatmap3: 'rgba(217, 119, 6, 0.72)',
+        heatmap4: '#d97706',
+      };
+    }
+
+    return {
+      bg: '#eef4f8',
+      bgAlt: 'rgba(255, 255, 255, 0.60)',
+      surface: 'rgba(255, 255, 255, 0.72)',
+      surfaceHover: 'rgba(255, 255, 255, 0.88)',
+      headerBg: 'rgba(255, 255, 255, 0.74)',
+      bevel: 'rgba(255, 255, 255, 0.94)',
+      border: 'rgba(15, 23, 42, 0.10)',
+      shadow: 'rgba(15, 23, 42, 0.09)',
+      text: '#0f172a',
+      textMuted: '#475569',
+      accent: '#ea580c',
+      accentHover: '#c2410c',
+      accentText: '#ffffff',
+      secondary: 'rgba(15, 23, 42, 0.06)',
+      secondaryText: '#0f172a',
+      success: '#0d9488',
+      warning: '#d97706',
+      danger: '#e11d48',
+      heatmap0: 'rgba(15, 23, 42, 0.07)',
+      heatmap1: 'rgba(234, 88, 12, 0.22)',
+      heatmap2: 'rgba(234, 88, 12, 0.44)',
+      heatmap3: 'rgba(234, 88, 12, 0.72)',
+      heatmap4: '#ea580c',
+    };
+  }
 
   if (isForest) {
     return {
-      bg: isDeepDark ? '#050e10' : '#071417',
-      bgAlt: isDeepDark ? 'rgba(9, 24, 28, 0.56)' : 'rgba(11, 27, 32, 0.54)',
-      surface: isDeepDark ? 'rgba(12, 30, 35, 0.60)' : 'rgba(14, 33, 38, 0.56)',
-      surfaceHover: 'rgba(20, 46, 52, 0.72)',
-      headerBg: 'rgba(8, 20, 24, 0.74)',
-      bevel: 'rgba(255, 255, 255, 0.08)',
-      border: 'rgba(255, 255, 255, 0.10)',
+      bg: '#040e12',
+      bgAlt: 'rgba(8, 24, 29, 0.54)',
+      surface: 'rgba(10, 28, 34, 0.56)',
+      surfaceHover: 'rgba(18, 44, 52, 0.72)',
+      headerBg: 'rgba(7, 20, 24, 0.74)',
+      bevel: 'rgba(255, 255, 255, 0.14)',
+      border: 'rgba(255, 255, 255, 0.11)',
       shadow: 'rgba(0, 0, 0, 0.45)',
       text: '#f8fafc',
       textMuted: '#94a3b8',
@@ -40,7 +96,7 @@ function getGlassThemeTokens(themeId: ThemeId, colorScheme: ColorScheme): ThemeT
       success: '#00f0ff',
       warning: '#ff9e00',
       danger: '#ff4d6d',
-      heatmap0: 'rgba(255, 255, 255, 0.06)',
+      heatmap0: 'rgba(255, 255, 255, 0.07)',
       heatmap1: 'rgba(255, 158, 0, 0.24)',
       heatmap2: 'rgba(255, 158, 0, 0.48)',
       heatmap3: 'rgba(255, 107, 0, 0.76)',
@@ -49,13 +105,13 @@ function getGlassThemeTokens(themeId: ThemeId, colorScheme: ColorScheme): ThemeT
   }
 
   return {
-    bg: isDeepDark ? '#060a18' : '#0a0f24',
-    bgAlt: isDeepDark ? 'rgba(14, 20, 42, 0.56)' : 'rgba(16, 22, 46, 0.54)',
-    surface: isDeepDark ? 'rgba(18, 25, 50, 0.60)' : 'rgba(20, 27, 54, 0.55)',
-    surfaceHover: 'rgba(30, 40, 76, 0.68)',
-    headerBg: 'rgba(12, 18, 40, 0.74)',
-    bevel: 'rgba(255, 255, 255, 0.09)',
-    border: 'rgba(255, 255, 255, 0.10)',
+    bg: '#060b1c',
+    bgAlt: 'rgba(13, 20, 46, 0.52)',
+    surface: 'rgba(15, 23, 52, 0.54)',
+    surfaceHover: 'rgba(28, 40, 80, 0.68)',
+    headerBg: 'rgba(10, 16, 38, 0.74)',
+    bevel: 'rgba(255, 255, 255, 0.15)',
+    border: 'rgba(255, 255, 255, 0.11)',
     shadow: 'rgba(0, 0, 0, 0.45)',
     text: '#f8fafc',
     textMuted: '#94a3b8',
@@ -67,7 +123,7 @@ function getGlassThemeTokens(themeId: ThemeId, colorScheme: ColorScheme): ThemeT
     success: '#00f0ff',
     warning: '#ff9e00',
     danger: '#ff4d6d',
-    heatmap0: 'rgba(255, 255, 255, 0.06)',
+    heatmap0: 'rgba(255, 255, 255, 0.07)',
     heatmap1: 'rgba(255, 158, 0, 0.24)',
     heatmap2: 'rgba(255, 158, 0, 0.48)',
     heatmap3: 'rgba(255, 107, 0, 0.76)',

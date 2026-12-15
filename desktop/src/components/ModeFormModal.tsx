@@ -119,13 +119,13 @@ export const ModeFormModal: React.FC<ModeFormModalProps> = ({
                   style={
                     isGlass
                       ? {
-                          backgroundColor: selected
-                            ? 'rgba(255, 158, 0, 0.22)'
-                            : 'rgba(255, 255, 255, 0.05)',
+                          background: selected
+                            ? 'var(--pf-glass-chip-active-bg)'
+                            : 'var(--pf-glass-inset-bg)',
                           borderColor: selected
-                            ? 'rgba(255, 158, 0, 0.55)'
-                            : 'rgba(255, 255, 255, 0.10)',
-                          color: selected ? '#fff2cc' : 'var(--pf-text)',
+                            ? 'var(--pf-glass-chip-active-border)'
+                            : 'var(--pf-glass-border)',
+                          color: selected ? 'var(--pf-glass-chip-active-text)' : 'var(--pf-text)',
                         }
                       : {
                           backgroundColor: selected ? 'var(--pf-accent)' : 'var(--pf-bg-alt)',

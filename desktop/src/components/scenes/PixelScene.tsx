@@ -15,6 +15,7 @@ interface PixelSceneProps {
   colorScheme: ColorScheme;
   isActive: boolean;
   compact?: boolean;
+  embedded?: boolean;
   mascot?: SceneMascotConfig;
 }
 
@@ -23,12 +24,19 @@ export const PixelScene: React.FC<PixelSceneProps> = ({
   colorScheme,
   isActive,
   compact = false,
+  embedded = false,
   mascot,
 }) => {
   const interfaceStyle = useInterfaceStyle();
   const SceneComponent = SCENE_REGISTRY[themeId] ?? NewYearScene;
   const mascotLeftPercent =
-    themeId === 'new-year' ? (compact ? '52.2%' : '53.8%') : '50%';
+    interfaceStyle === 'glass'
+      ? '50%'
+      : themeId === 'new-year'
+        ? compact
+          ? '52.2%'
+          : '53.8%'
+        : '50%';
 
   return (
     <div className="relative">
@@ -37,6 +45,7 @@ export const PixelScene: React.FC<PixelSceneProps> = ({
         interfaceStyle={interfaceStyle}
         isActive={isActive}
         compact={compact}
+        embedded={embedded}
         mascot={mascot}
       />
 

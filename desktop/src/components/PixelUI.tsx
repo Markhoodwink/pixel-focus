@@ -126,41 +126,9 @@ export const PixelBadge: React.FC<PixelBadgeProps> = ({
   const interfaceStyle = useInterfaceStyle();
 
   if (interfaceStyle === 'glass') {
-    const glassToneStyle: Record<
-      NonNullable<PixelBadgeProps['tone']>,
-      React.CSSProperties
-    > = {
-      accent: {
-        backgroundColor: 'rgba(255, 158, 0, 0.16)',
-        borderColor: 'rgba(255, 158, 0, 0.36)',
-        color: '#fff2cc',
-      },
-      secondary: {
-        backgroundColor: 'rgba(148, 163, 184, 0.16)',
-        borderColor: 'rgba(255, 255, 255, 0.14)',
-        color: '#e2e8f0',
-      },
-      success: {
-        backgroundColor: 'rgba(0, 240, 255, 0.14)',
-        borderColor: 'rgba(0, 240, 255, 0.34)',
-        color: '#a5f3fc',
-      },
-      warning: {
-        backgroundColor: 'rgba(255, 107, 0, 0.18)',
-        borderColor: 'rgba(255, 158, 0, 0.36)',
-        color: '#fed7aa',
-      },
-      neutral: {
-        backgroundColor: 'rgba(255, 255, 255, 0.08)',
-        borderColor: 'rgba(255, 255, 255, 0.12)',
-        color: '#cbd5e1',
-      },
-    };
-
     return (
       <span
-        className={`inline-flex items-center gap-1 whitespace-nowrap rounded-full border px-2.5 py-0.5 text-[12px] font-semibold leading-snug ${className}`}
-        style={glassToneStyle[tone]}
+        className={`pf-glass-badge-${tone} inline-flex items-center gap-1 whitespace-nowrap rounded-full border px-2.5 py-0.5 text-[12px] font-semibold leading-snug ${className}`}
       >
         {children}
       </span>
@@ -221,10 +189,10 @@ export const PixelToggle: React.FC<PixelToggleProps> = ({
           onClick={() => onChange(!checked)}
           className="relative h-6 w-11 shrink-0 rounded-full border p-0.5 transition-all duration-150"
           style={{
-            borderColor: checked ? 'rgba(255, 158, 0, 0.55)' : 'rgba(255, 255, 255, 0.14)',
+            borderColor: checked ? 'rgba(255, 158, 0, 0.55)' : 'var(--pf-border)',
             background: checked
               ? 'linear-gradient(135deg, #ff9e00 0%, #ff6b00 100%)'
-              : 'rgba(255, 255, 255, 0.08)',
+              : 'var(--pf-glass-inset-bg)',
             boxShadow: checked ? '0 0 14px rgba(255, 158, 0, 0.34)' : 'none',
           }}
         >
@@ -314,8 +282,8 @@ export const PixelModal: React.FC<PixelModalProps> = ({
       <div
         className="fixed inset-0 z-50 flex items-center justify-center p-3 sm:p-4"
         style={{
-          backgroundColor: 'rgba(6, 10, 24, 0.72)',
-          backdropFilter: 'blur(10px)',
+          backgroundColor: 'var(--pf-glass-overlay-bg)',
+          backdropFilter: 'blur(12px)',
         }}
         role="dialog"
         aria-modal="true"
@@ -323,7 +291,7 @@ export const PixelModal: React.FC<PixelModalProps> = ({
       >
         <div
           className="glass-panel max-h-[90vh] w-full max-w-md overflow-y-auto"
-          style={{ backgroundColor: 'rgba(18, 25, 52, 0.88)' }}
+          style={{ background: 'var(--pf-glass-modal-bg)' }}
         >
           <div className="pixel-card-header flex items-center justify-between gap-2 px-5 py-3.5">
             <h3 className="text-[17px] font-semibold leading-snug">{title}</h3>

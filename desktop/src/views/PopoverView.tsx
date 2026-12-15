@@ -78,6 +78,12 @@ export const PopoverView: React.FC<PopoverViewProps> = ({ controller }) => {
       ? durationMinutes * 60
       : 0;
 
+  const progressRatio = activeSession
+    ? activeSession.timerKind === 'timer' && activeSession.targetDurationSec
+      ? Math.min(1, activeElapsed / Math.max(1, activeSession.targetDurationSec))
+      : (activeElapsed % 60) / 60
+    : 0;
+
   const statusBadge = !activeSession ? (
     <PixelBadge tone="neutral">Ожидание</PixelBadge>
   ) : activeSession.status === 'running' ? (
@@ -94,12 +100,37 @@ export const PopoverView: React.FC<PopoverViewProps> = ({ controller }) => {
     setDurationMinutes(mode.defaultDurationMinutes);
   };
 
+  const isFocusing = activeSession?.status === 'running';
+
   return (
-    <div className="flex h-full flex-col justify-between overflow-y-auto p-3">
-      <div className="space-y-2.5">
+    <div className="relative flex h-full flex-col justify-between overflow-y-auto p-3">
+      {isGlass ? (
+        <>
+          <div
+            className={`pf-ambient-mesh ${isFocusing ? 'pf-ambient-mesh-active' : ''}`}
+            aria-hidden="true"
+          />
+          <div className="pf-frost-noise" aria-hidden="true" />
+        </>
+      ) : null}
+
+      <div className="relative z-10 space-y-2.5">
         <div className="flex items-center justify-between gap-2">
           <div className="flex items-center gap-2">
-            <span className={isGlass ? 'text-modern text-[14px] font-bold text-white' : 'font-digits text-[12px]'}>
+            {isGlass ? (
+              <span
+                className="inline-block h-2 w-2 rounded-full"
+                style={{
+                  background: 'linear-gradient(135deg, #fbbf24, #ff6b00)',
+                  boxShadow: '0 0 8px rgba(255, 158, 0, 0.7)',
+                }}
+                aria-hidden="true"
+              />
+            ) : null}
+            <span
+              className={isGlass ? 'text-modern text-[14px] font-bold' : 'font-digits text-[12px]'}
+              style={isGlass ? { color: 'var(--pf-text)' } : undefined}
+            >
               PixelFocus
             </span>
             {statusBadge}
@@ -125,36 +156,65 @@ export const PopoverView: React.FC<PopoverViewProps> = ({ controller }) => {
           </div>
         </div>
 
-        <PixelScene
-          themeId={settings.themeId}
-          colorScheme={settings.colorScheme}
-          isActive={activeSession?.status === 'running'}
-          compact
-          mascot={{
-            name: snapshot.state.mascot.name,
-            stageId: mascotProgress.stage.id,
-            heatTier: mascotProgress.heatTier.id,
-            flameColor: snapshot.state.mascot.flameColor,
-            accessory: snapshot.state.mascot.accessory,
-            mood: mascotMood,
-            microScene: 'none',
-          }}
-        />
+        {isGlass ? (
+          <div
+            className="overflow-hidden rounded-2xl border"
+            style={{
+              borderColor: 'var(--pf-glass-border)',
+              boxShadow: 'inset 0 1px 0 var(--pf-glass-specular)',
+            }}
+          >
+            <div className="h-[88px]">
+              <PixelScene
+                themeId={settings.themeId}
+                colorScheme={settings.colorScheme}
+                isActive={isFocusing}
+                compact
+                embedded
+                mascot={{
+                  name: snapshot.state.mascot.name,
+                  stageId: mascotProgress.stage.id,
+                  heatTier: mascotProgress.heatTier.id,
+                  flameColor: snapshot.state.mascot.flameColor,
+                  accessory: snapshot.state.mascot.accessory,
+                  mood: mascotMood,
+                  microScene: 'none',
+                }}
+              />
+            </div>
+          </div>
+        ) : (
+          <PixelScene
+            themeId={settings.themeId}
+            colorScheme={settings.colorScheme}
+            isActive={isFocusing}
+            compact
+            mascot={{
+              name: snapshot.state.mascot.name,
+              stageId: mascotProgress.stage.id,
+              heatTier: mascotProgress.heatTier.id,
+              flameColor: snapshot.state.mascot.flameColor,
+              accessory: snapshot.state.mascot.accessory,
+              mood: mascotMood,
+              microScene: 'none',
+            }}
+          />
+        )}
 
         <div
           className={`flex items-center justify-between gap-2 px-2.5 py-1.5 ${
             isGlass ? 'rounded-2xl border' : 'border-2'
           }`}
           style={{
-            borderColor: 'var(--pf-border)',
-            backgroundColor: isGlass ? 'rgba(255, 255, 255, 0.04)' : 'var(--pf-bg-alt)',
+            borderColor: isGlass ? 'var(--pf-glass-border)' : 'var(--pf-border)',
+            backgroundColor: isGlass ? 'var(--pf-glass-inset-bg)' : 'var(--pf-bg-alt)',
           }}
         >
           <div className="flex min-w-0 items-center gap-2">
             <div
               className={`shrink-0 overflow-hidden border ${isGlass ? 'rounded-full' : ''}`}
               style={{
-                borderColor: 'var(--pf-border)',
+                borderColor: isGlass ? 'var(--pf-glass-border)' : 'var(--pf-border)',
                 background: `radial-gradient(circle at 50% 60%, ${
                   FLAME_PALETTES[snapshot.state.mascot.flameColor]?.showcaseTint ??
                   FLAME_PALETTES.classic.showcaseTint
@@ -168,8 +228,8 @@ export const PopoverView: React.FC<PopoverViewProps> = ({ controller }) => {
                   flameColor={snapshot.state.mascot.flameColor}
                   accessory={snapshot.state.mascot.accessory}
                   mood={mascotMood}
-                  width={34}
-                  height={34}
+                  width={36}
+                  height={36}
                 />
               ) : (
                 <PixelFlameCanvas
@@ -188,8 +248,8 @@ export const PopoverView: React.FC<PopoverViewProps> = ({ controller }) => {
               {snapshot.state.mascot.name} · {mascotProgress.stage.label}
             </span>
           </div>
-          <PixelBadge tone={activeSession?.status === 'running' ? 'accent' : 'neutral'}>
-            {activeSession?.status === 'running'
+          <PixelBadge tone={isFocusing ? 'accent' : 'neutral'}>
+            {isFocusing
               ? mascotProgress.heatTier.label
               : `Зефир: ${snapshot.state.mascot.treats}`}
           </PixelBadge>
@@ -197,9 +257,9 @@ export const PopoverView: React.FC<PopoverViewProps> = ({ controller }) => {
 
         {modes.length === 0 && !activeSession ? (
           <PixelCard className="p-3.5 text-center">
-            <div className="mb-1 text-[16px] font-bold">Пока нет ни одного режима</div>
+            <div className="mb-1 text-[15px] font-bold">Пока нет ни одного режима</div>
             <div
-              className="mb-3 text-[14px] leading-snug"
+              className="mb-3 text-[13px] leading-snug"
               style={{ color: 'var(--pf-text-muted)' }}
             >
               Создайте свой первый режим для учёбы или работы.
@@ -209,14 +269,14 @@ export const PopoverView: React.FC<PopoverViewProps> = ({ controller }) => {
             </PixelButton>
           </PixelCard>
         ) : (
-          <PixelCard className="p-3">
+          <PixelCard active={isGlass && isFocusing} className="p-3">
             {activeSession ? (
               <div className="mb-2 flex items-center justify-between gap-2">
-                <div className="flex min-w-0 items-center gap-1.5 text-[15px] font-bold">
+                <div className="flex min-w-0 items-center gap-1.5 text-[14px] font-bold">
                   <PixelIcon id={activeSession.modeIcon} size={16} />
                   <span className="truncate">{activeSession.modeName}</span>
                 </div>
-                <span className="shrink-0 text-[13px]" style={{ color: 'var(--pf-text-muted)' }}>
+                <span className="shrink-0 text-[12px] font-medium" style={{ color: 'var(--pf-text-muted)' }}>
                   {activeSession.timerKind === 'timer' ? 'Таймер' : 'Секундомер'}
                 </span>
               </div>
@@ -227,7 +287,7 @@ export const PopoverView: React.FC<PopoverViewProps> = ({ controller }) => {
                     aria-label="Выбор режима"
                     value={selectedMode?.id ?? ''}
                     onChange={(e) => handleSelectMode(e.target.value)}
-                    className="pixel-input min-w-0 flex-1 px-2 py-1 text-[14px] font-bold"
+                    className="pixel-input min-w-0 flex-1 px-2 py-1 text-[13px] font-bold"
                   >
                     {modes.map((m) => (
                       <option key={m.id} value={m.id}>
@@ -267,18 +327,34 @@ export const PopoverView: React.FC<PopoverViewProps> = ({ controller }) => {
                         onChange={(e) =>
                           setDurationMinutes(Math.max(1, Number(e.target.value) || 1))
                         }
-                        className="pixel-input w-14 px-1.5 py-0.5 text-center text-[14px] font-bold"
+                        className="pixel-input w-14 px-1.5 py-0.5 text-center text-[13px] font-bold tabular-nums"
                       />
-                      <span className="text-[13px] font-bold">м</span>
+                      <span className="text-[12px] font-bold">м</span>
                     </div>
                   ) : null}
                 </div>
               </div>
             )}
 
-            <div className="my-2.5 text-center font-digits text-[28px] leading-none">
+            <div className="my-2 text-center font-digits text-[28px] leading-none tabular-nums">
               {formatClock(displaySeconds)}
             </div>
+
+            {isGlass && activeSession ? (
+              <div
+                className="mb-2.5 h-1.5 w-full overflow-hidden rounded-full"
+                style={{ backgroundColor: 'var(--pf-glass-ring-track)' }}
+              >
+                <div
+                  className="h-full rounded-full transition-all duration-300"
+                  style={{
+                    width: `${Math.max(4, Math.round(progressRatio * 100))}%`,
+                    background: 'linear-gradient(90deg, #fbbf24 0%, #ff6b00 100%)',
+                    boxShadow: '0 0 10px rgba(255, 158, 0, 0.5)',
+                  }}
+                />
+              </div>
+            ) : null}
 
             {!activeSession ? (
               <PixelButton
@@ -296,7 +372,7 @@ export const PopoverView: React.FC<PopoverViewProps> = ({ controller }) => {
               </PixelButton>
             ) : (
               <div className="grid grid-cols-3 gap-1.5">
-                {activeSession.status === 'running' ? (
+                {isFocusing ? (
                   <PixelButton
                     size="xs"
                     variant="secondary"
@@ -345,8 +421,8 @@ export const PopoverView: React.FC<PopoverViewProps> = ({ controller }) => {
         )}
       </div>
 
-      <div className="flex items-center justify-between gap-2 pt-2">
-        <div className="text-[13px] font-bold" style={{ color: 'var(--pf-text-muted)' }}>
+      <div className="relative z-10 flex items-center justify-between gap-2 pt-2">
+        <div className="text-[12px] font-bold tabular-nums" style={{ color: 'var(--pf-text-muted)' }}>
           Сегодня: {formatDurationRu(stats.todaySec)}
         </div>
         <PixelButton

@@ -320,19 +320,27 @@ function drawSmoothEyesAndMouth(
     ctx.arc(cx, ey + u * 5.2, u * 2.3, 1.2 * Math.PI, 1.8 * Math.PI);
     ctx.stroke();
   } else {
-    // Big glossy anime/cartoon eyes with dual white catchlights
+    // Glossy indie-game eyes with soft lower crescent reflection & dual catchlights
     const drawFullEye = (ex: number) => {
       ctx.fillStyle = eyeColor;
       ctx.beginPath();
       ctx.ellipse(ex, ey, u * 2.25, u * 2.95, 0, 0, Math.PI * 2);
       ctx.fill();
 
-      ctx.fillStyle = '#ffffff';
+      // Subtle lower crescent sheen
+      ctx.fillStyle = 'rgba(186, 230, 253, 0.24)';
       ctx.beginPath();
-      ctx.arc(ex - u * 0.68, ey - u * 1.05, u * 0.92, 0, Math.PI * 2);
+      ctx.arc(ex, ey + u * 1.15, u * 1.4, 0.15 * Math.PI, 0.85 * Math.PI);
       ctx.fill();
 
-      ctx.fillStyle = 'rgba(255, 255, 255, 0.85)';
+      // Primary top-left catchlight
+      ctx.fillStyle = '#ffffff';
+      ctx.beginPath();
+      ctx.arc(ex - u * 0.68, ey - u * 1.05, u * 0.94, 0, Math.PI * 2);
+      ctx.fill();
+
+      // Secondary lower-right micro sparkle
+      ctx.fillStyle = 'rgba(255, 255, 255, 0.88)';
       ctx.beginPath();
       ctx.arc(ex + u * 0.72, ey + u * 0.95, u * 0.44, 0, Math.PI * 2);
       ctx.fill();
@@ -676,24 +684,26 @@ export function drawSmoothFlame({
   const lickL = isSleeping ? 0 : Math.max(0, Math.sin(phase * 2.6)) * (isGlaring || isTickled ? 1.4 : 0.9);
   const lickR = isSleeping ? 0 : Math.max(0, Math.cos(phase * 2.3)) * (isGlaring || isTickled ? 1.4 : 0.9);
 
-  // Outer flame contour
+  // Outer flame contour with multi-stop silky gradient
   const outerGrad = ctx.createLinearGradient(cx, baseY - bodyH, cx, baseY);
-  outerGrad.addColorStop(0, palette.mid);
-  outerGrad.addColorStop(0.52, palette.outer);
+  outerGrad.addColorStop(0, palette.spark);
+  outerGrad.addColorStop(0.28, palette.mid);
+  outerGrad.addColorStop(0.66, palette.outer);
   outerGrad.addColorStop(1, palette.outer);
   ctx.save();
   ctx.fillStyle = outerGrad;
   ctx.shadowColor = palette.outer;
-  ctx.shadowBlur = u * 2.2;
+  ctx.shadowBlur = u * 2.6;
   drawFlamePath(ctx, cx, baseY, halfW, bodyH, tipSway, lickL, lickR);
   ctx.fill();
   ctx.restore();
 
   // Mid bright amber layer
-  const midGrad = ctx.createLinearGradient(cx, baseY - bodyH * 0.8, cx, baseY);
+  const midGrad = ctx.createLinearGradient(cx, baseY - bodyH * 0.82, cx, baseY);
   midGrad.addColorStop(0, palette.core);
-  midGrad.addColorStop(0.65, palette.mid);
-  midGrad.addColorStop(1, palette.mid);
+  midGrad.addColorStop(0.45, palette.mid);
+  midGrad.addColorStop(0.85, palette.mid);
+  midGrad.addColorStop(1, palette.outer);
   ctx.fillStyle = midGrad;
   drawFlamePath(
     ctx,
@@ -707,29 +717,48 @@ export function drawSmoothFlame({
   );
   ctx.fill();
 
-  // Luminous white-gold core
+  // Silky luminous white-gold radial inner core
   const coreGrad = ctx.createRadialGradient(
     cx,
-    baseY - bodyH * 0.3,
-    u * 0.5,
+    baseY - bodyH * 0.28,
+    u * 0.4,
     cx,
     baseY - bodyH * 0.34,
-    halfW * 0.65,
+    halfW * 0.68,
   );
   coreGrad.addColorStop(0, isHyper ? '#ffffff' : palette.core);
+  coreGrad.addColorStop(0.55, palette.core);
+  coreGrad.addColorStop(0.85, palette.glowInner);
   coreGrad.addColorStop(1, 'rgba(255, 255, 255, 0)');
   ctx.fillStyle = coreGrad;
   drawFlamePath(
     ctx,
     cx,
     baseY - u * 1.1,
-    halfW * 0.52,
-    bodyH * 0.56,
+    halfW * 0.54,
+    bodyH * 0.58,
     tipSway * 0.35,
     0,
     0,
   );
   ctx.fill();
+
+  // Subtle translucent inner rim highlight
+  ctx.save();
+  ctx.strokeStyle = 'rgba(255, 255, 255, 0.22)';
+  ctx.lineWidth = Math.max(0.8, u * 0.48);
+  drawFlamePath(
+    ctx,
+    cx,
+    baseY - u * 0.7,
+    halfW * 0.88,
+    bodyH * 0.90,
+    tipSway * 0.85,
+    lickL * 0.7,
+    lickR * 0.7,
+  );
+  ctx.stroke();
+  ctx.restore();
 
   // Side wisps for keeper / solar_spirit
   if (spec.hasSideWisps) {
@@ -815,7 +844,7 @@ export function drawSmoothFlame({
     ctx.restore();
   }
 
-  // Rising glowing ember sparks
+  // Softer animated floating ember sparks with warm radial halos
   const sparkCount =
     isTickled || isCelebrating || isHyper ? 7 : mood === 'eating' || isSteady ? 5 : isSleeping ? 2 : 3;
   for (let i = 0; i < sparkCount; i += 1) {
@@ -825,13 +854,23 @@ export function drawSmoothFlame({
       cx +
       Math.sin(phase * 1.6 + i * 1.9) * (halfW * 0.75) +
       (i % 2 === 0 ? -1 : 1) * u * 2;
-    const r = u * (1.15 - life * 0.65);
+    const r = Math.max(0.8, u * (1.15 - life * 0.65));
+    const emberColor = isCelebrating && i % 2 === 0 ? '#00f0ff' : palette.spark;
+
     ctx.save();
     ctx.globalAlpha = Math.max(0, 1 - life);
-    ctx.fillStyle =
-      isCelebrating && i % 2 === 0 ? '#00f0ff' : palette.spark;
+    const haloGrad = ctx.createRadialGradient(sx, sy, 0, sx, sy, r * 2.8);
+    haloGrad.addColorStop(0, emberColor);
+    haloGrad.addColorStop(0.5, palette.glowMid);
+    haloGrad.addColorStop(1, 'rgba(0, 0, 0, 0)');
+    ctx.fillStyle = haloGrad;
     ctx.beginPath();
-    ctx.arc(sx, sy, Math.max(0.8, r), 0, Math.PI * 2);
+    ctx.arc(sx, sy, r * 2.8, 0, Math.PI * 2);
+    ctx.fill();
+
+    ctx.fillStyle = emberColor;
+    ctx.beginPath();
+    ctx.arc(sx, sy, r * 0.85, 0, Math.PI * 2);
     ctx.fill();
     ctx.restore();
   }

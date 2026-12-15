@@ -69,8 +69,8 @@ export const MascotWardrobeModal: React.FC<MascotWardrobeModalProps> = ({
             isGlass ? 'rounded-2xl border' : 'border-2'
           }`}
           style={{
-            borderColor: 'var(--pf-border)',
-            backgroundColor: isGlass ? 'rgba(255, 255, 255, 0.04)' : 'var(--pf-bg-alt)',
+            borderColor: isGlass ? 'var(--pf-glass-border)' : 'var(--pf-border)',
+            backgroundColor: isGlass ? 'var(--pf-glass-inset-bg)' : 'var(--pf-bg-alt)',
           }}
         >
           <div
@@ -78,7 +78,7 @@ export const MascotWardrobeModal: React.FC<MascotWardrobeModalProps> = ({
               isGlass ? 'rounded-full border' : 'border-2'
             }`}
             style={{
-              borderColor: 'var(--pf-border)',
+              borderColor: isGlass ? 'var(--pf-glass-border)' : 'var(--pf-border)',
               background: `radial-gradient(circle at 50% 60%, ${
                 FLAME_PALETTES[mascot.flameColor]?.showcaseTint ?? FLAME_PALETTES.classic.showcaseTint
               }, #141934 76%)`,
@@ -167,12 +167,12 @@ export const MascotWardrobeModal: React.FC<MascotWardrobeModalProps> = ({
                   style={
                     isGlass
                       ? {
-                          backgroundColor: selected
-                            ? 'rgba(255, 158, 0, 0.16)'
-                            : 'rgba(255, 255, 255, 0.05)',
+                          background: selected
+                            ? 'var(--pf-glass-chip-active-bg)'
+                            : 'var(--pf-glass-inset-bg)',
                           borderColor: selected
-                            ? 'rgba(255, 158, 0, 0.45)'
-                            : 'rgba(255, 255, 255, 0.10)',
+                            ? 'var(--pf-glass-chip-active-border)'
+                            : 'var(--pf-glass-border)',
                           color: 'var(--pf-text)',
                         }
                       : {
@@ -229,12 +229,12 @@ export const MascotWardrobeModal: React.FC<MascotWardrobeModalProps> = ({
                   style={
                     isGlass
                       ? {
-                          backgroundColor: selected
-                            ? 'rgba(255, 158, 0, 0.16)'
-                            : 'rgba(255, 255, 255, 0.05)',
+                          background: selected
+                            ? 'var(--pf-glass-chip-active-bg)'
+                            : 'var(--pf-glass-inset-bg)',
                           borderColor: selected
-                            ? 'rgba(255, 158, 0, 0.45)'
-                            : 'rgba(255, 255, 255, 0.10)',
+                            ? 'var(--pf-glass-chip-active-border)'
+                            : 'var(--pf-glass-border)',
                           color: 'var(--pf-text)',
                         }
                       : {

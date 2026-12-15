@@ -71,8 +71,8 @@ export const SmoothFlameCanvas: React.FC<SmoothFlameCanvasProps> = ({
       drawSmoothFlame({
         ctx,
         anchorX: width / 2,
-        anchorY: height - Math.max(6, height * 0.1),
-        size: Math.min(width, height),
+        anchorY: height - Math.max(10, height * 0.18),
+        size: Math.min(width, height) * 0.88,
         phase,
         stageId,
         heatTier,

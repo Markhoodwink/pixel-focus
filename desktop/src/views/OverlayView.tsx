@@ -95,8 +95,8 @@ export const OverlayView: React.FC<OverlayViewProps> = ({ controller }) => {
               isGlass ? 'rounded-2xl border' : 'border-2'
             }`}
             style={{
-              borderColor: 'var(--pf-border)',
-              backgroundColor: isGlass ? 'rgba(255, 255, 255, 0.04)' : 'var(--pf-bg-alt)',
+              borderColor: isGlass ? 'var(--pf-glass-border)' : 'var(--pf-border)',
+              backgroundColor: isGlass ? 'var(--pf-glass-inset-bg)' : 'var(--pf-bg-alt)',
             }}
           >
             <div className="flex min-w-0 items-center gap-2">
@@ -113,8 +113,9 @@ export const OverlayView: React.FC<OverlayViewProps> = ({ controller }) => {
               isGlass ? 'rounded-2xl border' : 'border-2'
             }`}
             style={{
-              borderColor: isGlass ? 'rgba(255, 158, 0, 0.24)' : 'var(--pf-border)',
-              backgroundColor: isGlass ? 'rgba(255, 158, 0, 0.06)' : 'var(--pf-bg-alt)',
+              borderColor: isGlass ? 'rgba(255, 107, 0, 0.34)' : 'var(--pf-border)',
+              backgroundColor: isGlass ? 'rgba(255, 107, 0, 0.08)' : 'var(--pf-bg-alt)',
+              boxShadow: isGlass ? '0 0 28px rgba(255, 107, 0, 0.14)' : undefined,
             }}
           >
             <div
@@ -122,9 +123,11 @@ export const OverlayView: React.FC<OverlayViewProps> = ({ controller }) => {
                 isGlass ? 'rounded-full border' : 'border-2'
               }`}
               style={{
-                borderColor: isGlass ? 'rgba(255, 158, 0, 0.35)' : 'var(--pf-border)',
+                borderColor: isGlass ? 'rgba(255, 158, 0, 0.44)' : 'var(--pf-border)',
                 background: `radial-gradient(circle at 50% 60%, ${flamePalette.showcaseTint}, #141934 76%)`,
-                boxShadow: isGlass ? `0 0 28px ${flamePalette.glow}` : undefined,
+                boxShadow: isGlass
+                  ? `0 0 34px ${flamePalette.glow}, 0 0 18px rgba(255, 77, 109, 0.25)`
+                  : undefined,
               }}
             >
               {isGlass ? (
@@ -134,8 +137,8 @@ export const OverlayView: React.FC<OverlayViewProps> = ({ controller }) => {
                   flameColor={state.mascot.flameColor}
                   accessory={state.mascot.accessory}
                   mood={isPreview ? 'shivering' : 'glaring'}
-                  width={100}
-                  height={100}
+                  width={104}
+                  height={104}
                   ariaLabel={`Маскот ${state.mascot.name} недоволен отвлечением`}
                 />
               ) : (

@@ -43,6 +43,7 @@ export const NewYearScene: React.FC<SceneProps> = ({
   interfaceStyle,
   isActive,
   compact = false,
+  embedded = false,
   mascot,
 }) => {
   const activeStyle = useInterfaceStyle();
@@ -498,6 +499,7 @@ export const NewYearScene: React.FC<SceneProps> = ({
         colorScheme={colorScheme}
         isActive={isActive}
         compact={compact}
+        embedded={embedded}
         mascot={mascot}
       />
     );

@@ -8,6 +8,10 @@ import {
   TimerKind,
   toLocalDateKey,
 } from '@pixel-focus/shared';
+import { ActivitySparklineCard } from '../components/bento/ActivitySparklineCard';
+import { DisciplineMiniCard } from '../components/bento/DisciplineMiniCard';
+import { FocusKpiStrip } from '../components/bento/FocusKpiStrip';
+import { MascotGlassShowcase } from '../components/bento/MascotGlassShowcase';
 import { GlassCircularTimer } from '../components/GlassCircularTimer';
 import { MascotPanel } from '../components/mascot/MascotPanel';
 import { MascotWardrobeModal } from '../components/mascot/MascotWardrobeModal';
@@ -93,7 +97,7 @@ export const FocusView: React.FC<FocusViewProps> = ({ controller }) => {
   const timerProgress = activeSession
     ? activeSession.timerKind === 'timer' && activeSession.targetDurationSec
       ? Math.min(1, activeElapsed / Math.max(1, activeSession.targetDurationSec))
-      : ((activeElapsed % 60) / 60)
+      : (activeElapsed % 60) / 60
     : 1;
 
   const handleChooseMode = (modeId: string) => {
@@ -110,6 +114,296 @@ export const FocusView: React.FC<FocusViewProps> = ({ controller }) => {
       ? `Таймер на ${durationMinutes} мин`
       : 'Свободный секундомер без ограничения';
 
+  if (isGlass) {
+    const isFocusing = activeSession?.status === 'running';
+    const isPaused = activeSession?.status === 'paused';
+
+    return (
+      <div className="flex flex-1 flex-col gap-4">
+        {/* 12-column Flagship Bento Grid */}
+        <div className="grid grid-cols-1 items-stretch gap-4 min-[820px]:grid-cols-12">
+          {/* Left Hero Column (7 cols): Primary Luminous Timer */}
+          <PixelCard
+            active={isFocusing}
+            className="flex flex-col justify-between overflow-hidden min-[820px]:col-span-7"
+          >
+            <div className="pixel-card-header flex flex-wrap items-center justify-between gap-2 px-5 py-3">
+              {activeSession ? (
+                <div className="flex min-w-0 items-center gap-2">
+                  <PixelIcon id={activeSession.modeIcon} size={18} />
+                  <span className="truncate text-[16px] font-bold leading-snug">
+                    {activeSession.modeName}
+                  </span>
+                </div>
+              ) : (
+                <div className="min-w-0 truncate text-[16px] font-bold leading-snug">
+                  {selectedMode ? `Режим: ${selectedMode.name}` : 'Таймер фокуса'}
+                </div>
+              )}
+
+              {activeSession ? (
+                <PixelBadge tone={isFocusing ? 'accent' : 'warning'}>
+                  {isFocusing ? 'Идёт фокус' : 'На паузе'}
+                </PixelBadge>
+              ) : (
+                <PixelBadge tone="neutral">Готов к старту</PixelBadge>
+              )}
+            </div>
+
+            <div className="flex flex-1 flex-col justify-between gap-4 p-4 sm:p-5">
+              <GlassCircularTimer
+                clockText={formatClock(clockSec)}
+                progress={timerProgress}
+                isRunning={isFocusing}
+                isPaused={isPaused}
+                subtitle={timerSubtitle}
+                modeLabel={activeSession?.modeName ?? selectedMode?.name}
+                heatTierLabel={isFocusing ? mascotProgress.heatTier.label : undefined}
+                size="lg"
+              />
+
+              {/* Mode Selector Pills or Inline Onboarding Pill */}
+              {!activeSession ? (
+                <div className="space-y-3">
+                  {modes.length === 0 ? (
+                    <div
+                      className="flex flex-wrap items-center justify-between gap-2.5 rounded-2xl border px-3.5 py-2.5"
+                      style={{
+                        backgroundColor: 'var(--pf-glass-inset-bg)',
+                        borderColor: 'var(--pf-glass-border)',
+                      }}
+                    >
+                      <span className="text-[13px] font-medium" style={{ color: 'var(--pf-text-muted)' }}>
+                        Создайте свой первый режим для фокуса
+                      </span>
+                      <PixelButton size="sm" variant="primary" onClick={() => setModalOpen(true)}>
+                        + Создать режим
+                      </PixelButton>
+                    </div>
+                  ) : (
+                    <div className="flex flex-wrap items-center gap-1.5">
+                      {modes.map((mode) => {
+                        const isSelected = selectedMode?.id === mode.id;
+                        return (
+                          <button
+                            key={mode.id}
+                            type="button"
+                            onClick={() => handleChooseMode(mode.id)}
+                            className="pf-glass-btn inline-flex items-center gap-1.5 rounded-xl px-3 py-1.5 text-[13px] font-semibold leading-snug"
+                            style={{
+                              background: isSelected
+                                ? 'var(--pf-glass-chip-active-bg)'
+                                : 'var(--pf-glass-inset-bg)',
+                              borderColor: isSelected
+                                ? 'var(--pf-glass-chip-active-border)'
+                                : 'var(--pf-glass-border)',
+                              color: isSelected
+                                ? 'var(--pf-glass-chip-active-text)'
+                                : 'var(--pf-text)',
+                              boxShadow: isSelected ? '0 0 16px rgba(255, 158, 0, 0.16)' : 'none',
+                            }}
+                          >
+                            <PixelIcon id={mode.icon} size={15} />
+                            <span>{mode.name}</span>
+                            <span className="opacity-70 tabular-nums">
+                              {mode.defaultTimerKind === 'timer'
+                                ? `${mode.defaultDurationMinutes}м`
+                                : '∞'}
+                            </span>
+                          </button>
+                        );
+                      })}
+                      <PixelButton size="xs" variant="neutral" onClick={() => setModalOpen(true)}>
+                        + Новый режим
+                      </PixelButton>
+                    </div>
+                  )}
+
+                  {/* Segmented Kind Control + Duration Presets */}
+                  <div className="flex flex-wrap items-center justify-between gap-2">
+                    <div className="pf-glass-segmented">
+                      <button
+                        type="button"
+                        onClick={() => setTimerKind('timer')}
+                        className={`pf-glass-segmented-btn ${
+                          timerKind === 'timer' ? 'pf-glass-segmented-btn-active' : ''
+                        }`}
+                      >
+                        Таймер
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => setTimerKind('stopwatch')}
+                        className={`pf-glass-segmented-btn ${
+                          timerKind === 'stopwatch' ? 'pf-glass-segmented-btn-active' : ''
+                        }`}
+                      >
+                        Секундомер
+                      </button>
+                    </div>
+
+                    {timerKind === 'timer' ? (
+                      <div className="flex flex-wrap items-center gap-1.5">
+                        {[25, 45, 60].map((preset) => (
+                          <PixelButton
+                            key={preset}
+                            size="xs"
+                            variant={durationMinutes === preset ? 'secondary' : 'neutral'}
+                            onClick={() => setDurationMinutes(preset)}
+                          >
+                            {preset}м
+                          </PixelButton>
+                        ))}
+                        <input
+                          type="number"
+                          min={1}
+                          max={480}
+                          aria-label="Своя длительность в минутах"
+                          value={durationMinutes}
+                          onChange={(e) =>
+                            setDurationMinutes(Math.max(1, Number(e.target.value) || 1))
+                          }
+                          className="pixel-input w-14 px-2 py-1 text-center text-[13px] font-bold tabular-nums"
+                        />
+                      </div>
+                    ) : null}
+                  </div>
+
+                  <PixelButton
+                    variant="primary"
+                    className="w-full py-2.5 text-[15px]"
+                    disabled={!selectedMode}
+                    onClick={() => {
+                      if (selectedMode) {
+                        void controller.startSession(selectedMode, timerKind, durationMinutes);
+                      }
+                    }}
+                  >
+                    Начать фокус
+                  </PixelButton>
+                </div>
+              ) : (
+                <div className="space-y-2.5">
+                  <div className="grid grid-cols-1 gap-2 min-[440px]:grid-cols-3">
+                    {isFocusing ? (
+                      <PixelButton
+                        variant="secondary"
+                        onClick={() => void controller.pauseSession(activeSession.id, activeElapsed)}
+                      >
+                        Пауза
+                      </PixelButton>
+                    ) : (
+                      <PixelButton
+                        variant="primary"
+                        onClick={() => void controller.resumeSession(activeSession.id)}
+                      >
+                        Продолжить
+                      </PixelButton>
+                    )}
+
+                    <PixelButton
+                      variant="neutral"
+                      disabled={activeElapsed < 60}
+                      title={
+                        activeElapsed < 60
+                          ? 'Досрочное завершение засчитывается от 1 минуты'
+                          : 'Засчитать прошедшее время'
+                      }
+                      onClick={() =>
+                        void controller.finishSession(
+                          activeSession.id,
+                          activeElapsed,
+                          'completed_early',
+                        )
+                      }
+                    >
+                      Завершить
+                    </PixelButton>
+
+                    <PixelButton
+                      variant="danger"
+                      onClick={() => void controller.cancelSession(activeSession.id, activeElapsed)}
+                    >
+                      Отменить
+                    </PixelButton>
+                  </div>
+                  {activeElapsed < 60 ? (
+                    <div className="text-center text-[12px]" style={{ color: 'var(--pf-text-muted)' }}>
+                      Кнопка «Завершить» станет активна после 1 минуты фокуса.
+                    </div>
+                  ) : null}
+                </div>
+              )}
+            </div>
+          </PixelCard>
+
+          {/* Right Column (5 cols): Mascot Terrarium + 2 Compact Bento Widgets */}
+          <div className="flex flex-col justify-between gap-4 min-[820px]:col-span-5">
+            <MascotGlassShowcase
+              themeId={settings.themeId}
+              colorScheme={settings.colorScheme}
+              mascot={snapshot.state.mascot}
+              progress={mascotProgress}
+              mood={companion.mood}
+              microScene={companion.microScene}
+              isFocusing={isFocusing}
+              speechText={companion.speechText}
+              pokeTick={companion.pokeTick}
+              onPoke={companion.handlePoke}
+              onFeed={() => {
+                if (snapshot.state.mascot.treats < 1) return;
+                companion.handleFedAnimation();
+                void controller.feedMascot();
+              }}
+              onOpenWardrobe={() => setWardrobeOpen(true)}
+            />
+
+            <div className="grid grid-cols-2 gap-3">
+              <ActivitySparklineCard
+                dailyBars={stats.dailyBars}
+                last7DaysSec={stats.last7DaysSec}
+              />
+              <DisciplineMiniCard discipline={stats.discipline} />
+            </div>
+          </div>
+        </div>
+
+        {/* Bottom Compact 4-KPI Bento Strip */}
+        <FocusKpiStrip
+          stats={stats}
+          todaySessionsCount={todaySessionsCount}
+          antiDistractionEnabled={settings.antiDistractionEnabled}
+          isFocusing={isFocusing}
+          isPaused={isPaused}
+          syncStatus={snapshot.syncStatus}
+        />
+
+        <ModeFormModal
+          open={modalOpen}
+          editingMode={null}
+          onClose={() => setModalOpen(false)}
+          onSave={async (data) => {
+            const created = await controller.createMode(data);
+            setSelectedModeId(created.id);
+            setTimerKind(created.defaultTimerKind);
+            setDurationMinutes(created.defaultDurationMinutes);
+          }}
+        />
+
+        <MascotWardrobeModal
+          open={wardrobeOpen}
+          mascot={snapshot.state.mascot}
+          progress={mascotProgress}
+          mood={companion.mood}
+          onClose={() => setWardrobeOpen(false)}
+          onRename={controller.renameMascot}
+          onCustomize={controller.customizeMascot}
+        />
+      </div>
+    );
+  }
+
+  // Pixel Retro Layout (preserved intact)
   const mascotPanelNode = (
     <MascotPanel
       mascot={snapshot.state.mascot}
@@ -132,9 +426,7 @@ export const FocusView: React.FC<FocusViewProps> = ({ controller }) => {
     <PixelCard alt className="flex flex-col justify-between p-4 sm:p-5">
       <div>
         <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
-          <h3 className={isGlass ? 'text-[17px] font-semibold leading-snug' : 'text-[19px] font-bold leading-snug'}>
-            Ваши режимы
-          </h3>
+          <h3 className="text-[19px] font-bold leading-snug">Ваши режимы</h3>
           <PixelButton size="sm" variant="primary" onClick={() => setModalOpen(true)}>
             + Новый режим
           </PixelButton>
@@ -149,28 +441,11 @@ export const FocusView: React.FC<FocusViewProps> = ({ controller }) => {
                 type="button"
                 disabled={Boolean(activeSession)}
                 onClick={() => handleChooseMode(mode.id)}
-                className={
-                  isGlass
-                    ? 'pf-glass-btn inline-flex items-center gap-2 rounded-xl px-3 py-2 text-[13px] font-semibold leading-snug'
-                    : 'pixel-btn inline-flex items-center gap-2 px-3 py-2 text-[14px] font-bold leading-snug'
-                }
-                style={
-                  isGlass
-                    ? {
-                        background: isSelected
-                          ? 'linear-gradient(135deg, rgba(255, 158, 0, 0.24), rgba(255, 107, 0, 0.16))'
-                          : 'rgba(255, 255, 255, 0.05)',
-                        borderColor: isSelected
-                          ? 'rgba(255, 158, 0, 0.55)'
-                          : 'rgba(255, 255, 255, 0.10)',
-                        color: isSelected ? '#fff2cc' : 'var(--pf-text)',
-                        boxShadow: isSelected ? '0 0 18px rgba(255, 158, 0, 0.16)' : 'none',
-                      }
-                    : {
-                        backgroundColor: isSelected ? 'var(--pf-accent)' : 'var(--pf-surface)',
-                        color: isSelected ? 'var(--pf-accent-text)' : 'var(--pf-text)',
-                      }
-                }
+                className="pixel-btn inline-flex items-center gap-2 px-3 py-2 text-[14px] font-bold leading-snug"
+                style={{
+                  backgroundColor: isSelected ? 'var(--pf-accent)' : 'var(--pf-surface)',
+                  color: isSelected ? 'var(--pf-accent-text)' : 'var(--pf-text)',
+                }}
               >
                 <PixelIcon id={mode.icon} size={16} />
                 <span>{mode.name}</span>
@@ -186,22 +461,10 @@ export const FocusView: React.FC<FocusViewProps> = ({ controller }) => {
       </div>
 
       <div
-        className={`mt-4 pt-3 text-[13px] leading-relaxed ${isGlass ? 'border-t' : 'border-t-2 text-[14px]'}`}
+        className="mt-4 border-t-2 pt-3 text-[14px] leading-relaxed"
         style={{ borderColor: 'var(--pf-border)', color: 'var(--pf-text-muted)' }}
       >
         <div className="flex items-center gap-2">
-          {isGlass ? (
-            <span
-              className="inline-block h-2 w-2 shrink-0 rounded-full"
-              style={{
-                backgroundColor: settings.antiDistractionEnabled ? '#00f0ff' : '#64748b',
-                boxShadow: settings.antiDistractionEnabled
-                  ? '0 0 10px rgba(0, 240, 255, 0.8)'
-                  : 'none',
-              }}
-              aria-hidden="true"
-            />
-          ) : null}
           <span>
             Защита от отвлечений:{' '}
             <strong style={{ color: 'var(--pf-text)' }}>
@@ -219,10 +482,7 @@ export const FocusView: React.FC<FocusViewProps> = ({ controller }) => {
   );
 
   const timerCardNode = (
-    <PixelCard
-      active={isGlass && activeSession?.status === 'running'}
-      className="flex flex-col justify-between overflow-hidden"
-    >
+    <PixelCard className="flex flex-col justify-between overflow-hidden">
       <div className="pixel-card-header flex flex-wrap items-center justify-between gap-2 px-4 py-3">
         {activeSession ? (
           <div className="flex min-w-0 items-center gap-2">
@@ -238,9 +498,7 @@ export const FocusView: React.FC<FocusViewProps> = ({ controller }) => {
         )}
 
         {activeSession ? (
-          <PixelBadge
-            tone={activeSession.status === 'running' ? 'accent' : 'warning'}
-          >
+          <PixelBadge tone={activeSession.status === 'running' ? 'accent' : 'warning'}>
             {activeSession.status === 'running' ? 'Идёт фокус' : 'На паузе'}
           </PixelBadge>
         ) : (
@@ -249,28 +507,17 @@ export const FocusView: React.FC<FocusViewProps> = ({ controller }) => {
       </div>
 
       <div className="flex flex-1 flex-col justify-between p-4 sm:p-5">
-        {isGlass ? (
-          <GlassCircularTimer
-            clockText={formatClock(clockSec)}
-            progress={timerProgress}
-            isRunning={activeSession?.status === 'running'}
-            isPaused={activeSession?.status === 'paused'}
-            subtitle={timerSubtitle}
-            modeLabel={activeSession?.modeName ?? selectedMode?.name}
-          />
-        ) : (
-          <div className="my-5 text-center sm:my-7">
-            <div className="font-digits text-[36px] leading-none tracking-wider min-[500px]:text-[46px] lg:text-[56px]">
-              {formatClock(clockSec)}
-            </div>
-            <div
-              className="mt-3 text-[14px] font-semibold"
-              style={{ color: 'var(--pf-text-muted)' }}
-            >
-              {timerSubtitle}
-            </div>
+        <div className="my-5 text-center sm:my-7">
+          <div className="font-digits text-[36px] leading-none tracking-wider min-[500px]:text-[46px] lg:text-[56px]">
+            {formatClock(clockSec)}
           </div>
-        )}
+          <div
+            className="mt-3 text-[14px] font-semibold"
+            style={{ color: 'var(--pf-text-muted)' }}
+          >
+            {timerSubtitle}
+          </div>
+        </div>
 
         {!activeSession ? (
           <div className="space-y-3">
@@ -402,68 +649,35 @@ export const FocusView: React.FC<FocusViewProps> = ({ controller }) => {
           }}
         />
 
-        {isGlass ? (
-          modes.length === 0 && !activeSession ? (
-            <div className="grid grid-cols-1 gap-4 min-[760px]:grid-cols-[1.2fr_1fr]">
-              <PixelCard className="flex flex-col items-center justify-center p-6 text-center sm:p-8">
-                <h2 className="mb-2 text-[20px] font-bold leading-snug sm:text-[22px]">
-                  Добро пожаловать в PixelFocus!
-                </h2>
-                <p
-                  className="mx-auto mb-5 max-w-lg text-[14px] leading-relaxed"
-                  style={{ color: 'var(--pf-text-muted)' }}
-                >
-                  Здесь нет навязанных шаблонов. Создайте свои режимы для учёбы, кодинга или чтения —
-                  и запустите первую фокус-сессию.
-                </p>
-                <PixelButton variant="primary" onClick={() => setModalOpen(true)}>
-                  + Создать режим
-                </PixelButton>
-              </PixelCard>
-              {mascotPanelNode}
-            </div>
-          ) : (
-            <div className="grid grid-cols-1 gap-4 min-[760px]:grid-cols-[1.2fr_1fr]">
-              {timerCardNode}
-              <div className="flex flex-col gap-4">
-                {mascotPanelNode}
-                {modesPanelNode}
-              </div>
-            </div>
-          )
-        ) : (
-          <>
-            {mascotPanelNode}
+        {mascotPanelNode}
 
-            {modes.length === 0 && !activeSession ? (
-              <PixelCard className="p-6 text-center sm:p-8">
-                <h2 className="mb-2 text-[20px] font-bold leading-snug sm:text-[22px]">
-                  Добро пожаловать в PixelFocus!
-                </h2>
-                <p
-                  className="mx-auto mb-5 max-w-lg text-[15px] leading-relaxed"
-                  style={{ color: 'var(--pf-text-muted)' }}
-                >
-                  Здесь нет навязанных шаблонов. Создайте свои режимы для учёбы, кодинга или чтения —
-                  и запустите первую фокус-сессию.
-                </p>
-                <PixelButton variant="primary" onClick={() => setModalOpen(true)}>
-                  + Создать режим
-                </PixelButton>
-              </PixelCard>
-            ) : (
-              <div className="grid grid-cols-1 gap-4 min-[760px]:grid-cols-[1.25fr_1fr]">
-                {timerCardNode}
-                {modesPanelNode}
-              </div>
-            )}
-          </>
+        {modes.length === 0 && !activeSession ? (
+          <PixelCard className="p-6 text-center sm:p-8">
+            <h2 className="mb-2 text-[20px] font-bold leading-snug sm:text-[22px]">
+              Добро пожаловать в PixelFocus!
+            </h2>
+            <p
+              className="mx-auto mb-5 max-w-lg text-[15px] leading-relaxed"
+              style={{ color: 'var(--pf-text-muted)' }}
+            >
+              Здесь нет навязанных шаблонов. Создайте свои режимы для учёбы, кодинга или чтения —
+              и запустите первую фокус-сессию.
+            </p>
+            <PixelButton variant="primary" onClick={() => setModalOpen(true)}>
+              + Создать режим
+            </PixelButton>
+          </PixelCard>
+        ) : (
+          <div className="grid grid-cols-1 gap-4 min-[760px]:grid-cols-[1.25fr_1fr]">
+            {timerCardNode}
+            {modesPanelNode}
+          </div>
         )}
       </div>
 
       <PixelCard alt className="p-4 sm:p-5">
         <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
-          <h3 className={isGlass ? 'text-[17px] font-semibold leading-snug' : 'text-[19px] font-bold leading-snug'}>
+          <h3 className="text-[19px] font-bold leading-snug">
             Сегодняшний прогресс и быстрый старт
           </h3>
           <PixelBadge tone="secondary">
@@ -481,22 +695,11 @@ export const FocusView: React.FC<FocusViewProps> = ({ controller }) => {
           ].map((tile) => (
             <div
               key={tile.label}
-              className={
-                isGlass
-                  ? 'rounded-2xl border p-3'
-                  : 'border-2 p-2.5 sm:p-3'
-              }
-              style={
-                isGlass
-                  ? {
-                      borderColor: 'rgba(255, 255, 255, 0.08)',
-                      backgroundColor: 'rgba(255, 255, 255, 0.04)',
-                    }
-                  : {
-                      borderColor: 'var(--pf-border)',
-                      backgroundColor: 'var(--pf-surface)',
-                    }
-              }
+              className="border-2 p-2.5 sm:p-3"
+              style={{
+                borderColor: 'var(--pf-border)',
+                backgroundColor: 'var(--pf-surface)',
+              }}
             >
               <div
                 className="text-[12px] font-semibold"
@@ -511,7 +714,7 @@ export const FocusView: React.FC<FocusViewProps> = ({ controller }) => {
 
         {!activeSession && quickStartModes.length > 0 ? (
           <div
-            className={`mt-3 flex flex-wrap items-center gap-2 pt-3 ${isGlass ? 'border-t' : 'border-t-2'}`}
+            className="mt-3 flex flex-wrap items-center gap-2 border-t-2 pt-3"
             style={{ borderColor: 'var(--pf-border)' }}
           >
             <span className="text-[13px] font-semibold" style={{ color: 'var(--pf-text-muted)' }}>
@@ -540,7 +743,7 @@ export const FocusView: React.FC<FocusViewProps> = ({ controller }) => {
           </div>
         ) : activeSession ? (
           <div
-            className={`mt-3 pt-2.5 text-[13px] ${isGlass ? 'border-t' : 'border-t-2 text-[14px]'}`}
+            className="mt-3 border-t-2 pt-2.5 text-[14px]"
             style={{ borderColor: 'var(--pf-border)', color: 'var(--pf-text-muted)' }}
           >
             Идёт активная сессия «{activeSession.modeName}» — оставайтесь в потоке!

@@ -84,12 +84,18 @@ describe('PixelFocus Desktop UI', () => {
     delete window.pixelFocus;
   });
 
-  it('renders empty state welcoming card and lets user create a custom mode and start timer', async () => {
+  it('renders hero timer and Bento widgets even with 0 modes, lets user create a mode and start timer', async () => {
     window.location.hash = '#/main';
     render(<App />);
 
-    expect(screen.getByText('Добро пожаловать в PixelFocus!')).toBeTruthy();
-    expect(screen.getByText('Сегодняшний прогресс и быстрый старт')).toBeTruthy();
+    expect(screen.getByText('25:00')).toBeTruthy();
+    expect(screen.getByText('Готов к фокусу')).toBeTruthy();
+    expect(screen.getByText('Создайте свой первый режим для фокуса')).toBeTruthy();
+    expect(screen.getByText('Активность (7 дн.)')).toBeTruthy();
+    expect(screen.getByText('Дисциплина')).toBeTruthy();
+    expect(screen.getByText('Фокус сегодня')).toBeTruthy();
+    expect(screen.getByText('Серия дней')).toBeTruthy();
+
     const createButtons = screen.getAllByRole('button', { name: '+ Создать режим' });
     fireEvent.click(createButtons[0]);
 
@@ -100,11 +106,28 @@ describe('PixelFocus Desktop UI', () => {
     fireEvent.click(submitBtn);
 
     expect(await screen.findByText('Режим: Алгоритмы')).toBeTruthy();
-    const startBtn = screen.getByRole('button', { name: 'Запустить фокус-сессию' });
+    const startBtn = screen.getByRole('button', { name: 'Начать фокус' });
     fireEvent.click(startBtn);
 
     expect(await screen.findByText('Идёт фокус')).toBeTruthy();
     expect(screen.getByRole('button', { name: 'Пауза' })).toBeTruthy();
+  });
+
+  it('preserves pixel retro mode layout and controls when style is set to pixel', async () => {
+    window.location.hash = '#/main';
+    render(<App />);
+
+    fireEvent.click(screen.getByRole('button', { name: 'Переключить на пиксельный стиль' }));
+    expect(document.documentElement.dataset.style).toBe('pixel');
+    expect(screen.getByText('Добро пожаловать в PixelFocus!')).toBeTruthy();
+    expect(screen.getByText('Сегодняшний прогресс и быстрый старт')).toBeTruthy();
+
+    fireEvent.click(screen.getByRole('button', { name: '+ Создать режим' }));
+    fireEvent.change(screen.getByLabelText('Название режима'), { target: { value: 'Чтение' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Создать режим' }));
+
+    expect(await screen.findByText('Режим: Чтение')).toBeTruthy();
+    expect(screen.getByRole('button', { name: 'Запустить фокус-сессию' })).toBeTruthy();
   });
 
   it('switches to StatsView and renders Russian KPI cards without font-digits on Russian labels/values', () => {
@@ -123,13 +146,20 @@ describe('PixelFocus Desktop UI', () => {
     expect(screen.getByText('Календарь активности (12 недель)')).toBeTruthy();
   });
 
-  it('switches to SettingsView, displays v0.4.0, watcher status, style toggle, and Russian changelog entry', () => {
+  it('switches to SettingsView, displays v0.4.1, watcher status, light/dark & style toggles, and Russian changelog entry', () => {
     window.location.hash = '#/main';
     render(<App />);
 
     expect(document.documentElement.dataset.style).toBe('glass');
+    expect(document.documentElement.dataset.scheme).toBe('light');
+
+    fireEvent.click(screen.getByRole('button', { name: 'Включить тёмную тему' }));
+    expect(document.documentElement.dataset.scheme).toBe('dark');
+    fireEvent.click(screen.getByRole('button', { name: 'Включить светлую тему' }));
+    expect(document.documentElement.dataset.scheme).toBe('light');
+
     fireEvent.click(screen.getByRole('button', { name: 'Настройки' }));
-    expect(screen.getByText('v0.4.0')).toBeTruthy();
+    expect(screen.getByText('v0.4.1')).toBeTruthy();
     expect(screen.getByText('Стиль интерфейса')).toBeTruthy();
     expect(screen.getByText('Статус наблюдателя:')).toBeTruthy();
     expect(screen.getByText('Ожидание фокуса')).toBeTruthy();
@@ -138,11 +168,12 @@ describe('PixelFocus Desktop UI', () => {
       screen.getByText(/Режим разработки: автозапуск с Windows активируется автоматически/),
     ).toBeTruthy();
     expect(
-      screen.getByText(/Версия 0\.4\.0 \(2026-12-15\) — Современный Glassmorphism, плавный светящийся Огонёк и Bento-сетка/),
+      screen.getByText(/Версия 0\.4\.1 \(2026-12-15\) — Глубокий Bento Glassmorphism, боковая панель, светлое стекло и обновлённые сцены/),
     ).toBeTruthy();
 
     fireEvent.click(screen.getByRole('button', { name: /Пиксельный \(Ретро\)/i }));
     expect(document.documentElement.dataset.style).toBe('pixel');
+    fireEvent.click(screen.getByRole('button', { name: 'Настройки' }));
     fireEvent.click(screen.getByRole('button', { name: /Стекло \(Glassmorphism\)/i }));
     expect(document.documentElement.dataset.style).toBe('glass');
   });

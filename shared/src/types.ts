@@ -1,4 +1,4 @@
-export const APP_VERSION = '0.4.0';
+export const APP_VERSION = '0.4.1';
 
 export type ThemeId = 'new-year' | 'tropical-forest';
 export type ColorScheme = 'light' | 'dark';

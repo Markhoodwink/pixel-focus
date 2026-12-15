@@ -1,5 +1,11 @@
 import React, { useState } from 'react';
-import { computeActiveElapsedSec, computeRemainingSec } from '@pixel-focus/shared';
+import {
+  computeActiveElapsedSec,
+  computeRemainingSec,
+  SyncConnectionStatus,
+  ThemeId,
+} from '@pixel-focus/shared';
+import { GlassSidebarRail, MainTab } from '../components/GlassSidebarRail';
 import {
   PixelBadge,
   PixelButton,
@@ -13,8 +19,6 @@ import { ModesView } from './ModesView';
 import { SettingsView } from './SettingsView';
 import { StatsView } from './StatsView';
 
-type MainTab = 'focus' | 'stats' | 'modes' | 'settings';
-
 interface MainWindowViewProps {
   controller: ReturnType<typeof usePixelFocus>;
 }
@@ -25,6 +29,22 @@ const TABS: Array<{ id: MainTab; label: string }> = [
   { id: 'modes', label: 'Режимы' },
   { id: 'settings', label: 'Настройки' },
 ];
+
+const THEME_LABEL: Record<ThemeId, string> = {
+  'new-year': 'Новогодняя',
+  'tropical-forest': 'Тропический лес',
+};
+
+const SYNC_STRIP_META: Record<
+  SyncConnectionStatus,
+  { text: string; tone: 'success' | 'warning' | 'accent' | 'neutral'; pulse: boolean }
+> = {
+  connected: { text: 'Live', tone: 'success', pulse: true },
+  connecting: { text: 'Синхр…', tone: 'warning', pulse: false },
+  disconnected: { text: 'Офлайн', tone: 'neutral', pulse: false },
+  auth_error: { text: 'Ошибка 401', tone: 'accent', pulse: false },
+  error: { text: 'Нет связи', tone: 'warning', pulse: false },
+};
 
 export const MainWindowView: React.FC<MainWindowViewProps> = ({ controller }) => {
   const [activeTab, setActiveTab] = useState<MainTab>('focus');
@@ -39,44 +59,149 @@ export const MainWindowView: React.FC<MainWindowViewProps> = ({ controller }) =>
       : computeActiveElapsedSec(activeSession, nowMs)
     : null;
 
+  const isFocusing = activeSession?.status === 'running';
+
+  if (isGlass) {
+    const syncMeta = SYNC_STRIP_META[snapshot.syncStatus];
+    const nextThemeId: ThemeId =
+      settings.themeId === 'new-year' ? 'tropical-forest' : 'new-year';
+
+    return (
+      <div className="relative min-h-screen">
+        <div
+          className={`pf-ambient-mesh ${isFocusing ? 'pf-ambient-mesh-active' : ''}`}
+          aria-hidden="true"
+        />
+        <div className="pf-frost-noise" aria-hidden="true" />
+
+        <div className="relative z-10 mx-auto flex min-h-screen w-full max-w-[1160px] flex-col gap-3 p-3 min-[720px]:flex-row min-[720px]:gap-4 min-[720px]:p-4">
+          <GlassSidebarRail
+            activeTab={activeTab}
+            onSelectTab={setActiveTab}
+            colorScheme={settings.colorScheme}
+            onToggleColorScheme={() => void controller.toggleColorScheme()}
+            onSwitchToPixelStyle={() => void controller.updateSettings({ interfaceStyle: 'pixel' })}
+            isFocusing={isFocusing}
+          />
+
+          <div className="flex min-w-0 flex-1 flex-col gap-3.5">
+            {/* Compact Top Status Strip */}
+            <header className="glass-panel flex flex-wrap items-center justify-between gap-2.5 px-4 py-2.5">
+              <div className="flex min-w-0 items-center gap-2.5">
+                <span
+                  className="inline-block h-2.5 w-2.5 shrink-0 rounded-full"
+                  style={{
+                    background: 'linear-gradient(135deg, #fbbf24, #ff6b00)',
+                    boxShadow: isFocusing
+                      ? '0 0 14px rgba(255, 158, 0, 0.85)'
+                      : '0 0 8px rgba(255, 158, 0, 0.55)',
+                  }}
+                  aria-hidden="true"
+                />
+                <span
+                  className="text-modern shrink-0 text-[15px] font-bold tracking-tight"
+                  style={{ color: 'var(--pf-text)' }}
+                >
+                  PixelFocus
+                </span>
+
+                {activeSession && liveSeconds !== null ? (
+                  <button
+                    type="button"
+                    onClick={() => setActiveTab('focus')}
+                    className="inline-flex min-w-0 items-center gap-1.5 rounded-full border px-2.5 py-0.5 text-[12px] font-semibold transition-opacity hover:opacity-90"
+                    style={{
+                      background: 'var(--pf-glass-chip-active-bg)',
+                      borderColor: 'var(--pf-glass-chip-active-border)',
+                      color: 'var(--pf-glass-chip-active-text)',
+                    }}
+                    title="Перейти к активному таймеру"
+                  >
+                    <span
+                      className={`inline-block h-1.5 w-1.5 rounded-full ${isFocusing ? 'animate-pulse' : ''}`}
+                      style={{
+                        backgroundColor: isFocusing ? '#ff9e00' : '#f59e0b',
+                      }}
+                      aria-hidden="true"
+                    />
+                    <span className="max-w-[140px] truncate sm:max-w-[220px]">
+                      {activeSession.modeName}
+                    </span>
+                    <span className="tabular-nums font-bold">· {formatClock(liveSeconds)}</span>
+                  </button>
+                ) : null}
+              </div>
+
+              <div className="flex shrink-0 flex-wrap items-center gap-2">
+                <PixelBadge tone={syncMeta.tone}>
+                  <span
+                    className={`inline-block h-1.5 w-1.5 rounded-full ${syncMeta.pulse ? 'animate-pulse' : ''}`}
+                    style={{
+                      backgroundColor:
+                        syncMeta.tone === 'success'
+                          ? '#10b981'
+                          : syncMeta.tone === 'warning'
+                            ? '#f59e0b'
+                            : syncMeta.tone === 'accent'
+                              ? '#ef4444'
+                              : '#64748b',
+                    }}
+                    aria-hidden="true"
+                  />
+                  <span>{syncMeta.text}</span>
+                </PixelBadge>
+
+                <button
+                  type="button"
+                  onClick={() => void controller.updateSettings({ themeId: nextThemeId })}
+                  title="Переключить сцену оформления"
+                  className="inline-flex items-center gap-1.5 rounded-full border px-2.5 py-0.5 text-[12px] font-semibold transition-colors"
+                  style={{
+                    backgroundColor: 'var(--pf-glass-inset-bg)',
+                    borderColor: 'var(--pf-glass-border)',
+                    color: 'var(--pf-text-muted)',
+                  }}
+                >
+                  <span
+                    className="inline-block h-2 w-2 rounded-full"
+                    style={{
+                      background:
+                        settings.themeId === 'new-year'
+                          ? 'linear-gradient(135deg, #38bdf8, #818cf8)'
+                          : 'linear-gradient(135deg, #34d399, #f59e0b)',
+                    }}
+                    aria-hidden="true"
+                  />
+                  <span>{THEME_LABEL[settings.themeId]}</span>
+                </button>
+              </div>
+            </header>
+
+            <main className="flex flex-1 flex-col">
+              {activeTab === 'focus' ? <FocusView controller={controller} /> : null}
+              {activeTab === 'stats' ? <StatsView controller={controller} /> : null}
+              {activeTab === 'modes' ? <ModesView controller={controller} /> : null}
+              {activeTab === 'settings' ? <SettingsView controller={controller} /> : null}
+            </main>
+          </div>
+        </div>
+      </div>
+    );
+  }
+
   return (
     <div className="flex min-h-screen flex-col">
       <header
-        className={isGlass ? 'sticky top-0 z-30 border-b' : 'border-b-2'}
-        style={
-          isGlass
-            ? {
-                borderColor: 'rgba(255, 255, 255, 0.08)',
-                backgroundColor: 'rgba(10, 15, 36, 0.72)',
-                backdropFilter: 'blur(20px) saturate(140%)',
-                WebkitBackdropFilter: 'blur(20px) saturate(140%)',
-              }
-            : {
-                borderColor: 'var(--pf-border)',
-                backgroundColor: 'var(--pf-header-bg)',
-                boxShadow: 'inset 0 -2px 0 0 rgba(0, 0, 0, 0.06)',
-              }
-        }
+        className="border-b-2"
+        style={{
+          borderColor: 'var(--pf-border)',
+          backgroundColor: 'var(--pf-header-bg)',
+          boxShadow: 'inset 0 -2px 0 0 rgba(0, 0, 0, 0.06)',
+        }}
       >
         <div className="mx-auto flex w-full max-w-5xl flex-wrap items-center justify-between gap-x-3 gap-y-2.5 px-3 py-2.5 sm:px-5 sm:py-3">
           <div className="flex min-w-0 items-center gap-2.5">
-            {isGlass ? (
-              <span
-                className="inline-block h-2.5 w-2.5 shrink-0 rounded-full"
-                style={{
-                  background: 'linear-gradient(135deg, #ff9e00, #ff6b00)',
-                  boxShadow: '0 0 12px rgba(255, 158, 0, 0.75)',
-                }}
-                aria-hidden="true"
-              />
-            ) : null}
-            <span
-              className={
-                isGlass
-                  ? 'text-modern shrink-0 text-[16px] font-bold tracking-tight text-white'
-                  : 'font-digits shrink-0 text-[14px] sm:text-[15px]'
-              }
-            >
+            <span className="font-digits shrink-0 text-[14px] sm:text-[15px]">
               PixelFocus
             </span>
             {activeSession && liveSeconds !== null ? (
@@ -97,19 +222,7 @@ export const MainWindowView: React.FC<MainWindowViewProps> = ({ controller }) =>
           </div>
 
           <nav
-            className={
-              isGlass
-                ? 'grid w-full grid-cols-2 gap-1 rounded-2xl border p-1 min-[480px]:grid-cols-4 sm:order-2 sm:flex sm:w-auto sm:flex-wrap sm:items-center'
-                : 'grid w-full grid-cols-2 gap-1.5 min-[480px]:grid-cols-4 sm:order-2 sm:flex sm:w-auto sm:flex-wrap sm:items-center'
-            }
-            style={
-              isGlass
-                ? {
-                    borderColor: 'rgba(255, 255, 255, 0.08)',
-                    backgroundColor: 'rgba(255, 255, 255, 0.04)',
-                  }
-                : undefined
-            }
+            className="grid w-full grid-cols-2 gap-1.5 min-[480px]:grid-cols-4 sm:order-2 sm:flex sm:w-auto sm:flex-wrap sm:items-center"
             aria-label="Разделы"
           >
             {TABS.map((tab) => (
@@ -118,7 +231,7 @@ export const MainWindowView: React.FC<MainWindowViewProps> = ({ controller }) =>
                 size="sm"
                 variant={activeTab === tab.id ? 'primary' : 'neutral'}
                 onClick={() => setActiveTab(tab.id)}
-                className={isGlass && activeTab !== tab.id ? 'border-transparent bg-transparent whitespace-nowrap' : 'whitespace-nowrap'}
+                className="whitespace-nowrap"
               >
                 {tab.label}
               </PixelButton>
