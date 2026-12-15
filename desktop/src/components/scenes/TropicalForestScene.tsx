@@ -1,5 +1,6 @@
 import React, { useEffect, useRef } from 'react';
-import { SceneProps } from './NewYearScene';
+import { drawPixelFlame } from '../mascot/flameSprites';
+import { SceneMascotConfig, SceneProps } from './sceneTypes';
 
 interface Firefly {
   x: number;
@@ -18,8 +19,21 @@ export const TropicalForestScene: React.FC<SceneProps> = ({
   colorScheme,
   isActive,
   compact = false,
+  mascot,
 }) => {
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
+  const mascotRef = useRef<SceneMascotConfig | undefined>(mascot);
+  const jumpTicksRef = useRef(0);
+
+  useEffect(() => {
+    mascotRef.current = mascot;
+  }, [mascot]);
+
+  useEffect(() => {
+    if (mascot?.pokeTick) {
+      jumpTicksRef.current = 3;
+    }
+  }, [mascot?.pokeTick]);
 
   useEffect(() => {
     const canvas = canvasRef.current;
@@ -204,14 +218,64 @@ export const TropicalForestScene: React.FC<SceneProps> = ({
       ctx.fillStyle = '#bc6c25';
       ctx.fillRect(fx - 5, fy - 3, 10, 2);
 
-      // Multi-layered flickering flame
-      const flameH = isActive ? 8 + (tick % 4) : 5 + (tick % 2);
-      ctx.fillStyle = '#bc6c25';
-      ctx.fillRect(fx - 4, fy - 3 - flameH, 8, flameH);
-      ctx.fillStyle = '#dda15e';
-      ctx.fillRect(fx - 3, fy - 2 - Math.max(3, flameH - 2), 6, Math.max(3, flameH - 2));
-      ctx.fillStyle = '#fefae0';
-      ctx.fillRect(fx - 1, fy - 5, 2, 3);
+      // Find nearest visible firefly so mascot tracks it with its eyes
+      let nearestDx = 0;
+      let nearestDy = 0;
+      let bestDist = Infinity;
+      const fireflyPositions: Array<{ x: number; y: number; visible: boolean }> = [];
+      for (const ff of fireflies) {
+        const visible = (tick + Math.floor(ff.phase)) % 9 < 6 && (isDark || isActive);
+        const dy = Math.round(Math.sin(tick * 0.25 + ff.phase) * 1.5);
+        const dx = Math.round(Math.cos(tick * 0.18 + ff.phase) * 1);
+        const px = ff.x + dx;
+        const py = ff.y + dy;
+        fireflyPositions.push({ x: px, y: py, visible });
+        if (visible) {
+          const dist = Math.hypot(px - fx, py - (fy - 8));
+          if (dist < bestDist) {
+            bestDist = dist;
+            nearestDx = px - fx;
+            nearestDy = py - (fy - 8);
+          }
+        }
+      }
+
+      const eyeLookOffset: { x: -1 | 0 | 1; y: -1 | 0 | 1 } = {
+        x: nearestDx > 10 ? 1 : nearestDx < -10 ? -1 : 0,
+        y: nearestDy > 8 ? 1 : nearestDy < -8 ? -1 : 0,
+      };
+
+      const currentMascot = mascotRef.current;
+      if (currentMascot) {
+        const jumpOffsetPx = jumpTicksRef.current > 0 ? -2 : 0;
+        if (jumpTicksRef.current > 0) {
+          jumpTicksRef.current -= 1;
+        }
+        drawPixelFlame({
+          ctx,
+          anchorX: fx,
+          anchorY: fy - 1,
+          scale: 1,
+          tick,
+          stageId: currentMascot.stageId,
+          heatTier: currentMascot.heatTier,
+          flameColor: currentMascot.flameColor,
+          accessory: currentMascot.accessory,
+          mood: currentMascot.mood,
+          microScene: currentMascot.microScene,
+          eyeLookOffset,
+          jumpOffsetPx,
+        });
+      } else {
+        // Fallback flickering flame
+        const flameH = isActive ? 8 + (tick % 4) : 5 + (tick % 2);
+        ctx.fillStyle = '#bc6c25';
+        ctx.fillRect(fx - 4, fy - 3 - flameH, 8, flameH);
+        ctx.fillStyle = '#dda15e';
+        ctx.fillRect(fx - 3, fy - 2 - Math.max(3, flameH - 2), 6, Math.max(3, flameH - 2));
+        ctx.fillStyle = '#fefae0';
+        ctx.fillRect(fx - 1, fy - 5, 2, 3);
+      }
 
       // Rising campfire embers
       for (const ember of embers) {
@@ -236,13 +300,10 @@ export const TropicalForestScene: React.FC<SceneProps> = ({
       ctx.fillRect(width - 12, groundY - 4, 4, 2);
 
       // Warm bobbing fireflies
-      for (const ff of fireflies) {
-        const visible = (tick + Math.floor(ff.phase)) % 9 < 6;
-        if (visible && (isDark || isActive)) {
-          const dy = Math.round(Math.sin(tick * 0.25 + ff.phase) * 1.5);
-          const dx = Math.round(Math.cos(tick * 0.18 + ff.phase) * 1);
+      for (const ff of fireflyPositions) {
+        if (ff.visible) {
           ctx.fillStyle = isDark ? '#fefae0' : '#dda15e';
-          ctx.fillRect(ff.x + dx, ff.y + dy, 1, 1);
+          ctx.fillRect(ff.x, ff.y, 1, 1);
         }
       }
 

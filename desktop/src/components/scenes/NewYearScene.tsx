@@ -1,11 +1,6 @@
 import React, { useEffect, useRef } from 'react';
-import { ColorScheme } from '@pixel-focus/shared';
-
-export interface SceneProps {
-  colorScheme: ColorScheme;
-  isActive: boolean;
-  compact?: boolean;
-}
+import { drawPixelFlame } from '../mascot/flameSprites';
+import { SceneMascotConfig, SceneProps } from './sceneTypes';
 
 interface Snowflake {
   x: number;
@@ -13,6 +8,12 @@ interface Snowflake {
   speed: number;
   phase: number;
   size: 1 | 2;
+}
+
+interface SteamPuff {
+  x: number;
+  y: number;
+  life: number;
 }
 
 function drawPineSilhouette(
@@ -39,8 +40,21 @@ export const NewYearScene: React.FC<SceneProps> = ({
   colorScheme,
   isActive,
   compact = false,
+  mascot,
 }) => {
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
+  const mascotRef = useRef<SceneMascotConfig | undefined>(mascot);
+  const jumpTicksRef = useRef(0);
+
+  useEffect(() => {
+    mascotRef.current = mascot;
+  }, [mascot]);
+
+  useEffect(() => {
+    if (mascot?.pokeTick) {
+      jumpTicksRef.current = 3;
+    }
+  }, [mascot?.pokeTick]);
 
   useEffect(() => {
     const canvas = canvasRef.current;
@@ -66,6 +80,7 @@ export const NewYearScene: React.FC<SceneProps> = ({
       phase: idx * 0.8,
       size: idx % 5 === 0 ? 2 : 1,
     }));
+    const steamPuffs: SteamPuff[] = [];
 
     let tick = 0;
 
@@ -342,18 +357,70 @@ export const NewYearScene: React.FC<SceneProps> = ({
       ctx.fillStyle = '#f1faee';
       ctx.fillRect(tx + 6, ty - 3, 1, 4);
 
-      // Drifting multi-size snowflakes
+      // Living Pixel Flame Mascot warming by the lantern & cabin
+      const mx = compact ? 105 : 174;
+      const my = groundY + 1;
+      const currentMascot = mascotRef.current;
+      if (currentMascot) {
+        const jumpOffsetPx = jumpTicksRef.current > 0 ? -2 : 0;
+        if (jumpTicksRef.current > 0) {
+          jumpTicksRef.current -= 1;
+        }
+        drawPixelFlame({
+          ctx,
+          anchorX: mx,
+          anchorY: my,
+          scale: 1,
+          tick,
+          stageId: currentMascot.stageId,
+          heatTier: currentMascot.heatTier,
+          flameColor: currentMascot.flameColor,
+          accessory: currentMascot.accessory,
+          mood: currentMascot.mood,
+          microScene: currentMascot.microScene,
+          jumpOffsetPx,
+        });
+      }
+
+      // Drifting multi-size snowflakes (turn into pixel steam puffs above the flame!)
       for (const flake of flakes) {
         ctx.fillStyle = flake.size === 2 ? snowLight : snowMain;
         ctx.fillRect(Math.round(flake.x), Math.round(flake.y), flake.size, flake.size);
         flake.y += flake.speed * (isActive ? 1.2 : 0.8);
         flake.x += Math.sin(tick * 0.08 + flake.phase) * 0.22;
-        if (flake.y >= groundY + 3) {
+
+        if (
+          currentMascot &&
+          currentMascot.mood !== 'paused' &&
+          Math.abs(flake.x - mx) <= 9 &&
+          flake.y >= my - 17 &&
+          flake.y <= my - 3
+        ) {
+          if (steamPuffs.length < 10) {
+            steamPuffs.push({ x: flake.x, y: flake.y - 2, life: 6 });
+          }
+          flake.y = 0;
+          flake.x = (flake.x + 53) % width;
+        } else if (flake.y >= groundY + 3) {
           flake.y = 0;
           flake.x = (flake.x + 37) % width;
         }
         if (flake.x < 0) flake.x += width;
         if (flake.x >= width) flake.x -= width;
+      }
+
+      // Tiny pixel steam puffs from melted snowflakes
+      for (let i = steamPuffs.length - 1; i >= 0; i -= 1) {
+        const puff = steamPuffs[i];
+        ctx.fillStyle =
+          puff.life > 3 ? 'rgba(241, 250, 238, 0.8)' : 'rgba(241, 250, 238, 0.4)';
+        ctx.fillRect(Math.round(puff.x), Math.round(puff.y), puff.life > 3 ? 2 : 1, 1);
+        puff.y -= 0.45;
+        puff.x += tick % 2 === 0 ? 0.2 : -0.2;
+        puff.life -= 1;
+        if (puff.life <= 0) {
+          steamPuffs.splice(i, 1);
+        }
       }
 
       tick += 1;

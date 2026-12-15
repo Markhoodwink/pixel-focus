@@ -3,6 +3,7 @@ import path from 'node:path';
 import {
   applyMutations,
   createInitialSyncState,
+  normalizeMascotState,
   SyncMutation,
   SyncState,
 } from '@pixel-focus/shared';
@@ -43,6 +44,7 @@ export class JsonFileStore {
                 : fallback.settings.distractionRules,
             }
           : fallback.settings,
+        mascot: normalizeMascotState(parsed.mascot),
         updatedAt: typeof parsed.updatedAt === 'string' ? parsed.updatedAt : fallback.updatedAt,
         appliedMutationIds: Array.isArray(parsed.appliedMutationIds)
           ? parsed.appliedMutationIds

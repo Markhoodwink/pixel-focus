@@ -1,5 +1,11 @@
-import React from 'react';
-import { computeActiveElapsedSec, computeRemainingSec } from '@pixel-focus/shared';
+import React, { useMemo } from 'react';
+import {
+  computeActiveElapsedSec,
+  computeMascotProgress,
+  computeRemainingSec,
+  pickDistractionDialogue,
+} from '@pixel-focus/shared';
+import { PixelFlameCanvas } from '../components/mascot/PixelFlameCanvas';
 import { PixelIcon } from '../components/PixelIcons';
 import { PixelBadge, PixelButton, PixelCard } from '../components/PixelUI';
 import { usePixelFocus } from '../hooks/usePixelFocus';
@@ -7,6 +13,14 @@ import { formatClock } from '../utils/formatters';
 
 interface OverlayViewProps {
   controller: ReturnType<typeof usePixelFocus>;
+}
+
+function hashSeed(text: string): number {
+  let acc = 0;
+  for (let i = 0; i < text.length; i += 1) {
+    acc = (acc * 31 + text.charCodeAt(i)) | 0;
+  }
+  return Math.abs(acc);
 }
 
 export const OverlayView: React.FC<OverlayViewProps> = ({ controller }) => {
@@ -27,6 +41,28 @@ export const OverlayView: React.FC<OverlayViewProps> = ({ controller }) => {
 
   const isPreview = Boolean(activeAlert?.isPreview);
   const isBrowserTab = Boolean(activeAlert?.isBrowserTab);
+  const mascotProgress = useMemo(
+    () => computeMascotProgress(state, controller.nowMs),
+    [state, controller.nowMs],
+  );
+
+  const sarcasticLine = useMemo(() => {
+    const seed = hashSeed(
+      `${activeAlert?.sessionId ?? ''}:${activeAlert?.ruleId ?? ''}:${activeAlert?.windowTitle ?? ''}`,
+    );
+    return pickDistractionDialogue(
+      targetLabel,
+      activeAlert?.processName ?? '',
+      activeAlert?.windowTitle ?? '',
+      seed,
+    );
+  }, [
+    activeAlert?.sessionId,
+    activeAlert?.ruleId,
+    activeAlert?.windowTitle,
+    activeAlert?.processName,
+    targetLabel,
+  ]);
 
   return (
     <div
@@ -34,7 +70,7 @@ export const OverlayView: React.FC<OverlayViewProps> = ({ controller }) => {
       onMouseDown={(e) => e.stopPropagation()}
       onWheel={(e) => e.stopPropagation()}
     >
-      <PixelCard className="w-full max-w-[490px] overflow-hidden">
+      <PixelCard className="w-full max-w-[500px] overflow-hidden">
         <div className="pixel-card-header flex flex-wrap items-center justify-between gap-2 px-4 py-3">
           <PixelBadge tone={isPreview ? 'accent' : 'warning'}>
             {isPreview ? 'Тест шторки' : 'Анти-отвлечение'}
@@ -61,12 +97,47 @@ export const OverlayView: React.FC<OverlayViewProps> = ({ controller }) => {
             </span>
           </div>
 
-          <div className="space-y-1.5">
-            <h2 className="text-[19px] font-bold leading-snug sm:text-[20px]">
-              Эй! Идёт режим «{modeName}» — ты сейчас лезешь в {targetLabel}
+          <div
+            className="flex items-center gap-3 border-2 p-3"
+            style={{
+              borderColor: 'var(--pf-border)',
+              backgroundColor: 'var(--pf-bg-alt)',
+            }}
+          >
+            <div
+              className="shrink-0 border-2 p-1"
+              style={{
+                borderColor: 'var(--pf-border)',
+                backgroundColor: 'var(--pf-surface)',
+              }}
+            >
+              <PixelFlameCanvas
+                stageId={mascotProgress.stage.id}
+                heatTier={mascotProgress.heatTier.id}
+                flameColor={state.mascot.flameColor}
+                accessory={state.mascot.accessory}
+                mood={isPreview ? 'shivering' : 'glaring'}
+                width={56}
+                height={56}
+                scale={2}
+                ariaLabel={`Маскот ${state.mascot.name} недоволен отвлечением`}
+              />
+            </div>
+
+            <div className="min-w-0 flex-1 space-y-1">
+              <div className="text-[13px] font-bold" style={{ color: 'var(--pf-accent)' }}>
+                {state.mascot.name} ворчит:
+              </div>
+              <p className="text-[15px] font-bold leading-snug">{sarcasticLine}</p>
+            </div>
+          </div>
+
+          <div className="space-y-1">
+            <h2 className="text-[18px] font-bold leading-snug">
+              Идёт режим «{modeName}» — отвлечение: {targetLabel}
             </h2>
             <p
-              className="truncate text-[16px] leading-relaxed"
+              className="truncate text-[15px] leading-relaxed"
               style={{ color: 'var(--pf-text-muted)' }}
             >
               {activeAlert?.windowTitle ||

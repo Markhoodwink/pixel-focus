@@ -2,9 +2,11 @@ import React, { useEffect, useMemo, useState } from 'react';
 import {
   computeActiveElapsedSec,
   computeFocusStats,
+  computeMascotProgress,
   computeRemainingSec,
   TimerKind,
 } from '@pixel-focus/shared';
+import { PixelFlameCanvas } from '../components/mascot/PixelFlameCanvas';
 import { ModeFormModal } from '../components/ModeFormModal';
 import { PixelIcon } from '../components/PixelIcons';
 import {
@@ -52,6 +54,15 @@ export const PopoverView: React.FC<PopoverViewProps> = ({ controller }) => {
     () => computeFocusStats(sessions, distractionEvents, modes, new Date(nowMs)),
     [sessions, distractionEvents, modes, nowMs],
   );
+  const mascotProgress = useMemo(
+    () => computeMascotProgress(snapshot.state, nowMs),
+    [snapshot.state, nowMs],
+  );
+  const mascotMood = activeSession
+    ? activeSession.status === 'paused'
+      ? 'paused'
+      : 'focus'
+    : 'idle';
 
   const activeElapsed = activeSession ? computeActiveElapsedSec(activeSession, nowMs) : 0;
   const activeRemaining = activeSession ? computeRemainingSec(activeSession, nowMs) : null;
@@ -113,7 +124,45 @@ export const PopoverView: React.FC<PopoverViewProps> = ({ controller }) => {
           colorScheme={settings.colorScheme}
           isActive={activeSession?.status === 'running'}
           compact
+          mascot={{
+            name: snapshot.state.mascot.name,
+            stageId: mascotProgress.stage.id,
+            heatTier: mascotProgress.heatTier.id,
+            flameColor: snapshot.state.mascot.flameColor,
+            accessory: snapshot.state.mascot.accessory,
+            mood: mascotMood,
+            microScene: 'none',
+          }}
         />
+
+        <div
+          className="flex items-center justify-between gap-2 border-2 px-2.5 py-1.5"
+          style={{
+            borderColor: 'var(--pf-border)',
+            backgroundColor: 'var(--pf-bg-alt)',
+          }}
+        >
+          <div className="flex min-w-0 items-center gap-2">
+            <PixelFlameCanvas
+              stageId={mascotProgress.stage.id}
+              heatTier={mascotProgress.heatTier.id}
+              flameColor={snapshot.state.mascot.flameColor}
+              accessory={snapshot.state.mascot.accessory}
+              mood={mascotMood}
+              width={28}
+              height={28}
+              scale={1}
+            />
+            <span className="truncate text-[13px] font-bold">
+              {snapshot.state.mascot.name} · {mascotProgress.stage.label}
+            </span>
+          </div>
+          <PixelBadge tone={activeSession?.status === 'running' ? 'accent' : 'neutral'}>
+            {activeSession?.status === 'running'
+              ? mascotProgress.heatTier.label
+              : `Зефир: ${snapshot.state.mascot.treats}`}
+          </PixelBadge>
+        </div>
 
         {modes.length === 0 && !activeSession ? (
           <PixelCard className="p-3.5 text-center">

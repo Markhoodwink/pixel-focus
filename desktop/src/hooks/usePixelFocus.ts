@@ -7,6 +7,8 @@ import {
   DistractionRule,
   FocusMode,
   LocalDesktopConfig,
+  MascotAccessory,
+  MascotFlameColor,
   PixelIconId,
   SyncedSettings,
   SyncMutation,
@@ -329,6 +331,24 @@ export function usePixelFocus() {
     [updateSettings],
   );
 
+  const renameMascot = useCallback(
+    async (name: string) => {
+      await dispatchMutation('mascot:rename', { name });
+    },
+    [dispatchMutation],
+  );
+
+  const customizeMascot = useCallback(
+    async (patch: { flameColor?: MascotFlameColor; accessory?: MascotAccessory }) => {
+      await dispatchMutation('mascot:customize', patch);
+    },
+    [dispatchMutation],
+  );
+
+  const feedMascot = useCallback(async () => {
+    await dispatchMutation('mascot:feed', { fedAt: new Date().toISOString() });
+  }, [dispatchMutation]);
+
   return {
     snapshot,
     nowMs,
@@ -348,5 +368,8 @@ export function usePixelFocus() {
     windowAction,
     resolveDistraction,
     updateDistractionRules,
+    renameMascot,
+    customizeMascot,
+    feedMascot,
   };
 }

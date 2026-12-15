@@ -1,6 +1,11 @@
 import zlib from 'node:zlib';
 import { nativeImage, type NativeImage } from 'electron';
-import { ActiveSession, computeActiveElapsedSec, computeRemainingSec } from '@pixel-focus/shared';
+import {
+  ActiveSession,
+  computeActiveElapsedSec,
+  computeRemainingSec,
+  MascotFlameColor,
+} from '@pixel-focus/shared';
 
 export type TrayVisualState = 'idle' | 'running' | 'paused';
 
@@ -40,7 +45,7 @@ function encodePng16x16(rgba: Uint8Array): Buffer {
   const raw = Buffer.alloc(height * (1 + width * 4));
   for (let y = 0; y < height; y += 1) {
     const rowStart = y * (1 + width * 4);
-    raw[rowStart] = 0; // filter None
+    raw[rowStart] = 0;
     for (let x = 0; x < width; x += 1) {
       const srcIdx = (y * width + x) * 4;
       const dstIdx = rowStart + 1 + x * 4;
@@ -54,8 +59,8 @@ function encodePng16x16(rgba: Uint8Array): Buffer {
   const ihdr = Buffer.alloc(13);
   ihdr.writeUInt32BE(width, 0);
   ihdr.writeUInt32BE(height, 4);
-  ihdr[8] = 8; // bit depth
-  ihdr[9] = 6; // RGBA
+  ihdr[8] = 8;
+  ihdr[9] = 6;
   ihdr[10] = 0;
   ihdr[11] = 0;
   ihdr[12] = 0;
@@ -79,62 +84,189 @@ function parseHexRgba(hex: string): [number, number, number, number] {
   ];
 }
 
-// 16x16 pixel hourglass / badge sprite: '.' transparent, '#' border, 'F' fill, 'H' highlight
-const TRAY_SPRITE: string[] = [
-  '................',
-  '..############..',
-  '..#HHHHHHHHHH#..',
-  '..#FFFFFFFFFF#..',
-  '...#FFFFFFFF#...',
-  '....#FFFFFF#....',
-  '.....#FFFF#.....',
-  '......####......',
-  '......#FF#......',
-  '.....#FFFF#.....',
-  '....#FFFFFF#....',
-  '...#FFFFFFFF#...',
-  '..#FFHHHHHHFF#..',
-  '..#FFFFFFFFFF#..',
-  '..############..',
+// 16x16 burning pixel flame mascot sprite:
+// '.' transparent, '#' outline, 'O' outer flame, 'M' mid flame, 'C' bright core, 'E' eye
+const FLAME_RUNNING_SPRITE: string[] = [
+  '.......##.......',
+  '......#OO#......',
+  '.....#OOOO#.....',
+  '.....#OOMO#..#..',
+  '....#OOMMMO#....',
+  '....#OMMMMO#....',
+  '...#OMMCCMMO#...',
+  '..#OOMCCCCMOO#..',
+  '..#OMCCEECCMO#..',
+  '..#OMCCEECCMO#..',
+  '..#OMCCCCCCMO#..',
+  '..#OOMCCCCMOO#..',
+  '...#OOMMMMOO#...',
+  '....#OOOOOO#....',
+  '.....######.....',
   '................',
 ];
 
-const STATE_COLORS: Record<
-  TrayVisualState,
-  { border: string; fill: string; highlight: string }
-> = {
-  idle: { border: '#1d3557', fill: '#a8dadc', highlight: '#f1faee' },
-  running: { border: '#1d3557', fill: '#e63946', highlight: '#fefae0' },
-  paused: { border: '#283618', fill: '#dda15e', highlight: '#fefae0' },
+// 16x16 cozy resting / smoldering ember sprite for idle & paused
+const FLAME_EMBER_SPRITE: string[] = [
+  '................',
+  '................',
+  '.......#........',
+  '................',
+  '......####......',
+  '.....#OOOO#.....',
+  '....#OOMMOO#....',
+  '....#OMCCMO#....',
+  '...#OMCEECMO#...',
+  '...#OMCCCCMO#...',
+  '...#OOMMMMOO#...',
+  '....#OOOOOO#....',
+  '....########....',
+  '...##########...',
+  '................',
+  '................',
+];
+
+interface TrayFlamePalette {
+  outline: string;
+  outer: string;
+  mid: string;
+  core: string;
+  eye: string;
+}
+
+const RUNNING_PALETTES: Record<MascotFlameColor, TrayFlamePalette> = {
+  classic: {
+    outline: '#1d1b26',
+    outer: '#e63946',
+    mid: '#ff9f43',
+    core: '#fefae0',
+    eye: '#1d3557',
+  },
+  ice: {
+    outline: '#14243b',
+    outer: '#2b6cb0',
+    mid: '#63b3ed',
+    core: '#e6fffa',
+    eye: '#0f172a',
+  },
+  emerald: {
+    outline: '#11291e',
+    outer: '#1d6b4c',
+    mid: '#38b27b',
+    core: '#ecfdf5',
+    eye: '#0d261b',
+  },
+  neon: {
+    outline: '#1e1035',
+    outer: '#7b2cbf',
+    mid: '#e040fb',
+    core: '#fdf2ff',
+    eye: '#1f0c3d',
+  },
+  solar: {
+    outline: '#2b2009',
+    outer: '#d97706',
+    mid: '#fde047',
+    core: '#ffffff',
+    eye: '#1e293b',
+  },
 };
 
-const iconCache = new Map<TrayVisualState, NativeImage>();
+const IDLE_PALETTES: Record<MascotFlameColor, TrayFlamePalette> = {
+  classic: {
+    outline: '#262430',
+    outer: '#9b3c46',
+    mid: '#c97a3e',
+    core: '#e9d8a6',
+    eye: '#1d2d44',
+  },
+  ice: {
+    outline: '#1c2b3d',
+    outer: '#355c82',
+    mid: '#5d8eb8',
+    core: '#c5e2f2',
+    eye: '#102030',
+  },
+  emerald: {
+    outline: '#1a2e25',
+    outer: '#2a614b',
+    mid: '#4a8c6f',
+    core: '#b8e3cd',
+    eye: '#10261d',
+  },
+  neon: {
+    outline: '#271b3d',
+    outer: '#64388a',
+    mid: '#9f52b8',
+    core: '#e6c2f5',
+    eye: '#1f1038',
+  },
+  solar: {
+    outline: '#302818',
+    outer: '#9c6e26',
+    mid: '#c7a44a',
+    core: '#f5e8b8',
+    eye: '#262015',
+  },
+};
 
-export function getTrayIcon(state: TrayVisualState): NativeImage {
-  const cached = iconCache.get(state);
+const PAUSED_PALETTE: TrayFlamePalette = {
+  outline: '#283618',
+  outer: '#8c6239',
+  mid: '#dda15e',
+  core: '#fefae0',
+  eye: '#283618',
+};
+
+const iconCache = new Map<string, NativeImage>();
+
+export function renderTrayIconRgba(
+  state: TrayVisualState,
+  flameColor: MascotFlameColor = 'classic',
+): Uint8Array {
+  const sprite = state === 'running' ? FLAME_RUNNING_SPRITE : FLAME_EMBER_SPRITE;
+  const palette =
+    state === 'running'
+      ? (RUNNING_PALETTES[flameColor] ?? RUNNING_PALETTES.classic)
+      : state === 'paused'
+        ? PAUSED_PALETTE
+        : (IDLE_PALETTES[flameColor] ?? IDLE_PALETTES.classic);
+
+  const outline = parseHexRgba(palette.outline);
+  const outer = parseHexRgba(palette.outer);
+  const mid = parseHexRgba(palette.mid);
+  const core = parseHexRgba(palette.core);
+  const eye = parseHexRgba(palette.eye);
+  const rgba = new Uint8Array(16 * 16 * 4);
+
+  for (let y = 0; y < 16; y += 1) {
+    const row = sprite[y];
+    for (let x = 0; x < 16; x += 1) {
+      const ch = row[x];
+      const idx = (y * 16 + x) * 4;
+      if (ch === '#') rgba.set(outline, idx);
+      else if (ch === 'O') rgba.set(outer, idx);
+      else if (ch === 'M') rgba.set(mid, idx);
+      else if (ch === 'C') rgba.set(core, idx);
+      else if (ch === 'E') rgba.set(eye, idx);
+    }
+  }
+
+  return rgba;
+}
+
+export function getTrayIcon(
+  state: TrayVisualState,
+  flameColor: MascotFlameColor = 'classic',
+): NativeImage {
+  const cacheKey = `${state}:${flameColor}`;
+  const cached = iconCache.get(cacheKey);
   if (cached) {
     return cached;
   }
 
-  const palette = STATE_COLORS[state];
-  const border = parseHexRgba(palette.border);
-  const fill = parseHexRgba(palette.fill);
-  const highlight = parseHexRgba(palette.highlight);
-  const rgba = new Uint8Array(16 * 16 * 4);
-
-  for (let y = 0; y < 16; y += 1) {
-    const row = TRAY_SPRITE[y];
-    for (let x = 0; x < 16; x += 1) {
-      const ch = row[x];
-      const idx = (y * 16 + x) * 4;
-      if (ch === '#') rgba.set(border, idx);
-      else if (ch === 'F') rgba.set(fill, idx);
-      else if (ch === 'H') rgba.set(highlight, idx);
-    }
-  }
-
+  const rgba = renderTrayIconRgba(state, flameColor);
   const img = nativeImage.createFromBuffer(encodePng16x16(rgba));
-  iconCache.set(state, img);
+  iconCache.set(cacheKey, img);
   return img;
 }
 
@@ -154,7 +286,7 @@ export function formatTrayTooltip(
   nowMs = Date.now(),
 ): string {
   if (!activeSession) {
-    return 'PixelFocus — Режим покоя (минимум нагрузки)';
+    return 'PixelFocus — Режим покоя (0% нагрузки)';
   }
   const timeSec =
     activeSession.timerKind === 'timer'

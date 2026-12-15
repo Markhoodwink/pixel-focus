@@ -7,6 +7,7 @@ import {
   createDefaultLocalConfig,
   createInitialSyncState,
   LocalDesktopConfig,
+  normalizeMascotState,
   PublicSyncState,
   SyncMutation,
   SyncState,
@@ -74,6 +75,7 @@ export class LocalDesktopStore {
                       : fallbackState.settings.distractionRules,
                   }
                 : fallbackState.settings,
+              mascot: normalizeMascotState(parsed.state.mascot),
             }
           : fallbackState,
         pendingMutations: Array.isArray(parsed.pendingMutations)
@@ -154,6 +156,9 @@ export class LocalDesktopStore {
     const baseSyncState: SyncState = {
       ...remoteState,
       settings: remoteSettings,
+      mascot: remoteState.mascot
+        ? normalizeMascotState(remoteState.mascot)
+        : this.data.state.mascot,
       appliedMutationIds: this.data.state.appliedMutationIds.filter(
         (id) => !pendingIdSet.has(id),
       ),

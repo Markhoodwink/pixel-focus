@@ -29,7 +29,7 @@ let distractionController: DistractionController;
 let tray: Tray | null = null;
 let tickInterval: NodeJS.Timeout | null = null;
 
-let lastTrayState: TrayVisualState | null = null;
+let lastTrayKey: string | null = null;
 let lastTrayMenuKey = '';
 
 function buildSnapshot(): AppSnapshot {
@@ -74,7 +74,7 @@ function rebuildTrayMenu(): void {
   const active = store.getState().activeSession;
   const { autostart } = store.getLocalConfig();
   const statusLabel = !active
-    ? 'Режим покоя (минимум нагрузки)'
+    ? 'Режим покоя (0% нагрузки)'
     : active.status === 'running'
       ? `Фокус: ${active.modeName}`
       : `Пауза: ${active.modeName}`;
@@ -128,16 +128,19 @@ function rebuildTrayMenu(): void {
 
 function updateTrayPresentation(): void {
   if (!tray) return;
-  const active = store.getState().activeSession;
+  const state = store.getState();
+  const active = state.activeSession;
+  const flameColor = state.mascot.flameColor;
   const nextState: TrayVisualState = !active
     ? 'idle'
     : active.status === 'running'
       ? 'running'
       : 'paused';
 
-  if (nextState !== lastTrayState) {
-    tray.setImage(getTrayIcon(nextState));
-    lastTrayState = nextState;
+  const trayKey = `${nextState}:${flameColor}`;
+  if (trayKey !== lastTrayKey) {
+    tray.setImage(getTrayIcon(nextState, flameColor));
+    lastTrayKey = trayKey;
   }
   tray.setToolTip(formatTrayTooltip(active));
 }
@@ -299,7 +302,7 @@ if (!gotSingleInstanceLock) {
       () => broadcastSnapshotOnly(),
     );
 
-    tray = new Tray(getTrayIcon('idle'));
+    tray = new Tray(getTrayIcon('idle', store.getState().mascot.flameColor));
     tray.on('click', () => {
       if (tray) windowManager.togglePopover(tray);
     });

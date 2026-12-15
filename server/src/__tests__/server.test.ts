@@ -81,7 +81,7 @@ describe('PixelFocus sync server integration', () => {
       connectedClients: number;
     };
     expect(health.ok).toBe(true);
-    expect(APP_VERSION).toBe('0.2.2');
+    expect(APP_VERSION).toBe('0.3.0');
     expect(health.version).toBe(APP_VERSION);
 
     // 2. Protected state endpoint rejects missing or wrong token
@@ -237,5 +237,134 @@ describe('PixelFocus sync server integration', () => {
     const authOk = await waitForMessage(ws, (m) => m.type === 'auth:ok');
     expect(authOk.type).toBe('auth:ok');
     ws.close();
+  });
+
+  it('hydrates legacy v0.2.2 store.json without mascot and syncs mascot mutations persistently', async () => {
+    const storeFile = makeTempStorePath();
+    cleanupDirs.push(path.resolve(path.dirname(storeFile), '../..'));
+    fs.mkdirSync(path.dirname(storeFile), { recursive: true });
+    fs.writeFileSync(
+      storeFile,
+      JSON.stringify(
+        {
+          activeSession: null,
+          modes: [],
+          sessions: [],
+          distractionEvents: [],
+          settings: {
+            themeId: 'new-year',
+            colorScheme: 'light',
+            antiDistractionEnabled: true,
+            snoozeMinutes: 5,
+            minimizeOnReturn: true,
+            distractionRules: [],
+            updatedAt: '2026-12-14T10:00:00.000Z',
+          },
+          updatedAt: '2026-12-14T10:00:00.000Z',
+          appliedMutationIds: [],
+        },
+        null,
+        2,
+      ),
+      'utf8',
+    );
+
+    const server = createSyncServer({
+      port: 0,
+      host: '127.0.0.1',
+      syncToken: '',
+      nodeEnv: 'development',
+      dataFile: storeFile,
+    });
+    handles.push(server);
+    const bound = await server.listen();
+    const baseUrl = `http://127.0.0.1:${bound.port}`;
+
+    const initialRes = await fetch(`${baseUrl}/api/state`);
+    const initialState = (await initialRes.json()) as {
+      mascot: { name: string; flameColor: string; treats: number };
+    };
+    expect(initialState.mascot.name).toBe('Искорка');
+    expect(initialState.mascot.flameColor).toBe('classic');
+    expect(initialState.mascot.treats).toBe(0);
+
+    const mutations: SyncMutation[] = [
+      {
+        id: 'ms-1',
+        timestamp: '2026-12-15T10:00:00.000Z',
+        clientId: 'pc-1',
+        type: 'session:start',
+        payload: {
+          session: {
+            id: 'sess-ms-1',
+            modeId: 'm1',
+            modeName: 'Код',
+            modeIcon: 'code',
+            timerKind: 'timer',
+            targetDurationSec: 900,
+            status: 'running',
+            startedAt: '2026-12-15T10:00:00.000Z',
+            lastResumedAt: '2026-12-15T10:00:00.000Z',
+            accumulatedElapsedSec: 0,
+            resistedDistractions: 0,
+            snoozedDistractions: 0,
+          },
+        },
+      },
+      {
+        id: 'ms-2',
+        timestamp: '2026-12-15T10:15:00.000Z',
+        clientId: 'pc-1',
+        type: 'session:finish',
+        payload: {
+          sessionId: 'sess-ms-1',
+          endedAt: '2026-12-15T10:15:00.000Z',
+          elapsedSec: 900,
+          status: 'completed',
+        },
+      },
+      {
+        id: 'ms-3',
+        timestamp: '2026-12-15T10:16:00.000Z',
+        clientId: 'pc-1',
+        type: 'mascot:rename',
+        payload: { name: 'Феникс' },
+      },
+      {
+        id: 'ms-4',
+        timestamp: '2026-12-15T10:17:00.000Z',
+        clientId: 'pc-1',
+        type: 'mascot:customize',
+        payload: { accessory: 'scarf' },
+      },
+      {
+        id: 'ms-5',
+        timestamp: '2026-12-15T10:18:00.000Z',
+        clientId: 'pc-1',
+        type: 'mascot:feed',
+        payload: { fedAt: '2026-12-15T10:18:00.000Z' },
+      },
+    ];
+
+    const syncRes = await fetch(`${baseUrl}/api/sync/events`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ mutations }),
+    });
+    expect(syncRes.status).toBe(200);
+    const syncData = (await syncRes.json()) as {
+      state: {
+        mascot: {
+          name: string;
+          accessory: string;
+          treats: number;
+          totalFeeds: number;
+        };
+      };
+    };
+    expect(syncData.state.mascot.name).toBe('Феникс');
+    expect(syncData.state.mascot.accessory).toBe('scarf');
+    expect(syncData.state.mascot.treats).toBe(0);
+    expect(syncData.state.mascot.totalFeeds).toBe(1);
   });
 });

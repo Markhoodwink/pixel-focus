@@ -2,6 +2,74 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { cleanup, fireEvent, render, screen } from '@testing-library/react';
 import { App } from '../App';
 
+function createMockSnapshot(treats = 0) {
+  return {
+    state: {
+      activeSession: {
+        id: 's1',
+        modeId: 'm1',
+        modeName: 'Матан',
+        modeIcon: 'book' as const,
+        timerKind: 'timer' as const,
+        targetDurationSec: 1500,
+        status: 'running' as const,
+        startedAt: '2026-12-14T10:00:00.000Z',
+        lastResumedAt: '2026-12-14T10:00:00.000Z',
+        accumulatedElapsedSec: 0,
+        resistedDistractions: 0,
+        snoozedDistractions: 0,
+      },
+      modes: [],
+      sessions: [],
+      distractionEvents: [],
+      settings: {
+        themeId: 'new-year' as const,
+        colorScheme: 'light' as const,
+        antiDistractionEnabled: true,
+        snoozeMinutes: 5,
+        minimizeOnReturn: true,
+        distractionRules: [],
+        updatedAt: '2026-12-14T10:00:00.000Z',
+      },
+      mascot: {
+        name: 'Искорка',
+        flameColor: 'classic' as const,
+        accessory: 'none' as const,
+        treats,
+        totalFeeds: 0,
+        lastFedAt: null,
+        totalXp: 0,
+      },
+      updatedAt: '2026-12-14T10:00:00.000Z',
+    },
+    localConfig: {
+      serverUrl: 'https://focus.mark-kun.ru',
+      syncToken: '',
+      autostart: false,
+      popoverPinned: false,
+    },
+    syncStatus: 'disconnected' as const,
+    syncError: null,
+    pendingCount: 0,
+    clientId: 'test',
+    activeAlert: {
+      sessionId: 's1',
+      modeName: 'Матан',
+      ruleId: 'r1',
+      ruleLabel: 'Telegram',
+      processName: 'Telegram.exe',
+      windowTitle: 'Telegram',
+      hwnd: 123,
+      isBrowserTab: false,
+      snoozeMinutes: 5,
+    },
+    watcherStatus: {
+      state: 'active' as const,
+      error: null,
+    },
+  };
+}
+
 describe('PixelFocus Desktop UI', () => {
   beforeEach(() => {
     vi.spyOn(HTMLCanvasElement.prototype, 'getContext').mockReturnValue(null);
@@ -53,78 +121,89 @@ describe('PixelFocus Desktop UI', () => {
     expect(screen.getByText('Календарь активности (12 недель)')).toBeTruthy();
   });
 
-  it('switches to SettingsView and displays v0.2.2, watcher status, test button, and Russian changelog entry', () => {
+  it('switches to SettingsView and displays v0.3.0, watcher status, test button, and Russian changelog entry', () => {
     window.location.hash = '#/main';
     render(<App />);
 
     fireEvent.click(screen.getByRole('button', { name: 'Настройки' }));
-    expect(screen.getByText('v0.2.2')).toBeTruthy();
+    expect(screen.getByText('v0.3.0')).toBeTruthy();
     expect(screen.getByText('Статус наблюдателя:')).toBeTruthy();
     expect(screen.getByText('Ожидание фокуса')).toBeTruthy();
     expect(screen.getByRole('button', { name: 'Проверить шторку' })).toBeTruthy();
     expect(
-      screen.getByText(/Версия 0\.2\.2 \(2026-12-14\) — Умное закрытие вкладки, повторная блокировка и игровой режим покоя/),
+      screen.getByText(/Версия 0\.3\.0 \(2026-12-15\) — Живой пиксельный Огонёк, дерзкий коуч и огненный трей/),
     ).toBeTruthy();
+  });
+
+  it('renders FocusView mascot strip, handles poke/5-click spam/wardrobe rename, and feeds treats', async () => {
+    window.location.hash = '#/main';
+    render(<App />);
+
+    expect(screen.getByText('Искорка')).toBeTruthy();
+    expect(screen.getByText('Искра')).toBeTruthy();
+    expect(screen.getByRole('button', { name: 'Покормить (0)' })).toBeTruthy();
+
+    // 5 rapid pokes trigger tickle easter egg
+    const mascotBtn = screen.getByRole('button', { name: 'Огонёк Искорка' });
+    for (let i = 0; i < 5; i += 1) {
+      fireEvent.click(mascotBtn);
+    }
+    expect(
+      screen.getByRole('status').textContent,
+    ).toMatch(/кликер|список задач|искрами|печенька/i);
+
+    // Open wardrobe, rename mascot, verify locked/unlocked items
+    fireEvent.click(screen.getByRole('button', { name: 'Гардероб' }));
+    expect(screen.getByRole('dialog', { name: /Гардероб Огонька/i })).toBeTruthy();
+    const nameInput = screen.getByLabelText('Имя маскота');
+    fireEvent.change(nameInput, { target: { value: 'Уголёк' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Сохранить имя' }));
+    expect(await screen.findAllByText('Уголёк')).toHaveLength(2);
+    expect(screen.getByText(/Открывается: Завершите 3 фокус-сессии/)).toBeTruthy();
+    fireEvent.click(screen.getByRole('button', { name: 'Закрыть' }));
+  });
+
+  it('supports feeding treats in FocusView when treats > 0', async () => {
+    const dispatchMock = vi.fn().mockImplementation(async (mut) => ({
+      ...createMockSnapshot(),
+      state: {
+        ...createMockSnapshot().state,
+        mascot: {
+          name: 'Искорка',
+          flameColor: 'classic' as const,
+          accessory: 'none' as const,
+          treats: mut.type === 'mascot:feed' ? 1 : 2,
+          totalFeeds: mut.type === 'mascot:feed' ? 1 : 0,
+          lastFedAt: mut.type === 'mascot:feed' ? mut.timestamp : null,
+          totalXp: 15,
+        },
+      },
+    }));
+
+    window.pixelFocus = {
+      getSnapshot: vi.fn().mockResolvedValue(createMockSnapshot(2)),
+      dispatchMutation: dispatchMock,
+      updateLocalConfig: vi.fn(),
+      syncNow: vi.fn(),
+      windowAction: vi.fn(),
+      resolveDistraction: vi.fn(),
+      onSnapshotUpdated: () => () => undefined,
+      onDistractionAlert: () => () => undefined,
+    };
+
+    window.location.hash = '#/main';
+    render(<App />);
+    const feedBtn = await screen.findByRole('button', { name: 'Покормить (2)' });
+    fireEvent.click(feedBtn);
+    expect(dispatchMock).toHaveBeenCalledWith(
+      expect.objectContaining({ type: 'mascot:feed' }),
+    );
+    expect(await screen.findByRole('button', { name: 'Покормить (1)' })).toBeTruthy();
   });
 
   it('renders OverlayView for desktop apps with 3 actions and for browser tabs with Закрыть вкладку + Свернуть браузер', async () => {
     const resolveMock = vi.fn().mockResolvedValue(undefined);
-    const baseSnapshot = {
-      state: {
-        activeSession: {
-          id: 's1',
-          modeId: 'm1',
-          modeName: 'Матан',
-          modeIcon: 'book' as const,
-          timerKind: 'timer' as const,
-          targetDurationSec: 1500,
-          status: 'running' as const,
-          startedAt: '2026-12-14T10:00:00.000Z',
-          lastResumedAt: '2026-12-14T10:00:00.000Z',
-          accumulatedElapsedSec: 0,
-          resistedDistractions: 0,
-          snoozedDistractions: 0,
-        },
-        modes: [],
-        sessions: [],
-        distractionEvents: [],
-        settings: {
-          themeId: 'new-year' as const,
-          colorScheme: 'light' as const,
-          antiDistractionEnabled: true,
-          snoozeMinutes: 5,
-          minimizeOnReturn: true,
-          distractionRules: [],
-          updatedAt: '2026-12-14T10:00:00.000Z',
-        },
-        updatedAt: '2026-12-14T10:00:00.000Z',
-      },
-      localConfig: {
-        serverUrl: 'https://focus.mark-kun.ru',
-        syncToken: '',
-        autostart: false,
-        popoverPinned: false,
-      },
-      syncStatus: 'disconnected' as const,
-      syncError: null,
-      pendingCount: 0,
-      clientId: 'test',
-      activeAlert: {
-        sessionId: 's1',
-        modeName: 'Матан',
-        ruleId: 'r1',
-        ruleLabel: 'Telegram',
-        processName: 'Telegram.exe',
-        windowTitle: 'Telegram',
-        hwnd: 123,
-        isBrowserTab: false,
-        snoozeMinutes: 5,
-      },
-      watcherStatus: {
-        state: 'active' as const,
-        error: null,
-      },
-    };
+    const baseSnapshot = createMockSnapshot(0);
 
     window.pixelFocus = {
       getSnapshot: vi.fn().mockResolvedValue(baseSnapshot),
@@ -142,6 +221,7 @@ describe('PixelFocus Desktop UI', () => {
 
     expect(await screen.findByText('Матан')).toBeTruthy();
     expect(screen.getByText('Анти-отвлечение')).toBeTruthy();
+    expect(screen.getByText('Искорка ворчит:')).toBeTruthy();
     expect(screen.getByLabelText('Таймер фокуса')).toBeTruthy();
     const minAppBtn = screen.getByRole('button', { name: 'Свернуть окно' });
     fireEvent.click(minAppBtn);

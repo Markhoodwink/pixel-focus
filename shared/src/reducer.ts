@@ -1,3 +1,10 @@
+import { normalizeMascotState } from './defaults.js';
+import {
+  computeMascotUnlocks,
+  isAccessoryUnlocked,
+  isFlameColorUnlocked,
+} from './mascot.js';
+import { isCountableSession } from './stats.js';
 import {
   ActiveSession,
   FocusSession,
@@ -17,6 +24,7 @@ export function toPublicSyncState(state: SyncState): PublicSyncState {
     sessions: state.sessions,
     distractionEvents: state.distractionEvents,
     settings: state.settings,
+    mascot: normalizeMascotState(state.mascot),
     updatedAt: state.updatedAt,
   };
 }
@@ -214,12 +222,35 @@ export function applyMutation(
       const sessions = alreadyRecorded
         ? state.sessions
         : [completed, ...state.sessions].slice(0, MAX_STORED_SESSIONS);
+      let mascot = normalizeMascotState(state.mascot);
+      if (!alreadyRecorded) {
+        const isClean =
+          !completed.hadBrokenDistraction && completed.status !== 'broken';
+        const hasPriorCountable = state.sessions.some(isCountableSession);
+        let treatsEarned = 0;
+        if (completed.elapsedSec >= 2700 && isClean) {
+          treatsEarned = 2;
+        } else if (completed.elapsedSec >= 900) {
+          treatsEarned = 1;
+        } else if (!hasPriorCountable && completed.elapsedSec >= 60 && isClean) {
+          treatsEarned = 1;
+        }
+        const xpEarned =
+          Math.floor(completed.elapsedSec / 60) * 2 +
+          (isClean && completed.elapsedSec >= 60 ? 10 : 0);
+        mascot = {
+          ...mascot,
+          treats: mascot.treats + treatsEarned,
+          totalXp: mascot.totalXp + xpEarned,
+        };
+      }
       return {
         applied: true,
         state: {
           ...state,
           activeSession: null,
           sessions,
+          mascot,
           updatedAt: nextUpdatedAt,
           appliedMutationIds: nextIds,
         },
@@ -281,12 +312,30 @@ export function applyMutation(
             activeSession.snoozedDistractions + (evt.action === 'snoozed' ? 1 : 0),
         };
       }
+      let mascot = normalizeMascotState(state.mascot);
+      if (!alreadyExists && evt.action === 'resisted') {
+        let consecutiveResisted = 0;
+        for (const item of distractionEvents) {
+          if (item.action !== 'resisted') {
+            break;
+          }
+          consecutiveResisted += 1;
+        }
+        const bonusTreat =
+          consecutiveResisted > 0 && consecutiveResisted % 5 === 0 ? 1 : 0;
+        mascot = {
+          ...mascot,
+          treats: mascot.treats + bonusTreat,
+          totalXp: mascot.totalXp + 5,
+        };
+      }
       return {
         applied: true,
         state: {
           ...state,
           activeSession,
           distractionEvents,
+          mascot,
           updatedAt: nextUpdatedAt,
           appliedMutationIds: nextIds,
         },
@@ -308,6 +357,88 @@ export function applyMutation(
         state: {
           ...state,
           settings,
+          updatedAt: nextUpdatedAt,
+          appliedMutationIds: nextIds,
+        },
+      };
+    }
+
+    case 'mascot:rename': {
+      const currentMascot = normalizeMascotState(state.mascot);
+      const trimmed =
+        typeof mutation.payload.name === 'string'
+          ? mutation.payload.name.trim().slice(0, 24)
+          : '';
+      const mascot = trimmed.length > 0 ? { ...currentMascot, name: trimmed } : currentMascot;
+      return {
+        applied: true,
+        state: {
+          ...state,
+          mascot,
+          updatedAt: nextUpdatedAt,
+          appliedMutationIds: nextIds,
+        },
+      };
+    }
+
+    case 'mascot:customize': {
+      const currentMascot = normalizeMascotState(state.mascot);
+      const unlocks = computeMascotUnlocks(state.sessions, state.distractionEvents);
+      let nextColor = currentMascot.flameColor;
+      let nextAccessory = currentMascot.accessory;
+
+      if (
+        mutation.payload.flameColor &&
+        isFlameColorUnlocked(mutation.payload.flameColor, unlocks)
+      ) {
+        nextColor = mutation.payload.flameColor;
+      }
+      if (
+        mutation.payload.accessory &&
+        isAccessoryUnlocked(mutation.payload.accessory, unlocks)
+      ) {
+        nextAccessory = mutation.payload.accessory;
+      }
+
+      return {
+        applied: true,
+        state: {
+          ...state,
+          mascot: {
+            ...currentMascot,
+            flameColor: nextColor,
+            accessory: nextAccessory,
+          },
+          updatedAt: nextUpdatedAt,
+          appliedMutationIds: nextIds,
+        },
+      };
+    }
+
+    case 'mascot:feed': {
+      const currentMascot = normalizeMascotState(state.mascot);
+      if (currentMascot.treats < 1) {
+        return {
+          applied: true,
+          state: {
+            ...state,
+            mascot: currentMascot,
+            updatedAt: nextUpdatedAt,
+            appliedMutationIds: nextIds,
+          },
+        };
+      }
+      return {
+        applied: true,
+        state: {
+          ...state,
+          mascot: {
+            ...currentMascot,
+            treats: currentMascot.treats - 1,
+            totalFeeds: currentMascot.totalFeeds + 1,
+            lastFedAt: mutation.payload.fedAt || mutation.timestamp,
+            totalXp: currentMascot.totalXp + 15,
+          },
           updatedAt: nextUpdatedAt,
           appliedMutationIds: nextIds,
         },

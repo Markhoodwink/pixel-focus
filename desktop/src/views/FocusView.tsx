@@ -2,15 +2,19 @@ import React, { useEffect, useMemo, useState } from 'react';
 import {
   computeActiveElapsedSec,
   computeFocusStats,
+  computeMascotProgress,
   computeRemainingSec,
   isCountableSession,
   TimerKind,
   toLocalDateKey,
 } from '@pixel-focus/shared';
+import { MascotPanel } from '../components/mascot/MascotPanel';
+import { MascotWardrobeModal } from '../components/mascot/MascotWardrobeModal';
 import { ModeFormModal } from '../components/ModeFormModal';
 import { PixelIcon } from '../components/PixelIcons';
 import { PixelBadge, PixelButton, PixelCard } from '../components/PixelUI';
 import { PixelScene } from '../components/scenes/PixelScene';
+import { useMascotCompanion } from '../hooks/useMascotCompanion';
 import { usePixelFocus } from '../hooks/usePixelFocus';
 import { formatClock, formatDurationRu, pluralizeRu } from '../utils/formatters';
 
@@ -26,6 +30,13 @@ export const FocusView: React.FC<FocusViewProps> = ({ controller }) => {
   const [timerKind, setTimerKind] = useState<TimerKind>('timer');
   const [durationMinutes, setDurationMinutes] = useState<number>(25);
   const [modalOpen, setModalOpen] = useState(false);
+  const [wardrobeOpen, setWardrobeOpen] = useState(false);
+
+  const mascotProgress = useMemo(
+    () => computeMascotProgress(snapshot.state, nowMs),
+    [snapshot.state, nowMs],
+  );
+  const companion = useMascotCompanion(snapshot.state, mascotProgress.heatTier.id);
 
   useEffect(() => {
     if (modes.length === 0) {
@@ -91,6 +102,34 @@ export const FocusView: React.FC<FocusViewProps> = ({ controller }) => {
           themeId={settings.themeId}
           colorScheme={settings.colorScheme}
           isActive={activeSession?.status === 'running'}
+          mascot={{
+            name: snapshot.state.mascot.name,
+            stageId: mascotProgress.stage.id,
+            heatTier: mascotProgress.heatTier.id,
+            flameColor: snapshot.state.mascot.flameColor,
+            accessory: snapshot.state.mascot.accessory,
+            mood: companion.mood,
+            microScene: companion.microScene,
+            speechText: companion.speechText,
+            pokeTick: companion.pokeTick,
+            onPoke: companion.handlePoke,
+          }}
+        />
+
+        <MascotPanel
+          mascot={snapshot.state.mascot}
+          progress={mascotProgress}
+          mood={companion.mood}
+          microScene={companion.microScene}
+          isFocusing={activeSession?.status === 'running'}
+          speechText={companion.speechText}
+          onPoke={companion.handlePoke}
+          onFeed={() => {
+            if (snapshot.state.mascot.treats < 1) return;
+            companion.handleFedAnimation();
+            void controller.feedMascot();
+          }}
+          onOpenWardrobe={() => setWardrobeOpen(true)}
         />
 
         {modes.length === 0 && !activeSession ? (
@@ -436,6 +475,16 @@ export const FocusView: React.FC<FocusViewProps> = ({ controller }) => {
           setTimerKind(created.defaultTimerKind);
           setDurationMinutes(created.defaultDurationMinutes);
         }}
+      />
+
+      <MascotWardrobeModal
+        open={wardrobeOpen}
+        mascot={snapshot.state.mascot}
+        progress={mascotProgress}
+        mood={companion.mood}
+        onClose={() => setWardrobeOpen(false)}
+        onRename={controller.renameMascot}
+        onCustomize={controller.customizeMascot}
       />
     </div>
   );

@@ -99,4 +99,63 @@ describe('LocalDesktopStore', () => {
     expect(store.getState().settings.colorScheme).toBe('light');
     expect(store.getState().settings.distractionRules).toEqual(initialRules);
   });
+
+  it('hydrates legacy v0.2.2 local file without mascot and reconciles mascot mutations', () => {
+    const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'pixelfocus-localstore-legacy-'));
+    dirs.push(dir);
+    const file = path.join(dir, 'pixelfocus-store.json');
+
+    fs.writeFileSync(
+      file,
+      JSON.stringify({
+        clientId: 'win-legacy',
+        pendingMutations: [],
+        localConfig: {
+          serverUrl: 'https://focus.mark-kun.ru',
+          syncToken: '',
+          autostart: false,
+          popoverPinned: false,
+        },
+        state: {
+          activeSession: null,
+          modes: [],
+          sessions: [],
+          distractionEvents: [],
+          settings: {
+            themeId: 'new-year',
+            colorScheme: 'light',
+            antiDistractionEnabled: true,
+            snoozeMinutes: 5,
+            minimizeOnReturn: true,
+            distractionRules: [],
+            updatedAt: '2026-12-14T10:00:00.000Z',
+          },
+          updatedAt: '2026-12-14T10:00:00.000Z',
+          appliedMutationIds: [],
+        },
+      }),
+      'utf8',
+    );
+
+    const store = new LocalDesktopStore(file);
+    expect(store.getState().mascot.name).toBe('Искорка');
+    expect(store.getState().mascot.flameColor).toBe('classic');
+
+    store.enqueueAndApplyMutation({
+      id: 'ren-local',
+      timestamp: '2026-12-15T10:00:00.000Z',
+      clientId: 'win-legacy',
+      type: 'mascot:rename',
+      payload: { name: 'Светляк' },
+    });
+
+    const reloaded = new LocalDesktopStore(file);
+    expect(reloaded.getState().mascot.name).toBe('Светляк');
+
+    // Remote state lacking mascot keeps current mascot safely
+    const legacyRemote = { ...reloaded.getState() };
+    delete (legacyRemote as Partial<typeof legacyRemote>).mascot;
+    reloaded.reconcileRemoteState(legacyRemote, ['ren-local']);
+    expect(reloaded.getState().mascot.name).toBe('Светляк');
+  });
 });

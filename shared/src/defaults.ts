@@ -1,9 +1,80 @@
 import {
   DistractionRule,
   LocalDesktopConfig,
+  MascotAccessory,
+  MascotFlameColor,
+  MascotState,
   PixelIconId,
   SyncState,
 } from './types.js';
+
+export const DEFAULT_MASCOT_NAME = 'Искорка';
+
+const VALID_FLAME_COLORS = new Set<MascotFlameColor>([
+  'classic',
+  'ice',
+  'emerald',
+  'neon',
+  'solar',
+]);
+
+const VALID_ACCESSORIES = new Set<MascotAccessory>([
+  'none',
+  'glasses',
+  'headphones',
+  'scarf',
+  'crown',
+  'helmet',
+]);
+
+export function createDefaultMascotState(): MascotState {
+  return {
+    name: DEFAULT_MASCOT_NAME,
+    flameColor: 'classic',
+    accessory: 'none',
+    treats: 0,
+    totalFeeds: 0,
+    lastFedAt: null,
+    totalXp: 0,
+  };
+}
+
+function toNonNegativeInt(value: unknown, fallback = 0): number {
+  if (typeof value !== 'number' || !Number.isFinite(value)) {
+    return fallback;
+  }
+  return Math.max(0, Math.floor(value));
+}
+
+export function normalizeMascotState(raw?: Partial<MascotState> | null): MascotState {
+  const defaults = createDefaultMascotState();
+  if (!raw || typeof raw !== 'object') {
+    return defaults;
+  }
+
+  const trimmedName = typeof raw.name === 'string' ? raw.name.trim().slice(0, 24) : '';
+  const flameColor =
+    typeof raw.flameColor === 'string' &&
+    VALID_FLAME_COLORS.has(raw.flameColor as MascotFlameColor)
+      ? (raw.flameColor as MascotFlameColor)
+      : defaults.flameColor;
+  const accessory =
+    typeof raw.accessory === 'string' &&
+    VALID_ACCESSORIES.has(raw.accessory as MascotAccessory)
+      ? (raw.accessory as MascotAccessory)
+      : defaults.accessory;
+
+  return {
+    name: trimmedName.length > 0 ? trimmedName : defaults.name,
+    flameColor,
+    accessory,
+    treats: toNonNegativeInt(raw.treats, defaults.treats),
+    totalFeeds: toNonNegativeInt(raw.totalFeeds, defaults.totalFeeds),
+    lastFedAt:
+      typeof raw.lastFedAt === 'string' && raw.lastFedAt.length > 0 ? raw.lastFedAt : null,
+    totalXp: toNonNegativeInt(raw.totalXp, defaults.totalXp),
+  };
+}
 
 export const DEFAULT_SERVER_URL = 'https://focus.mark-kun.ru';
 
@@ -47,6 +118,7 @@ export function createInitialSyncState(nowIso = new Date().toISOString()): SyncS
       distractionRules: DEFAULT_DISTRACTION_RULES.map((rule) => ({ ...rule })),
       updatedAt: nowIso,
     },
+    mascot: createDefaultMascotState(),
     updatedAt: nowIso,
     appliedMutationIds: [],
   };
