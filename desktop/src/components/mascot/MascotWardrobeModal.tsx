@@ -9,7 +9,7 @@ import {
   MascotState,
 } from '@pixel-focus/shared';
 import { PixelBadge, PixelButton, PixelModal } from '../PixelUI';
-import { MascotMood } from './flameTypes';
+import { FLAME_PALETTES, MascotMood } from './flameTypes';
 import { PixelFlameCanvas } from './PixelFlameCanvas';
 
 interface MascotWardrobeModalProps {
@@ -68,10 +68,12 @@ export const MascotWardrobeModal: React.FC<MascotWardrobeModalProps> = ({
           }}
         >
           <div
-            className="shrink-0 border-2 p-1"
+            className="shrink-0 overflow-hidden border-2"
             style={{
               borderColor: 'var(--pf-border)',
-              backgroundColor: 'var(--pf-surface)',
+              background: `radial-gradient(circle at 50% 60%, ${
+                FLAME_PALETTES[mascot.flameColor]?.showcaseTint ?? FLAME_PALETTES.classic.showcaseTint
+              }, #181424 76%)`,
             }}
           >
             <PixelFlameCanvas
@@ -80,8 +82,8 @@ export const MascotWardrobeModal: React.FC<MascotWardrobeModalProps> = ({
               flameColor={mascot.flameColor}
               accessory={mascot.accessory}
               mood={mood === 'paused' ? 'idle' : mood}
-              width={72}
-              height={72}
+              width={84}
+              height={84}
               scale={3}
             />
           </div>

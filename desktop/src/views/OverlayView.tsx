@@ -5,6 +5,7 @@ import {
   computeRemainingSec,
   pickDistractionDialogue,
 } from '@pixel-focus/shared';
+import { FLAME_PALETTES } from '../components/mascot/flameTypes';
 import { PixelFlameCanvas } from '../components/mascot/PixelFlameCanvas';
 import { PixelIcon } from '../components/PixelIcons';
 import { PixelBadge, PixelButton, PixelCard } from '../components/PixelUI';
@@ -105,10 +106,13 @@ export const OverlayView: React.FC<OverlayViewProps> = ({ controller }) => {
             }}
           >
             <div
-              className="shrink-0 border-2 p-1"
+              className="shrink-0 overflow-hidden border-2"
               style={{
                 borderColor: 'var(--pf-border)',
-                backgroundColor: 'var(--pf-surface)',
+                background: `radial-gradient(circle at 50% 60%, ${
+                  FLAME_PALETTES[state.mascot.flameColor]?.showcaseTint ??
+                  FLAME_PALETTES.classic.showcaseTint
+                }, #181424 76%)`,
               }}
             >
               <PixelFlameCanvas
@@ -117,9 +121,9 @@ export const OverlayView: React.FC<OverlayViewProps> = ({ controller }) => {
                 flameColor={state.mascot.flameColor}
                 accessory={state.mascot.accessory}
                 mood={isPreview ? 'shivering' : 'glaring'}
-                width={56}
-                height={56}
-                scale={2}
+                width={96}
+                height={96}
+                scale={3}
                 ariaLabel={`Маскот ${state.mascot.name} недоволен отвлечением`}
               />
             </div>

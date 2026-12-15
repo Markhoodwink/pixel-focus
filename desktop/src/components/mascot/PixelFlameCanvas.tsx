@@ -18,6 +18,8 @@ interface PixelFlameCanvasProps {
   width?: number;
   height?: number;
   scale?: number;
+  showHalo?: boolean;
+  showGroundPool?: boolean;
   onClick?: () => void;
   ariaLabel?: string;
   className?: string;
@@ -30,9 +32,11 @@ export const PixelFlameCanvas: React.FC<PixelFlameCanvasProps> = ({
   accessory,
   mood,
   microScene = 'none',
-  width = 64,
-  height = 64,
-  scale = 2,
+  width = 84,
+  height = 84,
+  scale = 3,
+  showHalo = true,
+  showGroundPool = false,
   onClick,
   ariaLabel = 'Пиксельный маскот Огонёк',
   className = '',
@@ -66,7 +70,7 @@ export const PixelFlameCanvas: React.FC<PixelFlameCanvasProps> = ({
       drawPixelFlame({
         ctx,
         anchorX: Math.floor(width / 2),
-        anchorY: height - Math.max(4, scale * 2),
+        anchorY: height - Math.max(4, Math.round(scale * 2.5)),
         scale,
         tick,
         stageId,
@@ -76,6 +80,8 @@ export const PixelFlameCanvas: React.FC<PixelFlameCanvasProps> = ({
         mood,
         microScene,
         jumpOffsetPx: jumpRef.current,
+        showHalo,
+        showGroundPool,
       });
       tick += 1;
     };
@@ -125,7 +131,19 @@ export const PixelFlameCanvas: React.FC<PixelFlameCanvasProps> = ({
       stopLoop();
       document.removeEventListener('visibilitychange', handleVisibilityChange);
     };
-  }, [stageId, heatTier, flameColor, accessory, mood, microScene, width, height, scale]);
+  }, [
+    stageId,
+    heatTier,
+    flameColor,
+    accessory,
+    mood,
+    microScene,
+    width,
+    height,
+    scale,
+    showHalo,
+    showGroundPool,
+  ]);
 
   const handlePress = () => {
     if (!onClick) return;

@@ -19,6 +19,7 @@ import ru.markkun.pixelfocus.MainActivity
 import ru.markkun.pixelfocus.PixelFocusApplication
 import ru.markkun.pixelfocus.data.ActiveSession
 import ru.markkun.pixelfocus.data.Formatters
+import ru.markkun.pixelfocus.data.MascotProgression
 import ru.markkun.pixelfocus.data.StateReducer
 
 class FocusMonitorService : Service() {
@@ -139,11 +140,15 @@ class FocusMonitorService : Service() {
         }
 
         val appLabel = PermissionHelper.resolveAppLabel(this, foregroundPkg)
+        val mascotProgress = MascotProgression.computeMascotProgress(state, nowMs)
         overlayController.show(
             packageName = foregroundPkg,
             appLabel = appLabel,
             session = active,
             settings = state.settings,
+            mascot = state.mascot,
+            stageId = mascotProgress.stage.id,
+            heatTier = mascotProgress.heatTier.id,
         ) { action ->
             handleOverlayAction(foregroundPkg, appLabel, action, state.settings.snoozeMinutes)
         }

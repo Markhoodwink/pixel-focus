@@ -1,7 +1,7 @@
 import React from 'react';
 import { MascotProgressSummary, MascotState } from '@pixel-focus/shared';
 import { PixelBadge, PixelButton, PixelCard } from '../PixelUI';
-import { MascotMicroScene, MascotMood } from './flameTypes';
+import { FLAME_PALETTES, MascotMicroScene, MascotMood } from './flameTypes';
 import { PixelFlameCanvas } from './PixelFlameCanvas';
 
 interface MascotPanelProps {
@@ -31,15 +31,18 @@ export const MascotPanel: React.FC<MascotPanelProps> = ({
     ? `До «${progress.nextStage.label}» (${progress.nextStageHours} ч)`
     : 'Максимальная ступень';
 
+  const showcaseTint =
+    FLAME_PALETTES[mascot.flameColor]?.showcaseTint ?? FLAME_PALETTES.classic.showcaseTint;
+
   return (
     <PixelCard alt className="p-3 sm:p-4">
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div className="flex min-w-0 flex-1 items-center gap-3">
           <div
-            className="shrink-0 border-2 p-1"
+            className="shrink-0 overflow-hidden border-2"
             style={{
               borderColor: 'var(--pf-border)',
-              backgroundColor: 'var(--pf-surface)',
+              background: `radial-gradient(circle at 50% 60%, ${showcaseTint}, #181424 76%)`,
             }}
           >
             <PixelFlameCanvas
@@ -49,9 +52,9 @@ export const MascotPanel: React.FC<MascotPanelProps> = ({
               accessory={mascot.accessory}
               mood={mood}
               microScene={microScene}
-              width={54}
-              height={54}
-              scale={2}
+              width={80}
+              height={80}
+              scale={3}
               onClick={onPoke}
               ariaLabel={`Огонёк ${mascot.name}`}
             />

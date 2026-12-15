@@ -1,0 +1,325 @@
+package ru.markkun.pixelfocus.ui.components
+
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import androidx.compose.ui.window.Dialog
+import ru.markkun.pixelfocus.data.MascotProgressSummary
+import ru.markkun.pixelfocus.data.MascotProgression
+import ru.markkun.pixelfocus.data.MascotState
+import ru.markkun.pixelfocus.ui.theme.LocalPixelColors
+import ru.markkun.pixelfocus.ui.theme.PixelifyFontFamily
+
+@OptIn(ExperimentalLayoutApi::class)
+@Composable
+fun MascotWardrobeDialog(
+    mascot: MascotState,
+    progress: MascotProgressSummary,
+    mood: MascotMood,
+    onDismiss: () -> Unit,
+    onRename: (String) -> Unit,
+    onCustomize: (flameColor: String?, accessory: String?) -> Unit,
+) {
+    val c = LocalPixelColors.current
+    var nameDraft by remember(mascot.name) { mutableStateOf(mascot.name) }
+    var savedNotice by remember { mutableStateOf(false) }
+
+    Dialog(onDismissRequest = onDismiss) {
+        PixelCard(
+            modifier = Modifier
+                .fillMaxWidth()
+                .heightIn(max = 640.dp),
+        ) {
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Text(
+                    text = "Гардероб Огонька",
+                    color = c.text,
+                    fontFamily = PixelifyFontFamily,
+                    fontWeight = FontWeight.Bold,
+                    fontSize = 19.sp,
+                )
+                PixelButton(
+                    onClick = onDismiss,
+                    variant = PixelButtonVariant.NEUTRAL,
+                    minHeight = 36.dp,
+                ) {
+                    Text("Закрыть", fontFamily = PixelifyFontFamily, fontWeight = FontWeight.Bold, fontSize = 13.sp)
+                }
+            }
+
+            Spacer(Modifier.height(10.dp))
+
+            Column(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .verticalScroll(rememberScrollState()),
+                verticalArrangement = Arrangement.spacedBy(12.dp),
+            ) {
+                // Превью
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .background(c.bgAlt)
+                        .border(2.dp, c.border)
+                        .padding(10.dp),
+                    horizontalArrangement = Arrangement.spacedBy(12.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    MascotShowcaseFrame(
+                        flameColor = mascot.flameColor,
+                        sizeDp = 88.dp,
+                    ) {
+                        PixelFlameCanvas(
+                            stageId = progress.stage.id,
+                            heatTier = progress.heatTier.id,
+                            flameColor = mascot.flameColor,
+                            accessory = mascot.accessory,
+                            mood = if (mood == MascotMood.PAUSED) MascotMood.IDLE else mood,
+                        )
+                    }
+
+                    Column(
+                        modifier = Modifier.weight(1f),
+                        verticalArrangement = Arrangement.spacedBy(4.dp),
+                    ) {
+                        FlowRow(
+                            horizontalArrangement = Arrangement.spacedBy(6.dp),
+                            verticalArrangement = Arrangement.spacedBy(4.dp),
+                        ) {
+                            Text(
+                                text = mascot.name,
+                                color = c.text,
+                                fontFamily = PixelifyFontFamily,
+                                fontWeight = FontWeight.Bold,
+                                fontSize = 17.sp,
+                            )
+                            PixelBadge(text = progress.stage.label, tone = PixelBadgeTone.SECONDARY)
+                        }
+                        Text(
+                            text = progress.stage.description,
+                            color = c.textMuted,
+                            fontFamily = PixelifyFontFamily,
+                            fontSize = 13.sp,
+                        )
+                        Text(
+                            text = "Зефир: ${mascot.treats} · Кормлений: ${mascot.totalFeeds} · ${progress.effectiveXp} XP",
+                            color = c.textMuted,
+                            fontFamily = PixelifyFontFamily,
+                            fontWeight = FontWeight.Bold,
+                            fontSize = 12.sp,
+                        )
+                    }
+                }
+
+                // Имя маскота
+                Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                    Text(
+                        text = "Имя маскота",
+                        color = c.text,
+                        fontFamily = PixelifyFontFamily,
+                        fontWeight = FontWeight.Bold,
+                        fontSize = 15.sp,
+                    )
+                    PixelTextField(
+                        value = nameDraft,
+                        onValueChange = {
+                            if (it.length <= 24) {
+                                nameDraft = it
+                                savedNotice = false
+                            }
+                        },
+                        placeholder = "Искорка",
+                    )
+                    PixelButton(
+                        onClick = {
+                            val trimmed = nameDraft.trim()
+                            if (trimmed.isNotEmpty()) {
+                                onRename(trimmed)
+                                savedNotice = true
+                            }
+                        },
+                        variant = PixelButtonVariant.PRIMARY,
+                        modifier = Modifier.fillMaxWidth(),
+                    ) {
+                        Text("Сохранить имя", fontFamily = PixelifyFontFamily, fontWeight = FontWeight.Bold)
+                    }
+                    if (savedNotice) {
+                        Text(
+                            text = "Имя обновлено!",
+                            color = c.success,
+                            fontFamily = PixelifyFontFamily,
+                            fontWeight = FontWeight.Bold,
+                            fontSize = 13.sp,
+                        )
+                    }
+                }
+
+                // Цвет пламени
+                Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                    Text(
+                        text = "Цвет пламени",
+                        color = c.text,
+                        fontFamily = PixelifyFontFamily,
+                        fontWeight = FontWeight.Bold,
+                        fontSize = 15.sp,
+                    )
+                    for (item in MascotProgression.MASCOT_FLAME_COLORS) {
+                        val unlocked = progress.unlocks.colors[item.id] == true
+                        val selected = mascot.flameColor == item.id
+                        Column(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .background(if (selected) c.headerBg else c.surface)
+                                .border(2.dp, if (selected) c.accent else c.border)
+                                .clickable(enabled = unlocked) {
+                                    onCustomize(item.id, null)
+                                }
+                                .padding(10.dp),
+                        ) {
+                            Row(
+                                modifier = Modifier.fillMaxWidth(),
+                                horizontalArrangement = Arrangement.SpaceBetween,
+                                verticalAlignment = Alignment.CenterVertically,
+                            ) {
+                                Text(
+                                    text = item.label,
+                                    color = if (unlocked) c.text else c.textMuted,
+                                    fontFamily = PixelifyFontFamily,
+                                    fontWeight = FontWeight.Bold,
+                                    fontSize = 14.sp,
+                                )
+                                Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+                                    for (hex in item.swatches) {
+                                        Box(
+                                            modifier = Modifier
+                                                .size(14.dp)
+                                                .background(Color(hex))
+                                                .border(1.dp, c.border),
+                                        )
+                                    }
+                                }
+                            }
+                            Spacer(Modifier.height(3.dp))
+                            Text(
+                                text = when {
+                                    selected -> "Выбран сейчас"
+                                    unlocked -> "Открыт"
+                                    else -> "Открывается: ${item.requirement}"
+                                },
+                                color = c.textMuted,
+                                fontFamily = PixelifyFontFamily,
+                                fontSize = 12.sp,
+                            )
+                        }
+                    }
+                }
+
+                // Аксессуары
+                Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                    Text(
+                        text = "Аксессуары",
+                        color = c.text,
+                        fontFamily = PixelifyFontFamily,
+                        fontWeight = FontWeight.Bold,
+                        fontSize = 15.sp,
+                    )
+                    for (item in MascotProgression.MASCOT_ACCESSORIES) {
+                        val unlocked = progress.unlocks.accessories[item.id] == true
+                        val selected = mascot.accessory == item.id
+                        Column(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .background(if (selected) c.headerBg else c.surface)
+                                .border(2.dp, if (selected) c.accent else c.border)
+                                .clickable(enabled = unlocked) {
+                                    onCustomize(null, item.id)
+                                }
+                                .padding(10.dp),
+                        ) {
+                            Row(
+                                modifier = Modifier.fillMaxWidth(),
+                                horizontalArrangement = Arrangement.SpaceBetween,
+                                verticalAlignment = Alignment.CenterVertically,
+                            ) {
+                                Text(
+                                    text = item.label,
+                                    color = if (unlocked) c.text else c.textMuted,
+                                    fontFamily = PixelifyFontFamily,
+                                    fontWeight = FontWeight.Bold,
+                                    fontSize = 14.sp,
+                                )
+                                if (selected) {
+                                    PixelBadge(text = "Надето", tone = PixelBadgeTone.ACCENT)
+                                }
+                            }
+                            Spacer(Modifier.height(3.dp))
+                            Text(
+                                text = if (unlocked) "Доступно" else "Открывается: ${item.requirement}",
+                                color = c.textMuted,
+                                fontFamily = PixelifyFontFamily,
+                                fontSize = 12.sp,
+                            )
+                        }
+                    }
+                }
+
+                // Ступени эволюции
+                Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                    Text(
+                        text = "Ступени эволюции",
+                        color = c.text,
+                        fontFamily = PixelifyFontFamily,
+                        fontWeight = FontWeight.Bold,
+                        fontSize = 15.sp,
+                    )
+                    FlowRow(
+                        horizontalArrangement = Arrangement.spacedBy(6.dp),
+                        verticalArrangement = Arrangement.spacedBy(6.dp),
+                    ) {
+                        MascotProgression.MASCOT_STAGES.forEachIndexed { idx, stage ->
+                            val reached = idx <= progress.stageIndex
+                            PixelBadge(
+                                text = "${stage.label} (${stage.minHours}ч)",
+                                tone = when {
+                                    idx == progress.stageIndex -> PixelBadgeTone.ACCENT
+                                    reached -> PixelBadgeTone.SUCCESS
+                                    else -> PixelBadgeTone.NEUTRAL
+                                },
+                            )
+                        }
+                    }
+                }
+            }
+        }
+    }
+}

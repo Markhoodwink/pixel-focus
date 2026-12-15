@@ -188,6 +188,9 @@ fun PixelFocusApp(viewModel: MainViewModel = viewModel()) {
                         onFinishEarly = viewModel::finishSessionEarly,
                         onCancelSession = viewModel::cancelSession,
                         onOpenCreateMode = { showQuickCreateMode = true },
+                        onRenameMascot = viewModel::renameMascot,
+                        onCustomizeMascot = viewModel::customizeMascot,
+                        onFeedMascot = viewModel::feedMascot,
                         onGoToStats = {
                             navController.navigate("stats") {
                                 popUpTo(navController.graph.startDestinationId) { saveState = true }

@@ -32,6 +32,7 @@ function createFallbackSnapshot(): AppSnapshot {
     clientId: 'web-preview',
     activeAlert: null,
     watcherStatus: { state: 'idle', error: null },
+    isPackaged: false,
   };
 }
 

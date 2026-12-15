@@ -152,18 +152,18 @@ export const NewYearScene: React.FC<SceneProps> = ({
       ctx.fillStyle = farPineColor;
       ctx.fillRect(0, groundY - 8, width, 9);
       const farPines = compact
-        ? [8, 22, 40, 146, 162, 176]
-        : [12, 28, 46, 64, 152, 168, 246, 266, 286, 306];
+        ? [8, 22, 158, 174]
+        : [12, 28, 46, 266, 286, 306];
       farPines.forEach((px, idx) => {
         drawPineSilhouette(ctx!, px, groundY - 4, 8 + (idx % 3) * 3, farPineColor);
       });
 
-      // Midground snowdrifts and snow-dusted pine clusters
+      // Midground snowdrifts and snow-dusted pine clusters (cleared behind mascot clearing)
       ctx.fillStyle = midHillColor;
-      ctx.fillRect(0, groundY - 5, compact ? 58 : 112, 6);
-      ctx.fillRect(compact ? 120 : 210, groundY - 6, compact ? 64 : 110, 7);
+      ctx.fillRect(0, groundY - 5, compact ? 44 : 96, 6);
+      ctx.fillRect(compact ? 132 : 228, groundY - 6, compact ? 52 : 92, 7);
 
-      const midPines = compact ? [14, 30, 156, 170] : [20, 38, 56, 262, 282, 300];
+      const midPines = compact ? [10, 172] : [18, 36, 280, 300];
       midPines.forEach((px, idx) => {
         drawPineSilhouette(
           ctx!,
@@ -185,8 +185,8 @@ export const NewYearScene: React.FC<SceneProps> = ({
       ctx.fillStyle = snowShade;
       ctx.fillRect(0, groundY + (compact ? 6 : 9), width, 2);
 
-      // Cozy wooden cabin (centered-left in safe zone)
-      const cx = compact ? 38 : 88;
+      // Cozy wooden cabin (shifted left to open foreground clearing for the mascot)
+      const cx = compact ? 20 : 62;
       const cy = groundY - (compact ? 21 : 29);
       const cw = compact ? 34 : 44;
       const ch = compact ? 15 : 20;
@@ -269,16 +269,16 @@ export const NewYearScene: React.FC<SceneProps> = ({
       ctx.fillStyle = roofRed;
       ctx.fillRect(doorX + 3, doorY + 3, 1, 1);
 
-      // Cozy lantern post between cabin & tree
-      const lx = compact ? 94 : 158;
+      // Cozy lantern post between cabin & mascot clearing
+      const lx = compact ? 70 : 122;
       ctx.fillStyle = cabinTrim;
       ctx.fillRect(lx, groundY - (compact ? 10 : 14), 1, compact ? 10 : 14);
       ctx.fillRect(lx - 1, groundY - (compact ? 10 : 14), 3, 1);
       ctx.fillStyle = '#ffd166';
       ctx.fillRect(lx - 1, groundY - (compact ? 9 : 13), 3, 3);
 
-      // Fuller multi-tiered decorated Christmas tree (centered-right in safe zone)
-      const tx = compact ? 132 : 212;
+      // Fuller multi-tiered decorated Christmas tree (shifted right to frame mascot hero)
+      const tx = compact ? 148 : 242;
       const ty = groundY;
       ctx.fillStyle = snowShade;
       ctx.fillRect(tx - (compact ? 10 : 14), ty + 1, compact ? 20 : 28, 2);
@@ -357,11 +357,22 @@ export const NewYearScene: React.FC<SceneProps> = ({
       ctx.fillStyle = '#f1faee';
       ctx.fillRect(tx + 6, ty - 3, 1, 4);
 
-      // Living Pixel Flame Mascot warming by the lantern & cabin
-      const mx = compact ? 105 : 174;
-      const my = groundY + 1;
+      // Living Pixel Flame Mascot hero in foreground snow clearing (~42% of scene height)
+      const mx = compact ? 96 : 172;
+      const my = compact ? groundY + 5 : groundY + 8;
+      const mascotScale = compact ? 1 : 2;
       const currentMascot = mascotRef.current;
       if (currentMascot) {
+        // Subtle contrast rim behind mascot on bright light-mode snow
+        if (!isDark) {
+          ctx.fillStyle = 'rgba(29, 53, 87, 0.14)';
+          ctx.fillRect(
+            mx - (compact ? 11 : 22),
+            my - (compact ? 21 : 42),
+            compact ? 22 : 44,
+            compact ? 21 : 42,
+          );
+        }
         const jumpOffsetPx = jumpTicksRef.current > 0 ? -2 : 0;
         if (jumpTicksRef.current > 0) {
           jumpTicksRef.current -= 1;
@@ -370,7 +381,7 @@ export const NewYearScene: React.FC<SceneProps> = ({
           ctx,
           anchorX: mx,
           anchorY: my,
-          scale: 1,
+          scale: mascotScale,
           tick,
           stageId: currentMascot.stageId,
           heatTier: currentMascot.heatTier,
@@ -379,6 +390,8 @@ export const NewYearScene: React.FC<SceneProps> = ({
           mood: currentMascot.mood,
           microScene: currentMascot.microScene,
           jumpOffsetPx,
+          showHalo: true,
+          showGroundPool: true,
         });
       }
 
@@ -392,9 +405,9 @@ export const NewYearScene: React.FC<SceneProps> = ({
         if (
           currentMascot &&
           currentMascot.mood !== 'paused' &&
-          Math.abs(flake.x - mx) <= 9 &&
-          flake.y >= my - 17 &&
-          flake.y <= my - 3
+          Math.abs(flake.x - mx) <= (compact ? 10 : 18) &&
+          flake.y >= my - (compact ? 22 : 42) &&
+          flake.y <= my - (compact ? 4 : 8)
         ) {
           if (steamPuffs.length < 10) {
             steamPuffs.push({ x: flake.x, y: flake.y - 2, life: 6 });

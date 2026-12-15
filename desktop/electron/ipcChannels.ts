@@ -45,6 +45,7 @@ export interface AppSnapshot {
   clientId: string;
   activeAlert: DistractionAlert | null;
   watcherStatus: WatcherStatusInfo;
+  isPackaged?: boolean;
 }
 
 export type WindowAction =

@@ -1,6 +1,7 @@
 {
   "name": "@pixel-focus/desktop",
-  "version": "0.3.0",
+  "version": "0.3.1",
+  "author": "Markhoodwink",
   "description": "PixelFocus — настольное приложение трекинга фокуса с пиксельным треем и защитой от отвлечений",
   "main": "dist-electron/main.cjs",
   "scripts": {
@@ -41,6 +42,7 @@
   "build": {
     "appId": "ru.markkun.pixelfocus",
     "productName": "PixelFocus",
+    "electronVersion": "35.7.5",
     "directories": {
       "output": "release"
     },
@@ -50,6 +52,7 @@
       "package.json"
     ],
     "win": {
+      "signAndEditExecutable": false,
       "target": [
         "portable",
         "dir"

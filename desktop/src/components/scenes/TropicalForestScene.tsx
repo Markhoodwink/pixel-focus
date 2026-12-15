@@ -167,11 +167,11 @@ export const TropicalForestScene: React.FC<SceneProps> = ({
 
       const groundY = compact ? height - 12 : height - 16;
 
-      // Distant misty jungle canopy silhouettes
+      // Distant misty jungle canopy silhouettes (lowered behind center clearing so mascot pops)
       ctx.fillStyle = farCanopy;
-      ctx.fillRect(0, groundY - 12, compact ? 54 : 112, 12);
-      ctx.fillRect(compact ? 128 : 208, groundY - 14, compact ? 56 : 112, 14);
-      ctx.fillRect(compact ? 54 : 112, groundY - 7, compact ? 74 : 96, 7);
+      ctx.fillRect(0, groundY - 12, compact ? 48 : 104, 12);
+      ctx.fillRect(compact ? 136 : 216, groundY - 14, compact ? 48 : 104, 14);
+      ctx.fillRect(compact ? 48 : 104, groundY - 4, compact ? 88 : 112, 4);
 
       // Palms framing the clearing
       const sway = Math.round(Math.sin(tick / 6) * (isActive ? 1.5 : 0.8));
@@ -204,25 +204,26 @@ export const TropicalForestScene: React.FC<SceneProps> = ({
       ctx.fillStyle = groundDeep;
       ctx.fillRect(0, groundY + (compact ? 6 : 9), width, height - groundY);
 
-      // Cozy clearing campfire centered in view
+      // Cozy clearing campfire centered in foreground
       const fx = Math.floor(width / 2);
-      const fy = groundY + 1;
+      const fy = groundY + (compact ? 4 : 7);
 
       // Warm ground light pool
       ctx.fillStyle = isActive ? 'rgba(221, 161, 94, 0.35)' : 'rgba(221, 161, 94, 0.2)';
-      ctx.fillRect(fx - (compact ? 14 : 22), fy - 1, compact ? 28 : 44, 5);
+      ctx.fillRect(fx - (compact ? 14 : 26), fy - 1, compact ? 28 : 52, compact ? 4 : 6);
 
       // Campfire stones & crossed logs
       ctx.fillStyle = deepFoliage;
-      ctx.fillRect(fx - 9, fy - 2, 18, 3);
+      ctx.fillRect(fx - (compact ? 9 : 16), fy - 2, compact ? 18 : 32, 3);
       ctx.fillStyle = '#bc6c25';
-      ctx.fillRect(fx - 5, fy - 3, 10, 2);
+      ctx.fillRect(fx - (compact ? 5 : 10), fy - 3, compact ? 10 : 20, 2);
 
       // Find nearest visible firefly so mascot tracks it with its eyes
       let nearestDx = 0;
       let nearestDy = 0;
       let bestDist = Infinity;
       const fireflyPositions: Array<{ x: number; y: number; visible: boolean }> = [];
+      const eyeTargetY = fy - (compact ? 9 : 18);
       for (const ff of fireflies) {
         const visible = (tick + Math.floor(ff.phase)) % 9 < 6 && (isDark || isActive);
         const dy = Math.round(Math.sin(tick * 0.25 + ff.phase) * 1.5);
@@ -231,11 +232,11 @@ export const TropicalForestScene: React.FC<SceneProps> = ({
         const py = ff.y + dy;
         fireflyPositions.push({ x: px, y: py, visible });
         if (visible) {
-          const dist = Math.hypot(px - fx, py - (fy - 8));
+          const dist = Math.hypot(px - fx, py - eyeTargetY);
           if (dist < bestDist) {
             bestDist = dist;
             nearestDx = px - fx;
-            nearestDy = py - (fy - 8);
+            nearestDy = py - eyeTargetY;
           }
         }
       }
@@ -255,7 +256,7 @@ export const TropicalForestScene: React.FC<SceneProps> = ({
           ctx,
           anchorX: fx,
           anchorY: fy - 1,
-          scale: 1,
+          scale: compact ? 1 : 2,
           tick,
           stageId: currentMascot.stageId,
           heatTier: currentMascot.heatTier,
@@ -265,6 +266,8 @@ export const TropicalForestScene: React.FC<SceneProps> = ({
           microScene: currentMascot.microScene,
           eyeLookOffset,
           jumpOffsetPx,
+          showHalo: true,
+          showGroundPool: true,
         });
       } else {
         // Fallback flickering flame

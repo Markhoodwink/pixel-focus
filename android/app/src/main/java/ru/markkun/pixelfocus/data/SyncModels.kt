@@ -12,8 +12,9 @@ import kotlinx.serialization.json.buildJsonObject
 import kotlinx.serialization.json.encodeToJsonElement
 import kotlinx.serialization.json.put
 
-const val APP_VERSION = "0.2.0"
+const val APP_VERSION = "0.3.1"
 const val DEFAULT_SERVER_URL = "https://focus.mark-kun.ru"
+const val DEFAULT_MASCOT_NAME = "Искорка"
 
 val AppJson: Json = Json {
     ignoreUnknownKeys = true
@@ -99,12 +100,41 @@ data class SyncedSettings(
 )
 
 @Serializable
+data class MascotState(
+    val name: String = DEFAULT_MASCOT_NAME,
+    val flameColor: String = "classic",
+    val accessory: String = "none",
+    val treats: Int = 0,
+    val totalFeeds: Int = 0,
+    val lastFedAt: String? = null,
+    val totalXp: Int = 0,
+)
+
+private val VALID_FLAME_COLORS = setOf("classic", "ice", "emerald", "neon", "solar")
+private val VALID_ACCESSORIES = setOf("none", "glasses", "headphones", "scarf", "crown", "helmet")
+
+fun normalizeMascotState(raw: MascotState?): MascotState {
+    if (raw == null) return MascotState()
+    val trimmedName = raw.name.trim().take(24)
+    return MascotState(
+        name = trimmedName.ifEmpty { DEFAULT_MASCOT_NAME },
+        flameColor = if (raw.flameColor in VALID_FLAME_COLORS) raw.flameColor else "classic",
+        accessory = if (raw.accessory in VALID_ACCESSORIES) raw.accessory else "none",
+        treats = maxOf(0, raw.treats),
+        totalFeeds = maxOf(0, raw.totalFeeds),
+        lastFedAt = raw.lastFedAt?.takeIf { it.isNotBlank() },
+        totalXp = maxOf(0, raw.totalXp),
+    )
+}
+
+@Serializable
 data class PublicSyncState(
     val activeSession: ActiveSession? = null,
     val modes: List<FocusMode> = emptyList(),
     val sessions: List<FocusSession> = emptyList(),
     val distractionEvents: List<DistractionEvent> = emptyList(),
     val settings: SyncedSettings = SyncedSettings(),
+    val mascot: MascotState = MascotState(),
     val updatedAt: String = Instant.now().toString(),
 )
 
@@ -115,6 +145,7 @@ data class SyncState(
     val sessions: List<FocusSession> = emptyList(),
     val distractionEvents: List<DistractionEvent> = emptyList(),
     val settings: SyncedSettings = SyncedSettings(),
+    val mascot: MascotState = MascotState(),
     val updatedAt: String = Instant.now().toString(),
     val appliedMutationIds: List<String> = emptyList(),
 )
@@ -125,6 +156,7 @@ fun SyncState.toPublicSyncState(): PublicSyncState = PublicSyncState(
     sessions = sessions,
     distractionEvents = distractionEvents,
     settings = settings,
+    mascot = normalizeMascotState(mascot),
     updatedAt = updatedAt,
 )
 
@@ -134,6 +166,7 @@ fun PublicSyncState.toSyncState(appliedMutationIds: List<String> = emptyList()):
     sessions = sessions,
     distractionEvents = distractionEvents,
     settings = settings,
+    mascot = normalizeMascotState(mascot),
     updatedAt = updatedAt,
     appliedMutationIds = appliedMutationIds,
 )
@@ -232,6 +265,7 @@ fun createInitialSyncState(nowIso: String = Instant.now().toString()): SyncState
         distractionRules = defaultDistractionRules(),
         updatedAt = nowIso,
     ),
+    mascot = MascotState(),
     updatedAt = nowIso,
     appliedMutationIds = emptyList(),
 )
@@ -433,6 +467,53 @@ object SyncMutationFactory {
             if (distractionRules != null) {
                 put("distractionRules", AppJson.encodeToJsonElement(distractionRules))
             }
+        },
+    )
+
+    fun mascotRename(
+        id: String,
+        timestamp: String,
+        clientId: String,
+        name: String,
+    ): SyncMutation = SyncMutation(
+        id = id,
+        timestamp = timestamp,
+        clientId = clientId,
+        type = "mascot:rename",
+        payload = buildJsonObject {
+            put("name", name)
+        },
+    )
+
+    fun mascotCustomize(
+        id: String,
+        timestamp: String,
+        clientId: String,
+        flameColor: String? = null,
+        accessory: String? = null,
+    ): SyncMutation = SyncMutation(
+        id = id,
+        timestamp = timestamp,
+        clientId = clientId,
+        type = "mascot:customize",
+        payload = buildJsonObject {
+            if (flameColor != null) put("flameColor", flameColor)
+            if (accessory != null) put("accessory", accessory)
+        },
+    )
+
+    fun mascotFeed(
+        id: String,
+        timestamp: String,
+        clientId: String,
+        fedAt: String,
+    ): SyncMutation = SyncMutation(
+        id = id,
+        timestamp = timestamp,
+        clientId = clientId,
+        type = "mascot:feed",
+        payload = buildJsonObject {
+            put("fedAt", fedAt)
         },
     )
 

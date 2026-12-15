@@ -43,6 +43,7 @@ function buildSnapshot(): AppSnapshot {
     clientId: store.getClientId(),
     activeAlert: distractionController.getActiveAlert(),
     watcherStatus: watcher.getStatus(),
+    isPackaged: app.isPackaged,
   };
 }
 
@@ -57,6 +58,12 @@ function broadcastSnapshot(): void {
 
 function applyAutostartSetting(enabled: boolean): void {
   if (process.platform !== 'win32' && process.platform !== 'darwin') {
+    return;
+  }
+  if (!app.isPackaged) {
+    console.info(
+      `[PixelFocus] Режим разработки: автозапуск с Windows (${enabled ? 'вкл' : 'выкл'}) активируется только в собранном .exe.`,
+    );
     return;
   }
   try {
@@ -79,11 +86,15 @@ function rebuildTrayMenu(): void {
       ? `Фокус: ${active.modeName}`
       : `Пауза: ${active.modeName}`;
 
-  const menuKey = `${statusLabel}|${autostart}`;
+  const menuKey = `${statusLabel}|${autostart}|${app.isPackaged}`;
   if (menuKey === lastTrayMenuKey) {
     return;
   }
   lastTrayMenuKey = menuKey;
+
+  const autostartLabel = app.isPackaged
+    ? 'Автозапуск с Windows'
+    : 'Автозапуск с Windows (активируется в .exe)';
 
   const menu = Menu.buildFromTemplate([
     {
@@ -105,7 +116,7 @@ function rebuildTrayMenu(): void {
     },
     { type: 'separator' },
     {
-      label: 'Автозапуск с Windows',
+      label: autostartLabel,
       type: 'checkbox',
       checked: autostart,
       click: (item) => {

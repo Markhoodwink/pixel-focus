@@ -44,6 +44,11 @@ class SyncContractTest {
         assertNull(decoded.activeSession)
         assertEquals("new-year", decoded.settings.themeId)
         assertEquals(1, decoded.settings.distractionRules.size)
+        // Legacy v0.2.x JSON without mascot field decodes with safe default
+        assertEquals("Искорка", decoded.mascot.name)
+        assertEquals("classic", decoded.mascot.flameColor)
+        assertEquals("none", decoded.mascot.accessory)
+        assertEquals(0, decoded.mascot.treats)
 
         val partialSettings = SyncMutationFactory.settingsUpdate(
             id = "m-1",
@@ -55,6 +60,65 @@ class SyncContractTest {
         val encoded = AppJson.encodeToString(partialSettings)
         assertTrue(encoded.contains("\"colorScheme\":\"dark\""))
         assertTrue(!encoded.contains("distractionRules"))
+    }
+
+    @Test
+    fun `decodes mascot PublicSyncState and encodes mascot mutations matching shared contract`() {
+        val mascotJson = """
+            {
+              "activeSession": null,
+              "modes": [],
+              "sessions": [],
+              "distractionEvents": [],
+              "settings": {
+                "themeId": "tropical-forest",
+                "colorScheme": "dark",
+                "antiDistractionEnabled": true,
+                "snoozeMinutes": 5,
+                "minimizeOnReturn": true,
+                "distractionRules": [],
+                "updatedAt": "2026-12-15T10:00:00.000Z"
+              },
+              "mascot": {
+                "name": "Феникс",
+                "flameColor": "neon",
+                "accessory": "crown",
+                "treats": 3,
+                "totalFeeds": 2,
+                "lastFedAt": "2026-12-15T09:50:00.000Z",
+                "totalXp": 140
+              },
+              "updatedAt": "2026-12-15T10:00:00.000Z"
+            }
+        """.trimIndent()
+
+        val decoded = AppJson.decodeFromString<PublicSyncState>(mascotJson)
+        assertEquals("Феникс", decoded.mascot.name)
+        assertEquals("neon", decoded.mascot.flameColor)
+        assertEquals("crown", decoded.mascot.accessory)
+        assertEquals(3, decoded.mascot.treats)
+        assertEquals(2, decoded.mascot.totalFeeds)
+        assertEquals("2026-12-15T09:50:00.000Z", decoded.mascot.lastFedAt)
+        assertEquals(140, decoded.mascot.totalXp)
+
+        val renameJson = AppJson.encodeToString(
+            SyncMutationFactory.mascotRename("m-r", "2026-12-15T10:01:00.000Z", "android-1", "Уголёк"),
+        )
+        assertTrue(renameJson.contains("\"type\":\"mascot:rename\""))
+        assertTrue(renameJson.contains("\"name\":\"Уголёк\""))
+
+        val customizeJson = AppJson.encodeToString(
+            SyncMutationFactory.mascotCustomize("m-c", "2026-12-15T10:02:00.000Z", "android-1", flameColor = "ice"),
+        )
+        assertTrue(customizeJson.contains("\"type\":\"mascot:customize\""))
+        assertTrue(customizeJson.contains("\"flameColor\":\"ice\""))
+        assertTrue(!customizeJson.contains("accessory"))
+
+        val feedJson = AppJson.encodeToString(
+            SyncMutationFactory.mascotFeed("m-f", "2026-12-15T10:03:00.000Z", "android-1", "2026-12-15T10:03:00.000Z"),
+        )
+        assertTrue(feedJson.contains("\"type\":\"mascot:feed\""))
+        assertTrue(feedJson.contains("\"fedAt\":\"2026-12-15T10:03:00.000Z\""))
     }
 
     @Test

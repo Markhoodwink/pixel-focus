@@ -287,6 +287,44 @@ class PixelFocusRepository(private val appContext: Context) {
         updateSettings(colorScheme = next)
     }
 
+    fun renameMascot(name: String) {
+        val now = Instant.now().toString()
+        dispatchMutation(
+            SyncMutationFactory.mascotRename(
+                id = UUID.randomUUID().toString(),
+                timestamp = now,
+                clientId = _localConfig.value.clientId,
+                name = name,
+            ),
+        )
+    }
+
+    fun customizeMascot(flameColor: String? = null, accessory: String? = null) {
+        val now = Instant.now().toString()
+        dispatchMutation(
+            SyncMutationFactory.mascotCustomize(
+                id = UUID.randomUUID().toString(),
+                timestamp = now,
+                clientId = _localConfig.value.clientId,
+                flameColor = flameColor,
+                accessory = accessory,
+            ),
+        )
+    }
+
+    fun feedMascot() {
+        if (_state.value.mascot.treats < 1) return
+        val now = Instant.now().toString()
+        dispatchMutation(
+            SyncMutationFactory.mascotFeed(
+                id = UUID.randomUUID().toString(),
+                timestamp = now,
+                clientId = _localConfig.value.clientId,
+                fedAt = now,
+            ),
+        )
+    }
+
     fun updateSyncCredentials(serverUrl: String, syncToken: String) {
         val updated = store.updateLocalConfig {
             it.copy(serverUrl = serverUrl.trim(), syncToken = syncToken.trim())

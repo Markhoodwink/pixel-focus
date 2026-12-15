@@ -31,10 +31,19 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import java.time.LocalTime
+import kotlin.random.Random
+import kotlinx.coroutines.delay
 import ru.markkun.pixelfocus.data.FocusMode
 import ru.markkun.pixelfocus.data.Formatters
+import ru.markkun.pixelfocus.data.MascotDialogueCategory
+import ru.markkun.pixelfocus.data.MascotDialogues
 import ru.markkun.pixelfocus.data.StateReducer
 import ru.markkun.pixelfocus.ui.MainUiState
+import ru.markkun.pixelfocus.ui.components.MascotMicroScene
+import ru.markkun.pixelfocus.ui.components.MascotMood
+import ru.markkun.pixelfocus.ui.components.MascotPanel
+import ru.markkun.pixelfocus.ui.components.MascotWardrobeDialog
 import ru.markkun.pixelfocus.ui.components.PixelBadge
 import ru.markkun.pixelfocus.ui.components.PixelBadgeTone
 import ru.markkun.pixelfocus.ui.components.PixelButton
@@ -42,6 +51,7 @@ import ru.markkun.pixelfocus.ui.components.PixelButtonVariant
 import ru.markkun.pixelfocus.ui.components.PixelCard
 import ru.markkun.pixelfocus.ui.components.PixelIcon
 import ru.markkun.pixelfocus.ui.components.PixelSceneBanner
+import ru.markkun.pixelfocus.ui.components.SceneMascotConfig
 import ru.markkun.pixelfocus.ui.theme.LocalPixelColors
 import ru.markkun.pixelfocus.ui.theme.PixelifyFontFamily
 import ru.markkun.pixelfocus.ui.theme.PressStartFontFamily
@@ -56,15 +66,147 @@ fun FocusScreen(
     onFinishEarly: () -> Unit,
     onCancelSession: () -> Unit,
     onOpenCreateMode: () -> Unit,
+    onRenameMascot: (String) -> Unit,
+    onCustomizeMascot: (flameColor: String?, accessory: String?) -> Unit,
+    onFeedMascot: () -> Unit,
     onGoToStats: () -> Unit,
 ) {
     val c = LocalPixelColors.current
     val modes = uiState.syncState.modes
     val active = uiState.syncState.activeSession
+    val mascot = uiState.syncState.mascot
+    val mascotProgress = uiState.mascotProgress
 
     var selectedModeId by remember { mutableStateOf<String?>(null) }
     var draftTimerKind by remember { mutableStateOf("timer") }
     var draftMinutes by remember { mutableIntStateOf(25) }
+    var wardrobeOpen by remember { mutableStateOf(false) }
+
+    var speechText by remember { mutableStateOf<String?>(null) }
+    var speechToken by remember { mutableIntStateOf(0) }
+    var moodOverride by remember { mutableStateOf<MascotMood?>(null) }
+    var moodToken by remember { mutableIntStateOf(0) }
+    var microScene by remember { mutableStateOf(MascotMicroScene.NONE) }
+    var pokeTick by remember { mutableIntStateOf(0) }
+    var dialogueSeed by remember { mutableIntStateOf(0) }
+    val clickTimestamps = remember { mutableListOf<Long>() }
+
+    var prevSessionsCount by remember { mutableIntStateOf(uiState.syncState.sessions.size) }
+    var prevResistedCount by remember {
+        mutableIntStateOf(uiState.syncState.distractionEvents.count { it.action == "resisted" })
+    }
+
+    fun showBubble(text: String) {
+        speechText = text
+        speechToken += 1
+    }
+
+    fun triggerMood(mood: MascotMood) {
+        moodOverride = mood
+        moodToken += 1
+    }
+
+    LaunchedEffect(speechToken) {
+        if (speechToken > 0 && speechText != null) {
+            delay(4500L)
+            speechText = null
+        }
+    }
+
+    LaunchedEffect(moodToken) {
+        if (moodToken > 0 && moodOverride != null) {
+            delay(2600L)
+            moodOverride = null
+        }
+    }
+
+    LaunchedEffect(uiState.syncState.sessions.size) {
+        val count = uiState.syncState.sessions.size
+        if (count > prevSessionsCount) {
+            val latest = uiState.syncState.sessions.firstOrNull()
+            if (latest != null && latest.status != "cancelled" && latest.status != "broken") {
+                dialogueSeed += 1
+                triggerMood(MascotMood.CELEBRATING)
+                showBubble(MascotDialogues.pickMascotDialogue(MascotDialogueCategory.SESSION_COMPLETE, dialogueSeed))
+            }
+        }
+        prevSessionsCount = count
+    }
+
+    LaunchedEffect(uiState.syncState.distractionEvents) {
+        val resisted = uiState.syncState.distractionEvents.count { it.action == "resisted" }
+        if (resisted > prevResistedCount) {
+            dialogueSeed += 1
+            showBubble(MascotDialogues.pickMascotDialogue(MascotDialogueCategory.DISTRACTION_RESISTED, dialogueSeed))
+        }
+        prevResistedCount = resisted
+    }
+
+    val isRunning = active?.status == "running"
+    LaunchedEffect(isRunning) {
+        if (!isRunning) {
+            microScene = MascotMicroScene.NONE
+            return@LaunchedEffect
+        }
+        val candidates = listOf(
+            MascotMicroScene.BOOK,
+            MascotMicroScene.MARSHMALLOW,
+            MascotMicroScene.SPARK_CATCH,
+            MascotMicroScene.WINK,
+        )
+        while (true) {
+            delay(60_000L + Random.nextLong(60_000L))
+            microScene = candidates[Random.nextInt(candidates.size)]
+            delay(14_000L)
+            microScene = MascotMicroScene.NONE
+        }
+    }
+
+    val handlePoke: () -> Unit = {
+        val now = System.currentTimeMillis()
+        clickTimestamps.removeAll { now - it > 2200L }
+        clickTimestamps.add(now)
+        pokeTick += 1
+        dialogueSeed += 1
+
+        if (clickTimestamps.size >= 5) {
+            clickTimestamps.clear()
+            triggerMood(MascotMood.TICKLED)
+            showBubble(MascotDialogues.pickMascotDialogue(MascotDialogueCategory.POKE_SPAM, dialogueSeed))
+        } else if (isRunning) {
+            val cat = when (mascotProgress.heatTier.id) {
+                "hyperfocus" -> MascotDialogueCategory.FOCUS_HYPER
+                "steady" -> MascotDialogueCategory.FOCUS_STEADY
+                else -> MascotDialogueCategory.FOCUS_WARMUP
+            }
+            val line = if (dialogueSeed % 2 == 0) {
+                MascotDialogues.pickMascotDialogue(MascotDialogueCategory.POKE_SINGLE, dialogueSeed)
+            } else {
+                MascotDialogues.pickMascotDialogue(cat, dialogueSeed)
+            }
+            showBubble(line)
+        } else {
+            val timeCat = MascotDialogues.getTimeOfDayCategory(LocalTime.now().hour)
+            val line = if (dialogueSeed % 3 == 0) {
+                MascotDialogues.pickMascotDialogue(timeCat, dialogueSeed)
+            } else {
+                MascotDialogues.pickMascotDialogue(MascotDialogueCategory.POKE_SINGLE, dialogueSeed)
+            }
+            showBubble(line)
+        }
+    }
+
+    val baseMood = when {
+        active == null -> if (MascotDialogues.getTimeOfDayCategory(LocalTime.now().hour) == MascotDialogueCategory.NIGHT_TIME) {
+            MascotMood.SLEEPING
+        } else {
+            MascotMood.IDLE
+        }
+        active.status == "paused" -> MascotMood.PAUSED
+        else -> MascotMood.FOCUS
+    }
+    val effectiveMood = moodOverride ?: baseMood
+    val effectiveMicroScene = if (effectiveMood == MascotMood.FOCUS) microScene else MascotMicroScene.NONE
 
     val selectedMode = modes.find { it.id == selectedModeId } ?: modes.firstOrNull()
 
@@ -87,6 +229,38 @@ fun FocusScreen(
             themeId = uiState.syncState.settings.themeId,
             colorScheme = uiState.syncState.settings.colorScheme,
             isActive = active?.status == "running",
+            mascot = SceneMascotConfig(
+                name = mascot.name,
+                stageId = mascotProgress.stage.id,
+                heatTier = mascotProgress.heatTier.id,
+                flameColor = mascot.flameColor,
+                accessory = mascot.accessory,
+                mood = effectiveMood,
+                microScene = effectiveMicroScene,
+                speechText = speechText,
+                pokeTick = pokeTick,
+                onPoke = handlePoke,
+            ),
+        )
+
+        MascotPanel(
+            mascot = mascot,
+            progress = mascotProgress,
+            mood = effectiveMood,
+            microScene = effectiveMicroScene,
+            isFocusing = active?.status == "running",
+            speechText = speechText,
+            pokeTick = pokeTick,
+            onPoke = handlePoke,
+            onFeed = {
+                if (mascot.treats > 0) {
+                    dialogueSeed += 1
+                    triggerMood(MascotMood.EATING)
+                    showBubble(MascotDialogues.pickMascotDialogue(MascotDialogueCategory.FEED, dialogueSeed))
+                    onFeedMascot()
+                }
+            },
+            onOpenWardrobe = { wardrobeOpen = true },
         )
 
         if (active != null) {
@@ -422,6 +596,17 @@ fun FocusScreen(
                 )
             }
         }
+    }
+
+    if (wardrobeOpen) {
+        MascotWardrobeDialog(
+            mascot = mascot,
+            progress = mascotProgress,
+            mood = effectiveMood,
+            onDismiss = { wardrobeOpen = false },
+            onRename = onRenameMascot,
+            onCustomize = onCustomizeMascot,
+        )
     }
 }
 

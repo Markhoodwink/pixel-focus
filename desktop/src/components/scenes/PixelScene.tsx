@@ -26,7 +26,7 @@ export const PixelScene: React.FC<PixelSceneProps> = ({
 }) => {
   const SceneComponent = SCENE_REGISTRY[themeId] ?? NewYearScene;
   const mascotLeftPercent =
-    themeId === 'new-year' ? (compact ? '57%' : '54.4%') : '50%';
+    themeId === 'new-year' ? (compact ? '52.2%' : '53.8%') : '50%';
 
   return (
     <div className="relative">
@@ -43,11 +43,11 @@ export const PixelScene: React.FC<PixelSceneProps> = ({
           onClick={mascot.onPoke}
           aria-label={`Погладить или ткнуть маскота ${mascot.name}`}
           title={`Нажми на «${mascot.name}»`}
-          className="absolute bottom-2 z-10 -translate-x-1/2 cursor-pointer border-0 bg-transparent focus:outline-none"
+          className="absolute bottom-1 z-10 -translate-x-1/2 cursor-pointer border-0 bg-transparent focus:outline-none"
           style={{
             left: mascotLeftPercent,
-            width: compact ? 36 : 56,
-            height: compact ? 38 : 64,
+            width: compact ? 44 : 84,
+            height: compact ? 46 : 96,
           }}
         />
       ) : null}

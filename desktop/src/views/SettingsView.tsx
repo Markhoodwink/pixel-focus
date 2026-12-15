@@ -38,7 +38,7 @@ const MATCH_TARGET_LABEL: Record<DistractionMatchTarget, string> = {
 };
 
 export const SettingsView: React.FC<SettingsViewProps> = ({ controller }) => {
-  const { state, localConfig, syncStatus, syncError, pendingCount, watcherStatus } =
+  const { state, localConfig, syncStatus, syncError, pendingCount, watcherStatus, isPackaged } =
     controller.snapshot;
   const { settings } = state;
 
@@ -159,6 +159,11 @@ export const SettingsView: React.FC<SettingsViewProps> = ({ controller }) => {
             label="Автозапуск с Windows"
             description="Запускать PixelFocus автоматически в системном трее при входе в систему."
           />
+          {isPackaged === false ? (
+            <p className="mt-1.5 text-[13px] font-semibold" style={{ color: 'var(--pf-text-muted)' }}>
+              Режим разработки: автозапуск с Windows активируется автоматически после запуска из собранного .exe.
+            </p>
+          ) : null}
         </div>
       </PixelCard>
 

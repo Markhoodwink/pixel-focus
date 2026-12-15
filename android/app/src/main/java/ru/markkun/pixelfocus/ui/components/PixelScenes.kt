@@ -1,33 +1,66 @@
 package ru.markkun.pixelfocus.ui.components
 
 import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.background
 import androidx.compose.foundation.border
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.widthIn
+import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableStateListOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.drawscope.DrawScope
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.SpanStyle
+import androidx.compose.ui.text.buildAnnotatedString
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.withStyle
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import kotlin.math.abs
 import kotlin.math.cos
 import kotlin.math.floor
+import kotlin.math.hypot
 import kotlin.math.max
 import kotlin.math.roundToInt
 import kotlin.math.sin
 import kotlinx.coroutines.delay
-import kotlinx.coroutines.isActive
 import ru.markkun.pixelfocus.ui.theme.LocalPixelColors
+import ru.markkun.pixelfocus.ui.theme.PixelifyFontFamily
+
+data class SceneMascotConfig(
+    val name: String,
+    val stageId: String,
+    val heatTier: String,
+    val flameColor: String,
+    val accessory: String,
+    val mood: MascotMood,
+    val microScene: MascotMicroScene = MascotMicroScene.NONE,
+    val speechText: String? = null,
+    val pokeTick: Int = 0,
+    val onPoke: (() -> Unit)? = null,
+)
 
 private data class Flake(
     var x: Float,
@@ -35,6 +68,12 @@ private data class Flake(
     val speed: Float,
     val phase: Float,
     val size: Int,
+)
+
+private data class SteamPuff(
+    var x: Float,
+    var y: Float,
+    var life: Int,
 )
 
 private data class Ember(
@@ -92,22 +131,33 @@ fun PixelSceneBanner(
     themeId: String,
     colorScheme: String,
     isActive: Boolean,
+    mascot: SceneMascotConfig? = null,
     modifier: Modifier = Modifier,
 ) {
     val c = LocalPixelColors.current
     var tick by remember { mutableIntStateOf(0) }
+    var jumpTicks by remember { mutableIntStateOf(0) }
 
     LaunchedEffect(Unit) {
-        while (isActive) {
-            delay(120L)
+        while (true) {
+            delay(84L)
             tick += 1
+            if (jumpTicks > 0) {
+                jumpTicks -= 1
+            }
         }
     }
 
-    Box(
+    LaunchedEffect(mascot?.pokeTick) {
+        if ((mascot?.pokeTick ?: 0) > 0) {
+            jumpTicks = 3
+        }
+    }
+
+    BoxWithConstraints(
         modifier = modifier
             .fillMaxWidth()
-            .height(176.dp)
+            .height(186.dp)
             .padding(end = 3.dp, bottom = 3.dp)
             .drawBehind {
                 val s = 3.dp.toPx()
@@ -115,10 +165,68 @@ fun PixelSceneBanner(
             }
             .border(2.dp, c.border),
     ) {
+        val bannerWidth = maxWidth
         if (themeId == "tropical-forest") {
-            TropicalForestSceneCanvas(colorScheme = colorScheme, isActive = isActive, tick = tick)
+            TropicalForestSceneCanvas(
+                colorScheme = colorScheme,
+                isActive = isActive,
+                tick = tick,
+                mascot = mascot,
+                jumpOffsetUnits = if (jumpTicks > 0) -2 else 0,
+            )
         } else {
-            NewYearSceneCanvas(colorScheme = colorScheme, isActive = isActive, tick = tick)
+            NewYearSceneCanvas(
+                colorScheme = colorScheme,
+                isActive = isActive,
+                tick = tick,
+                mascot = mascot,
+                jumpOffsetUnits = if (jumpTicks > 0) -2 else 0,
+            )
+        }
+
+        if (mascot?.onPoke != null) {
+            val leftFraction = if (themeId == "tropical-forest") 0.50f else 0.538f
+            val hitW = 84.dp
+            val hitX = (bannerWidth * leftFraction) - (hitW / 2)
+            Box(
+                modifier = Modifier
+                    .align(Alignment.BottomStart)
+                    .offset(x = hitX, y = (-4).dp)
+                    .size(width = hitW, height = 96.dp)
+                    .semantics { contentDescription = "Погладить или ткнуть маскота ${mascot.name}" }
+                    .clickable(
+                        interactionSource = remember { MutableInteractionSource() },
+                        indication = null,
+                    ) {
+                        mascot.onPoke.invoke()
+                    },
+            )
+        }
+
+        if (!mascot?.speechText.isNullOrBlank()) {
+            Box(
+                modifier = Modifier
+                    .align(Alignment.TopCenter)
+                    .padding(top = 8.dp, start = 12.dp, end = 12.dp)
+                    .widthIn(max = 300.dp)
+                    .background(c.surface)
+                    .border(2.dp, c.border)
+                    .padding(horizontal = 10.dp, vertical = 6.dp),
+            ) {
+                Text(
+                    text = buildAnnotatedString {
+                        withStyle(SpanStyle(color = c.accent, fontWeight = FontWeight.Bold)) {
+                            append("${mascot?.name}: ")
+                        }
+                        append(mascot?.speechText.orEmpty())
+                    },
+                    color = c.text,
+                    fontFamily = PixelifyFontFamily,
+                    fontWeight = FontWeight.Bold,
+                    fontSize = 13.sp,
+                    textAlign = TextAlign.Center,
+                )
+            }
         }
     }
 }
@@ -128,6 +236,8 @@ private fun NewYearSceneCanvas(
     colorScheme: String,
     isActive: Boolean,
     tick: Int,
+    mascot: SceneMascotConfig?,
+    jumpOffsetUnits: Int,
 ) {
     val gridW = 320f
     val gridH = 80f
@@ -142,18 +252,42 @@ private fun NewYearSceneCanvas(
             )
         }
     }
+    val steamPuffs = remember { mutableStateListOf<SteamPuff>() }
 
-    LaunchedEffect(tick, isActive) {
+    LaunchedEffect(tick, isActive, mascot?.mood) {
         val groundY = 63f
+        val mx = 172f
+        val my = groundY + 8f
         for (flake in flakes) {
             flake.y += flake.speed * if (isActive) 1.2f else 0.8f
             flake.x += sin(tick * 0.08f + flake.phase) * 0.22f
-            if (flake.y >= groundY + 3f) {
+            if (
+                mascot != null &&
+                mascot.mood != MascotMood.PAUSED &&
+                abs(flake.x - mx) <= 18f &&
+                flake.y >= my - 42f &&
+                flake.y <= my - 8f
+            ) {
+                if (steamPuffs.size < 10) {
+                    steamPuffs.add(SteamPuff(x = flake.x, y = flake.y - 2f, life = 6))
+                }
+                flake.y = 0f
+                flake.x = (flake.x + 53f) % 320f
+            } else if (flake.y >= groundY + 3f) {
                 flake.y = 0f
                 flake.x = (flake.x + 37f) % 320f
             }
             if (flake.x < 0f) flake.x += 320f
             if (flake.x >= 320f) flake.x -= 320f
+        }
+        for (i in steamPuffs.lastIndex downTo 0) {
+            val puff = steamPuffs[i]
+            puff.y -= 0.45f
+            puff.x += if (tick % 2 == 0) 0.2f else -0.2f
+            puff.life -= 1
+            if (puff.life <= 0) {
+                steamPuffs.removeAt(i)
+            }
         }
     }
 
@@ -195,13 +329,13 @@ private fun NewYearSceneCanvas(
 
         val groundY = 63
         gridRect(gridW, gridH, 0f, (groundY - 8).toFloat(), gridW, 9f, farPine)
-        listOf(12, 28, 46, 64, 152, 168, 246, 266, 286, 306).forEachIndexed { idx, px ->
+        listOf(12, 28, 46, 266, 286, 306).forEachIndexed { idx, px ->
             drawPineSilhouette(gridW, gridH, px, groundY - 4, 8 + (idx % 3) * 3, farPine)
         }
 
-        gridRect(gridW, gridH, 0f, (groundY - 5).toFloat(), 112f, 6f, midHill)
-        gridRect(gridW, gridH, 210f, (groundY - 6).toFloat(), 110f, 7f, midHill)
-        listOf(20, 38, 56, 262, 282, 300).forEachIndexed { idx, px ->
+        gridRect(gridW, gridH, 0f, (groundY - 5).toFloat(), 96f, 6f, midHill)
+        gridRect(gridW, gridH, 228f, (groundY - 6).toFloat(), 92f, 7f, midHill)
+        listOf(18, 36, 280, 300).forEachIndexed { idx, px ->
             drawPineSilhouette(gridW, gridH, px, groundY - 1, 10 + (idx % 2) * 4, midPine, snowMain)
         }
 
@@ -210,8 +344,8 @@ private fun NewYearSceneCanvas(
         gridRect(gridW, gridH, 0f, groundY.toFloat(), gridW, 1f, snowLight)
         gridRect(gridW, gridH, 0f, (groundY + 9).toFloat(), gridW, 2f, snowShade)
 
-        // Уютная хижина и дымок из трубы
-        val cx = 88
+        // Уютная хижина слева
+        val cx = 62
         val cy = groundY - 29
         val cw = 44
         val ch = 20
@@ -265,7 +399,6 @@ private fun NewYearSceneCanvas(
             gridRect(gridW, gridH, rx.toFloat(), (ry - 1).toFloat(), rw.toFloat(), 1f, snowMain)
         }
 
-        // Тёплое окно и дверь с венком
         val winX = cx + 8
         val winY = cy + 12
         gridRect(gridW, gridH, (winX - 1).toFloat(), (winY - 1).toFloat(), 12f, 10f, cabinTrim)
@@ -281,12 +414,12 @@ private fun NewYearSceneCanvas(
         gridRect(gridW, gridH, (doorX + 3).toFloat(), (doorY + 3).toFloat(), 1f, 1f, roofRed)
 
         // Фонарный столб
-        gridRect(gridW, gridH, 158f, (groundY - 14).toFloat(), 1f, 14f, cabinTrim)
-        gridRect(gridW, gridH, 157f, (groundY - 14).toFloat(), 3f, 1f, cabinTrim)
-        gridRect(gridW, gridH, 157f, (groundY - 13).toFloat(), 3f, 3f, Color(0xFFFFD166))
+        gridRect(gridW, gridH, 122f, (groundY - 14).toFloat(), 1f, 14f, cabinTrim)
+        gridRect(gridW, gridH, 121f, (groundY - 14).toFloat(), 3f, 1f, cabinTrim)
+        gridRect(gridW, gridH, 121f, (groundY - 13).toFloat(), 3f, 3f, Color(0xFFFFD166))
 
-        // Наряженная ёлка
-        val tx = 212
+        // Наряженная ёлка справа
+        val tx = 242
         gridRect(gridW, gridH, (tx - 14).toFloat(), (groundY + 1).toFloat(), 28f, 2f, snowShade)
         gridRect(gridW, gridH, (tx - 2).toFloat(), (groundY - 5).toFloat(), 4f, 5f, Color(0xFF5C3A21))
         val tiers = listOf(
@@ -327,12 +460,39 @@ private fun NewYearSceneCanvas(
             gridRect(gridW, gridH, o[0].toFloat(), o[1].toFloat(), 2f, 2f, if (lit) Color(o[2]) else snowMain)
         }
 
-        // Подарки и снежинки
         gridRect(gridW, gridH, (tx - 9).toFloat(), (groundY - 3).toFloat(), 5f, 4f, roofRed)
         gridRect(gridW, gridH, (tx - 7).toFloat(), (groundY - 3).toFloat(), 1f, 4f, Color(0xFFFFD166))
         gridRect(gridW, gridH, (tx + 5).toFloat(), (groundY - 3).toFloat(), 4f, 4f, Color(0xFF457B9D))
         gridRect(gridW, gridH, (tx + 6).toFloat(), (groundY - 3).toFloat(), 1f, 4f, snowMain)
 
+        // Крупный светящийся Огонёк на переднем плане
+        if (mascot != null) {
+            val mx = 172f
+            val my = (groundY + 8).toFloat()
+            if (!isDark) {
+                gridRect(gridW, gridH, mx - 22f, my - 42f, 44f, 42f, Color(0x241D3557))
+            }
+            val sx = size.width / gridW
+            val sy = size.height / gridH
+            drawPixelFlame(
+                anchorX = mx * sx,
+                anchorY = my * sy,
+                scaleX = 2f * sx,
+                scaleY = 2f * sy,
+                tick = tick,
+                stageId = mascot.stageId,
+                heatTier = mascot.heatTier,
+                flameColor = mascot.flameColor,
+                accessory = mascot.accessory,
+                mood = mascot.mood,
+                microScene = mascot.microScene,
+                jumpOffsetUnits = jumpOffsetUnits,
+                showHalo = true,
+                showGroundPool = true,
+            )
+        }
+
+        // Снежинки и пар от растаявших снежинок
         for (flake in flakes) {
             gridRect(
                 gridW,
@@ -344,6 +504,17 @@ private fun NewYearSceneCanvas(
                 if (flake.size == 2) snowLight else snowMain,
             )
         }
+        for (puff in steamPuffs) {
+            gridRect(
+                gridW,
+                gridH,
+                puff.x.roundToInt().toFloat(),
+                puff.y.roundToInt().toFloat(),
+                if (puff.life > 3) 2f else 1f,
+                1f,
+                if (puff.life > 3) Color(0xCCF1FAEE) else Color(0x66F1FAEE),
+            )
+        }
     }
 }
 
@@ -352,6 +523,8 @@ private fun TropicalForestSceneCanvas(
     colorScheme: String,
     isActive: Boolean,
     tick: Int,
+    mascot: SceneMascotConfig?,
+    jumpOffsetUnits: Int,
 ) {
     val gridW = 320f
     val gridH = 80f
@@ -417,9 +590,9 @@ private fun TropicalForestSceneCanvas(
         }
 
         val groundY = 64
-        gridRect(gridW, gridH, 0f, (groundY - 12).toFloat(), 112f, 12f, farCanopy)
-        gridRect(gridW, gridH, 208f, (groundY - 14).toFloat(), 112f, 14f, farCanopy)
-        gridRect(gridW, gridH, 112f, (groundY - 7).toFloat(), 96f, 7f, farCanopy)
+        gridRect(gridW, gridH, 0f, (groundY - 12).toFloat(), 104f, 12f, farCanopy)
+        gridRect(gridW, gridH, 216f, (groundY - 14).toFloat(), 104f, 14f, farCanopy)
+        gridRect(gridW, gridH, 104f, (groundY - 4).toFloat(), 112f, 4f, farCanopy)
 
         val sway = (sin(tick / 6f) * if (isActive) 1.5f else 0.8f).roundToInt()
         fun drawPalm(baseX: Int, trunkH: Int, palmSway: Int) {
@@ -457,15 +630,71 @@ private fun TropicalForestSceneCanvas(
         gridRect(gridW, gridH, 0f, (groundY + 9).toFloat(), gridW, gridH - groundY, groundDeep)
 
         val fx = 160
-        val fy = groundY + 1
-        gridRect(gridW, gridH, (fx - 22).toFloat(), (fy - 1).toFloat(), 44f, 5f, if (isActive) Color(0x59DDA15E) else Color(0x33DDA15E))
-        gridRect(gridW, gridH, (fx - 9).toFloat(), (fy - 2).toFloat(), 18f, 3f, deepFoliage)
-        gridRect(gridW, gridH, (fx - 5).toFloat(), (fy - 3).toFloat(), 10f, 2f, Color(0xFFBC6C25))
+        val fy = groundY + 7
+        gridRect(gridW, gridH, (fx - 26).toFloat(), (fy - 1).toFloat(), 52f, 6f, if (isActive) Color(0x59DDA15E) else Color(0x33DDA15E))
+        gridRect(gridW, gridH, (fx - 16).toFloat(), (fy - 2).toFloat(), 32f, 3f, deepFoliage)
+        gridRect(gridW, gridH, (fx - 10).toFloat(), (fy - 3).toFloat(), 20f, 2f, Color(0xFFBC6C25))
 
-        val flameH = if (isActive) 8 + (tick % 4) else 5 + (tick % 2)
-        gridRect(gridW, gridH, (fx - 4).toFloat(), (fy - 3 - flameH).toFloat(), 8f, flameH.toFloat(), Color(0xFFBC6C25))
-        gridRect(gridW, gridH, (fx - 3).toFloat(), (fy - 2 - max(3, flameH - 2)).toFloat(), 6f, max(3, flameH - 2).toFloat(), Color(0xFFDDA15E))
-        gridRect(gridW, gridH, (fx - 1).toFloat(), (fy - 5).toFloat(), 2f, 3f, Color(0xFFFEFAE0))
+        // Светлячки и трекинг взгляда маскота
+        var nearestDx = 0f
+        var nearestDy = 0f
+        var bestDist = Float.MAX_VALUE
+        val fireflyPoints = mutableListOf<Triple<Float, Float, Boolean>>()
+        val eyeTargetY = (fy - 18).toFloat()
+        for (ff in fireflies) {
+            val visible = (tick + floor(ff.phase).toInt()) % 9 < 6 && (isDark || isActive)
+            val dy = (sin(tick * 0.25f + ff.phase) * 1.5f).roundToInt()
+            val dx = (cos(tick * 0.18f + ff.phase) * 1f).roundToInt()
+            val px = (ff.x + dx).toFloat()
+            val py = (ff.y + dy).toFloat()
+            fireflyPoints.add(Triple(px, py, visible))
+            if (visible) {
+                val dist = hypot(px - fx.toFloat(), py - eyeTargetY)
+                if (dist < bestDist) {
+                    bestDist = dist
+                    nearestDx = px - fx.toFloat()
+                    nearestDy = py - eyeTargetY
+                }
+            }
+        }
+
+        if (mascot != null) {
+            val sx = size.width / gridW
+            val sy = size.height / gridH
+            val eyeLookX = when {
+                nearestDx > 10f -> 1
+                nearestDx < -10f -> -1
+                else -> 0
+            }
+            val eyeLookY = when {
+                nearestDy > 8f -> 1
+                nearestDy < -8f -> -1
+                else -> 0
+            }
+            drawPixelFlame(
+                anchorX = fx.toFloat() * sx,
+                anchorY = (fy - 1).toFloat() * sy,
+                scaleX = 2f * sx,
+                scaleY = 2f * sy,
+                tick = tick,
+                stageId = mascot.stageId,
+                heatTier = mascot.heatTier,
+                flameColor = mascot.flameColor,
+                accessory = mascot.accessory,
+                mood = mascot.mood,
+                microScene = mascot.microScene,
+                eyeLookX = eyeLookX,
+                eyeLookY = eyeLookY,
+                jumpOffsetUnits = jumpOffsetUnits,
+                showHalo = true,
+                showGroundPool = true,
+            )
+        } else {
+            val flameH = if (isActive) 8 + (tick % 4) else 5 + (tick % 2)
+            gridRect(gridW, gridH, (fx - 4).toFloat(), (fy - 3 - flameH).toFloat(), 8f, flameH.toFloat(), Color(0xFFBC6C25))
+            gridRect(gridW, gridH, (fx - 3).toFloat(), (fy - 2 - max(3, flameH - 2)).toFloat(), 6f, max(3, flameH - 2).toFloat(), Color(0xFFDDA15E))
+            gridRect(gridW, gridH, (fx - 1).toFloat(), (fy - 5).toFloat(), 2f, 3f, Color(0xFFFEFAE0))
+        }
 
         for (ember in embers) {
             val ey = fy - 5 - ember.y
@@ -475,13 +704,9 @@ private fun TropicalForestSceneCanvas(
             }
         }
 
-        // Светлячки
-        for (ff in fireflies) {
-            val visible = (tick + floor(ff.phase).toInt()) % 9 < 6
-            if (visible && (isDark || isActive)) {
-                val dy = (sin(tick * 0.25f + ff.phase) * 1.5f).roundToInt()
-                val dx = (cos(tick * 0.18f + ff.phase) * 1f).roundToInt()
-                gridRect(gridW, gridH, (ff.x + dx).toFloat(), (ff.y + dy).toFloat(), 1f, 1f, if (isDark) Color(0xFFFEFAE0) else Color(0xFFDDA15E))
+        for ((px, py, visible) in fireflyPoints) {
+            if (visible) {
+                gridRect(gridW, gridH, px, py, 1f, 1f, if (isDark) Color(0xFFFEFAE0) else Color(0xFFDDA15E))
             }
         }
     }

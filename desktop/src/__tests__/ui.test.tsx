@@ -1,6 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { cleanup, fireEvent, render, screen } from '@testing-library/react';
 import { App } from '../App';
+import { drawPixelFlame } from '../components/mascot/flameSprites';
 
 function createMockSnapshot(treats = 0) {
   return {
@@ -121,18 +122,53 @@ describe('PixelFocus Desktop UI', () => {
     expect(screen.getByText('Календарь активности (12 недель)')).toBeTruthy();
   });
 
-  it('switches to SettingsView and displays v0.3.0, watcher status, test button, and Russian changelog entry', () => {
+  it('switches to SettingsView and displays v0.3.1, watcher status, dev autostart note, and Russian changelog entry', () => {
     window.location.hash = '#/main';
     render(<App />);
 
     fireEvent.click(screen.getByRole('button', { name: 'Настройки' }));
-    expect(screen.getByText('v0.3.0')).toBeTruthy();
+    expect(screen.getByText('v0.3.1')).toBeTruthy();
     expect(screen.getByText('Статус наблюдателя:')).toBeTruthy();
     expect(screen.getByText('Ожидание фокуса')).toBeTruthy();
     expect(screen.getByRole('button', { name: 'Проверить шторку' })).toBeTruthy();
     expect(
-      screen.getByText(/Версия 0\.3\.0 \(2026-12-15\) — Живой пиксельный Огонёк, дерзкий коуч и огненный трей/),
+      screen.getByText(/Режим разработки: автозапуск с Windows активируется автоматически/),
     ).toBeTruthy();
+    expect(
+      screen.getByText(/Версия 0\.3\.1 \(2026-12-15\) — Яркий светящийся Огонёк, полный паритет на Android и фикс сборки \.exe/),
+    ).toBeTruthy();
+  });
+
+  it('renders high-contrast outlined pixel flame across moods and accessories', () => {
+    const fillRect = vi.fn();
+    const mockCtx = {
+      fillStyle: '',
+      fillRect,
+    } as unknown as CanvasRenderingContext2D;
+
+    const moods = ['idle', 'glaring', 'eating', 'tickled', 'sleeping', 'paused'] as const;
+    const accessories = ['none', 'scarf', 'glasses', 'headphones', 'helmet', 'crown'] as const;
+
+    for (const mood of moods) {
+      for (const accessory of accessories) {
+        fillRect.mockClear();
+        drawPixelFlame({
+          ctx: mockCtx,
+          anchorX: 42,
+          anchorY: 76,
+          scale: 3,
+          tick: 4,
+          stageId: 'campfire',
+          heatTier: 'hyperfocus',
+          flameColor: 'classic',
+          accessory,
+          mood,
+          showHalo: true,
+          showGroundPool: true,
+        });
+        expect(fillRect.mock.calls.length).toBeGreaterThan(20);
+      }
+    }
   });
 
   it('renders FocusView mascot strip, handles poke/5-click spam/wardrobe rename, and feeds treats', async () => {

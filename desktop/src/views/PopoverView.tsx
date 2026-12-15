@@ -6,6 +6,7 @@ import {
   computeRemainingSec,
   TimerKind,
 } from '@pixel-focus/shared';
+import { FLAME_PALETTES } from '../components/mascot/flameTypes';
 import { PixelFlameCanvas } from '../components/mascot/PixelFlameCanvas';
 import { ModeFormModal } from '../components/ModeFormModal';
 import { PixelIcon } from '../components/PixelIcons';
@@ -143,16 +144,27 @@ export const PopoverView: React.FC<PopoverViewProps> = ({ controller }) => {
           }}
         >
           <div className="flex min-w-0 items-center gap-2">
-            <PixelFlameCanvas
-              stageId={mascotProgress.stage.id}
-              heatTier={mascotProgress.heatTier.id}
-              flameColor={snapshot.state.mascot.flameColor}
-              accessory={snapshot.state.mascot.accessory}
-              mood={mascotMood}
-              width={28}
-              height={28}
-              scale={1}
-            />
+            <div
+              className="shrink-0 overflow-hidden border"
+              style={{
+                borderColor: 'var(--pf-border)',
+                background: `radial-gradient(circle at 50% 60%, ${
+                  FLAME_PALETTES[snapshot.state.mascot.flameColor]?.showcaseTint ??
+                  FLAME_PALETTES.classic.showcaseTint
+                }, #181424 78%)`,
+              }}
+            >
+              <PixelFlameCanvas
+                stageId={mascotProgress.stage.id}
+                heatTier={mascotProgress.heatTier.id}
+                flameColor={snapshot.state.mascot.flameColor}
+                accessory={snapshot.state.mascot.accessory}
+                mood={mascotMood}
+                width={32}
+                height={32}
+                scale={1}
+              />
+            </div>
             <span className="truncate text-[13px] font-bold">
               {snapshot.state.mascot.name} · {mascotProgress.stage.label}
             </span>

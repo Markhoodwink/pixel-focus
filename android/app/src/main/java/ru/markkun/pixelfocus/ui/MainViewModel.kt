@@ -15,6 +15,8 @@ import ru.markkun.pixelfocus.PixelFocusApplication
 import ru.markkun.pixelfocus.data.FocusMode
 import ru.markkun.pixelfocus.data.FocusStatsSummary
 import ru.markkun.pixelfocus.data.LocalAndroidConfig
+import ru.markkun.pixelfocus.data.MascotProgressSummary
+import ru.markkun.pixelfocus.data.MascotProgression
 import ru.markkun.pixelfocus.data.PublicSyncState
 import ru.markkun.pixelfocus.data.StateReducer
 import ru.markkun.pixelfocus.data.StatsCalculator
@@ -27,6 +29,7 @@ data class MainUiState(
     val pendingCount: Int = 0,
     val nowMs: Long = System.currentTimeMillis(),
     val stats: FocusStatsSummary = StatsCalculator.computeFocusStats(emptyList(), emptyList(), emptyList()),
+    val mascotProgress: MascotProgressSummary = MascotProgression.computeMascotProgress(PublicSyncState()),
 )
 
 class MainViewModel(application: Application) : AndroidViewModel(application) {
@@ -51,6 +54,7 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
                 distractionEvents = syncState.distractionEvents,
                 modes = syncState.modes,
             ),
+            mascotProgress = MascotProgression.computeMascotProgress(syncState, nowMs),
         )
     }.stateIn(
         scope = viewModelScope,
@@ -60,6 +64,7 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
             localConfig = repository.localConfig.value,
             syncStatus = repository.syncStatus.value,
             pendingCount = repository.pendingCount.value,
+            mascotProgress = MascotProgression.computeMascotProgress(repository.state.value),
         ),
     )
 
@@ -103,6 +108,13 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
     fun cancelSession() = repository.cancelActiveSession(nowMsFlow.value)
 
     fun toggleColorScheme() = repository.toggleColorScheme()
+
+    fun renameMascot(name: String) = repository.renameMascot(name)
+
+    fun customizeMascot(flameColor: String? = null, accessory: String? = null) =
+        repository.customizeMascot(flameColor = flameColor, accessory = accessory)
+
+    fun feedMascot() = repository.feedMascot()
 
     fun setTheme(themeId: String) = repository.updateSettings(themeId = themeId)
 
