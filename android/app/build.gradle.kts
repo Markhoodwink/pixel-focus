@@ -22,28 +22,23 @@ android {
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
     }
 
+    val releaseKeystorePath = System.getenv("ANDROID_KEYSTORE_PATH")
+    val releaseKeystorePassword = System.getenv("ANDROID_KEYSTORE_PASSWORD")
+    val releaseKeyAlias = System.getenv("ANDROID_KEY_ALIAS")
+    val releaseKeyPassword = System.getenv("ANDROID_KEY_PASSWORD")
+    val hasReleaseKeystore = !releaseKeystorePath.isNullOrBlank() &&
+        !releaseKeystorePassword.isNullOrBlank() &&
+        !releaseKeyAlias.isNullOrBlank() &&
+        !releaseKeyPassword.isNullOrBlank() &&
+        File(releaseKeystorePath).exists()
+
     signingConfigs {
-        create("release") {
-            val ksPath = System.getenv("ANDROID_KEYSTORE_PATH")
-            val ksPass = System.getenv("ANDROID_KEYSTORE_PASSWORD")
-            val keyAliasVal = System.getenv("ANDROID_KEY_ALIAS")
-            val keyPass = System.getenv("ANDROID_KEY_PASSWORD")
-            if (!ksPath.isNullOrBlank() &&
-                !ksPass.isNullOrBlank() &&
-                !keyAliasVal.isNullOrBlank() &&
-                !keyPass.isNullOrBlank() &&
-                File(ksPath).exists()
-            ) {
-                storeFile = File(ksPath)
-                storePassword = ksPass
-                keyAlias = keyAliasVal
-                keyPassword = keyPass
-            } else {
-                val debugCfg = getByName("debug")
-                storeFile = debugCfg.storeFile
-                storePassword = debugCfg.storePassword
-                keyAlias = debugCfg.keyAlias
-                keyPassword = debugCfg.keyPassword
+        if (hasReleaseKeystore) {
+            create("release") {
+                storeFile = File(releaseKeystorePath!!)
+                storePassword = releaseKeystorePassword
+                keyAlias = releaseKeyAlias
+                keyPassword = releaseKeyPassword
             }
         }
     }
@@ -53,7 +48,11 @@ android {
             isDebuggable = false
             isMinifyEnabled = true
             isShrinkResources = true
-            signingConfig = signingConfigs.getByName("release")
+            signingConfig = if (hasReleaseKeystore) {
+                signingConfigs.getByName("release")
+            } else {
+                signingConfigs.getByName("debug")
+            }
             proguardFiles(
                 getDefaultProguardFile("proguard-android-optimize.txt"),
                 "proguard-rules.pro",
