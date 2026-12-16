@@ -7,8 +7,12 @@ import {
 } from '../index.js';
 
 describe('theme registry & contrast', () => {
-  it('provides new-year and tropical-forest themes with exact palette swatches', () => {
-    expect(THEME_LIST.map((t) => t.id)).toEqual(['new-year', 'tropical-forest']);
+  it('provides new-year, tropical-forest, and midnight-aurora themes with exact palette swatches', () => {
+    expect(THEME_LIST.map((t) => t.id)).toEqual([
+      'new-year',
+      'tropical-forest',
+      'midnight-aurora',
+    ]);
     expect(THEME_REGISTRY['new-year'].swatches).toEqual([
       '#e63946',
       '#f1faee',
@@ -22,6 +26,13 @@ describe('theme registry & contrast', () => {
       '#fefae0',
       '#dda15e',
       '#bc6c25',
+    ]);
+    expect(THEME_REGISTRY['midnight-aurora'].swatches).toEqual([
+      '#090d1f',
+      '#2dd4bf',
+      '#a78bfa',
+      '#e2f1ff',
+      '#f59e0b',
     ]);
   });
 

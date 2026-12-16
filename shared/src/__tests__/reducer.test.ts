@@ -210,4 +210,71 @@ describe('shared reducer & session helpers', () => {
     expect(state.sessions[0].status).toBe('completed_early');
     expect(state.sessions[0].resistedDistractions).toBe(1);
   });
+
+  it('stores trimmed session notes and clamps daily goal & ambient settings', () => {
+    let state = createInitialSyncState('2026-12-16T10:00:00.000Z');
+    expect(state.settings.dailyGoalMinutes).toBe(120);
+    expect(state.settings.ambientSound).toBe('off');
+    expect(state.settings.ambientVolume).toBe(0.35);
+
+    state = applyMutation(state, {
+      id: 'set-1',
+      timestamp: '2026-12-16T10:01:00.000Z',
+      clientId: 'c1',
+      type: 'settings:update',
+      payload: {
+        themeId: 'midnight-aurora',
+        dailyGoalMinutes: 999,
+        ambientSound: 'rain',
+        ambientVolume: 1.8,
+        updatedAt: '2026-12-16T10:01:00.000Z',
+      },
+    }).state;
+
+    expect(state.settings.themeId).toBe('midnight-aurora');
+    expect(state.settings.dailyGoalMinutes).toBe(720);
+    expect(state.settings.ambientSound).toBe('rain');
+    expect(state.settings.ambientVolume).toBe(1);
+
+    const longNote = `  ${'А'.repeat(240)}  `;
+    state = applyMutations(state, [
+      {
+        id: 'note-start',
+        timestamp: '2026-12-16T10:02:00.000Z',
+        clientId: 'c1',
+        type: 'session:start',
+        payload: {
+          session: {
+            id: 'sess-note',
+            modeId: 'm1',
+            modeName: 'Физика',
+            modeIcon: 'flask',
+            timerKind: 'timer',
+            targetDurationSec: 1500,
+            status: 'running',
+            startedAt: '2026-12-16T10:02:00.000Z',
+            lastResumedAt: '2026-12-16T10:02:00.000Z',
+            accumulatedElapsedSec: 0,
+            resistedDistractions: 0,
+            snoozedDistractions: 0,
+          },
+        },
+      },
+      {
+        id: 'note-finish',
+        timestamp: '2026-12-16T10:27:00.000Z',
+        clientId: 'c1',
+        type: 'session:finish',
+        payload: {
+          sessionId: 'sess-note',
+          endedAt: '2026-12-16T10:27:00.000Z',
+          elapsedSec: 1500,
+          status: 'completed',
+          note: longNote,
+        },
+      },
+    ]).state;
+
+    expect(state.sessions[0].note).toBe('А'.repeat(200));
+  });
 });

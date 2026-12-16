@@ -1,4 +1,11 @@
-import { DistractionEvent, FocusMode, FocusSession, PixelIconId } from './types.js';
+import { normalizeDailyGoalMinutes, normalizeSessionNote } from './defaults.js';
+import {
+  CompletedSessionStatus,
+  DistractionEvent,
+  FocusMode,
+  FocusSession,
+  PixelIconId,
+} from './types.js';
 
 export interface HeatmapDay {
   dateKey: string;
@@ -42,6 +49,25 @@ export interface FocusStatsSummary {
   dailyBars: DailyBarPoint[];
   modeBreakdown: ModeBreakdownItem[];
   discipline: DisciplineStats;
+}
+
+export interface DailyGoalProgress {
+  goalMinutes: number;
+  todayMinutes: number;
+  todayGoalPercent: number;
+  todayGoalCompleted: boolean;
+}
+
+export interface RecentSessionItem {
+  id: string;
+  modeId: string;
+  modeName: string;
+  modeIcon: PixelIconId;
+  elapsedSec: number;
+  status: CompletedSessionStatus;
+  isClean: boolean;
+  endedAt: string;
+  note?: string;
 }
 
 const WEEKDAYS_RU = ['Вс', 'Пн', 'Вт', 'Ср', 'Чт', 'Пт', 'Сб'] as const;
@@ -270,4 +296,53 @@ export function computeFocusStats(
       brokenCount,
     },
   };
+}
+
+export function computeDailyGoalProgress(
+  todaySec: number,
+  dailyGoalMinutes?: number,
+): DailyGoalProgress {
+  const goalMinutes = normalizeDailyGoalMinutes(dailyGoalMinutes);
+  const safeTodaySec = Math.max(0, Math.floor(todaySec));
+  const todayMinutes = Math.floor(safeTodaySec / 60);
+  const goalSec = goalMinutes * 60;
+  const todayGoalPercent = Math.min(100, Math.round((safeTodaySec / goalSec) * 100));
+  return {
+    goalMinutes,
+    todayMinutes,
+    todayGoalPercent,
+    todayGoalCompleted: safeTodaySec >= goalSec,
+  };
+}
+
+export function getRecentSessions(
+  sessions: FocusSession[],
+  modes: FocusMode[],
+  limit = 20,
+): RecentSessionItem[] {
+  const modeById = new Map(modes.map((m) => [m.id, m]));
+  return sessions
+    .filter((s) => s.status !== 'cancelled' && s.elapsedSec >= 60)
+    .slice()
+    .sort((a, b) => {
+      const aTime = Date.parse(a.endedAt || a.startedAt) || 0;
+      const bTime = Date.parse(b.endedAt || b.startedAt) || 0;
+      return bTime - aTime;
+    })
+    .slice(0, Math.max(1, limit))
+    .map((session) => {
+      const currentMode = modeById.get(session.modeId);
+      const note = normalizeSessionNote(session.note);
+      return {
+        id: session.id,
+        modeId: session.modeId,
+        modeName: currentMode?.name ?? session.modeName,
+        modeIcon: currentMode?.icon ?? session.modeIcon,
+        elapsedSec: session.elapsedSec,
+        status: session.status,
+        isClean: !session.hadBrokenDistraction && session.status !== 'broken',
+        endedAt: session.endedAt || session.startedAt,
+        ...(note ? { note } : {}),
+      };
+    });
 }

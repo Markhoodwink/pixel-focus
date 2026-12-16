@@ -1,4 +1,8 @@
-import { normalizeInterfaceStyle, normalizeMascotState } from './defaults.js';
+import {
+  normalizeMascotState,
+  normalizeSessionNote,
+  normalizeSyncedSettings,
+} from './defaults.js';
 import {
   computeMascotUnlocks,
   isAccessoryUnlocked,
@@ -23,10 +27,7 @@ export function toPublicSyncState(state: SyncState): PublicSyncState {
     modes: state.modes,
     sessions: state.sessions,
     distractionEvents: state.distractionEvents,
-    settings: {
-      ...state.settings,
-      interfaceStyle: normalizeInterfaceStyle(state.settings.interfaceStyle),
-    },
+    settings: normalizeSyncedSettings(state.settings, state.updatedAt),
     mascot: normalizeMascotState(state.mascot),
     updatedAt: state.updatedAt,
   };
@@ -205,6 +206,7 @@ export function applyMutation(
         };
       }
       const alreadyRecorded = state.sessions.some((s) => s.id === active.id);
+      const note = normalizeSessionNote(mutation.payload.note);
       const completed: FocusSession = {
         id: active.id,
         modeId: active.modeId,
@@ -221,6 +223,7 @@ export function applyMutation(
         hadBrokenDistraction:
           Boolean(mutation.payload.hadBrokenDistraction) ||
           mutation.payload.status === 'broken',
+        ...(note ? { note } : {}),
       };
       const sessions = alreadyRecorded
         ? state.sessions
@@ -347,19 +350,14 @@ export function applyMutation(
 
     case 'settings:update': {
       const hasRulesUpdate = Array.isArray(mutation.payload.distractionRules);
-      const nextInterfaceStyle =
-        mutation.payload.interfaceStyle !== undefined
-          ? normalizeInterfaceStyle(mutation.payload.interfaceStyle)
-          : normalizeInterfaceStyle(state.settings.interfaceStyle);
-      const settings = {
+      const mergedRaw = {
         ...state.settings,
         ...mutation.payload,
-        interfaceStyle: nextInterfaceStyle,
         distractionRules: hasRulesUpdate
           ? mutation.payload.distractionRules!.map((rule) => ({ ...rule }))
           : state.settings.distractionRules,
-        updatedAt: mutation.payload.updatedAt,
       };
+      const settings = normalizeSyncedSettings(mergedRaw, mutation.payload.updatedAt);
       return {
         applied: true,
         state: {

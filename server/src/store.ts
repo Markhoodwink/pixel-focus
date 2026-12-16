@@ -3,8 +3,8 @@ import path from 'node:path';
 import {
   applyMutations,
   createInitialSyncState,
-  normalizeInterfaceStyle,
   normalizeMascotState,
+  normalizeSyncedSettings,
   SyncMutation,
   SyncState,
 } from '@pixel-focus/shared';
@@ -36,16 +36,7 @@ export class JsonFileStore {
         distractionEvents: Array.isArray(parsed.distractionEvents)
           ? parsed.distractionEvents
           : [],
-        settings: parsed.settings
-          ? {
-              ...fallback.settings,
-              ...parsed.settings,
-              interfaceStyle: normalizeInterfaceStyle(parsed.settings.interfaceStyle),
-              distractionRules: Array.isArray(parsed.settings.distractionRules)
-                ? parsed.settings.distractionRules
-                : fallback.settings.distractionRules,
-            }
-          : fallback.settings,
+        settings: normalizeSyncedSettings(parsed.settings, fallback.settings.updatedAt),
         mascot: normalizeMascotState(parsed.mascot),
         updatedAt: typeof parsed.updatedAt === 'string' ? parsed.updatedAt : fallback.updatedAt,
         appliedMutationIds: Array.isArray(parsed.appliedMutationIds)

@@ -1,8 +1,9 @@
-export const APP_VERSION = '0.4.1';
+export const APP_VERSION = '0.5.0';
 
-export type ThemeId = 'new-year' | 'tropical-forest';
+export type ThemeId = 'new-year' | 'tropical-forest' | 'midnight-aurora';
 export type ColorScheme = 'light' | 'dark';
 export type InterfaceStyle = 'glass' | 'pixel';
+export type AmbientSoundId = 'off' | 'fireplace' | 'rain' | 'wind' | 'brown_noise';
 
 export type PixelIconId =
   | 'book'
@@ -68,6 +69,7 @@ export interface FocusSession {
   resistedDistractions: number;
   snoozedDistractions: number;
   hadBrokenDistraction: boolean;
+  note?: string;
 }
 
 export type DistractionMatchTarget = 'process' | 'title' | 'both';
@@ -127,6 +129,9 @@ export interface SyncedSettings {
   themeId: ThemeId;
   colorScheme: ColorScheme;
   interfaceStyle: InterfaceStyle;
+  dailyGoalMinutes: number;
+  ambientSound: AmbientSoundId;
+  ambientVolume: number;
   antiDistractionEnabled: boolean;
   snoozeMinutes: number;
   minimizeOnReturn: boolean;
@@ -224,6 +229,7 @@ export type SyncMutation =
         elapsedSec: number;
         status: 'completed' | 'completed_early' | 'broken';
         hadBrokenDistraction?: boolean;
+        note?: string;
       };
     }
   | {

@@ -81,7 +81,7 @@ describe('PixelFocus sync server integration', () => {
       connectedClients: number;
     };
     expect(health.ok).toBe(true);
-    expect(APP_VERSION).toBe('0.4.1');
+    expect(APP_VERSION).toBe('0.5.0');
     expect(health.version).toBe(APP_VERSION);
 
     // 2. Protected state endpoint rejects missing or wrong token
@@ -283,12 +283,20 @@ describe('PixelFocus sync server integration', () => {
     const initialRes = await fetch(`${baseUrl}/api/state`);
     const initialState = (await initialRes.json()) as {
       mascot: { name: string; flameColor: string; treats: number };
-      settings: { interfaceStyle: string };
+      settings: {
+        interfaceStyle: string;
+        dailyGoalMinutes: number;
+        ambientSound: string;
+        ambientVolume: number;
+      };
     };
     expect(initialState.mascot.name).toBe('Искорка');
     expect(initialState.mascot.flameColor).toBe('classic');
     expect(initialState.mascot.treats).toBe(0);
     expect(initialState.settings.interfaceStyle).toBe('glass');
+    expect(initialState.settings.dailyGoalMinutes).toBe(120);
+    expect(initialState.settings.ambientSound).toBe('off');
+    expect(initialState.settings.ambientVolume).toBe(0.35);
 
     const mutations: SyncMutation[] = [
       {
@@ -346,6 +354,19 @@ describe('PixelFocus sync server integration', () => {
         type: 'mascot:feed',
         payload: { fedAt: '2026-12-15T10:18:00.000Z' },
       },
+      {
+        id: 'ms-6',
+        timestamp: '2026-12-15T10:19:00.000Z',
+        clientId: 'pc-1',
+        type: 'settings:update',
+        payload: {
+          themeId: 'midnight-aurora',
+          dailyGoalMinutes: 180,
+          ambientSound: 'fireplace',
+          ambientVolume: 0.5,
+          updatedAt: '2026-12-15T10:19:00.000Z',
+        },
+      },
     ];
 
     const syncRes = await fetch(`${baseUrl}/api/sync/events`, {
@@ -356,6 +377,12 @@ describe('PixelFocus sync server integration', () => {
     expect(syncRes.status).toBe(200);
     const syncData = (await syncRes.json()) as {
       state: {
+        settings: {
+          themeId: string;
+          dailyGoalMinutes: number;
+          ambientSound: string;
+          ambientVolume: number;
+        };
         mascot: {
           name: string;
           accessory: string;
@@ -368,5 +395,9 @@ describe('PixelFocus sync server integration', () => {
     expect(syncData.state.mascot.accessory).toBe('scarf');
     expect(syncData.state.mascot.treats).toBe(0);
     expect(syncData.state.mascot.totalFeeds).toBe(1);
+    expect(syncData.state.settings.themeId).toBe('midnight-aurora');
+    expect(syncData.state.settings.dailyGoalMinutes).toBe(180);
+    expect(syncData.state.settings.ambientSound).toBe('fireplace');
+    expect(syncData.state.settings.ambientVolume).toBe(0.5);
   });
 });
