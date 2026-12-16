@@ -44,11 +44,15 @@ class SyncContractTest {
         assertNull(decoded.activeSession)
         assertEquals("new-year", decoded.settings.themeId)
         assertEquals(1, decoded.settings.distractionRules.size)
-        // Legacy v0.2.x JSON without mascot field decodes with safe default
+        // Legacy v0.2.x JSON without mascot/v0.5.0 settings fields decodes with safe defaults
         assertEquals("Искорка", decoded.mascot.name)
         assertEquals("classic", decoded.mascot.flameColor)
         assertEquals("none", decoded.mascot.accessory)
         assertEquals(0, decoded.mascot.treats)
+        assertEquals("glass", decoded.settings.interfaceStyle)
+        assertEquals(120, decoded.settings.dailyGoalMinutes)
+        assertEquals("off", decoded.settings.ambientSound)
+        assertEquals(0.35, decoded.settings.ambientVolume, 0.001)
 
         val partialSettings = SyncMutationFactory.settingsUpdate(
             id = "m-1",

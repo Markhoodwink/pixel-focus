@@ -25,6 +25,7 @@ import ru.markkun.pixelfocus.data.StateReducer
 class FocusMonitorService : Service() {
     private val handler = Handler(Looper.getMainLooper())
     private lateinit var overlayController: DistractionOverlayController
+    private val ambientPlayer = AmbientAudioPlayer()
     private val snoozedUntilByPackage = mutableMapOf<String, Long>()
     private var lastDetectedPackage: String? = null
     private var lastNotificationTickMs: Long = 0L
@@ -64,6 +65,7 @@ class FocusMonitorService : Service() {
 
     override fun onDestroy() {
         handler.removeCallbacks(pollRunnable)
+        ambientPlayer.stop()
         overlayController.dismiss()
         super.onDestroy()
     }
@@ -75,10 +77,17 @@ class FocusMonitorService : Service() {
         val state = repo.state.value
         val active = state.activeSession
         if (active == null) {
+            ambientPlayer.stop()
             overlayController.dismiss()
             stopSelf()
             return
         }
+
+        ambientPlayer.syncState(
+            sound = state.settings.ambientSound,
+            volume = state.settings.ambientVolume,
+            shouldPlay = active.status == "running",
+        )
 
         val nowMs = System.currentTimeMillis()
         if (active.status == "running" && active.timerKind == "timer") {

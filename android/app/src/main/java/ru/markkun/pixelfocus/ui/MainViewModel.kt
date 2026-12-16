@@ -12,12 +12,16 @@ import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
 import ru.markkun.pixelfocus.PixelFocusApplication
+import ru.markkun.pixelfocus.data.AchievementBadge
+import ru.markkun.pixelfocus.data.Achievements
+import ru.markkun.pixelfocus.data.DailyGoalProgress
 import ru.markkun.pixelfocus.data.FocusMode
 import ru.markkun.pixelfocus.data.FocusStatsSummary
 import ru.markkun.pixelfocus.data.LocalAndroidConfig
 import ru.markkun.pixelfocus.data.MascotProgressSummary
 import ru.markkun.pixelfocus.data.MascotProgression
 import ru.markkun.pixelfocus.data.PublicSyncState
+import ru.markkun.pixelfocus.data.RecentSessionItem
 import ru.markkun.pixelfocus.data.StateReducer
 import ru.markkun.pixelfocus.data.StatsCalculator
 import ru.markkun.pixelfocus.data.SyncStatusInfo
@@ -29,6 +33,9 @@ data class MainUiState(
     val pendingCount: Int = 0,
     val nowMs: Long = System.currentTimeMillis(),
     val stats: FocusStatsSummary = StatsCalculator.computeFocusStats(emptyList(), emptyList(), emptyList()),
+    val dailyGoal: DailyGoalProgress = StatsCalculator.computeDailyGoalProgress(0, 120),
+    val recentSessions: List<RecentSessionItem> = emptyList(),
+    val achievements: List<AchievementBadge> = emptyList(),
     val mascotProgress: MascotProgressSummary = MascotProgression.computeMascotProgress(PublicSyncState()),
 )
 
@@ -43,29 +50,54 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
         repository.pendingCount,
         nowMsFlow,
     ) { syncState, localConfig, syncStatus, pendingCount, nowMs ->
+        val stats = StatsCalculator.computeFocusStats(
+            sessions = syncState.sessions,
+            distractionEvents = syncState.distractionEvents,
+            modes = syncState.modes,
+        )
         MainUiState(
             syncState = syncState,
             localConfig = localConfig,
             syncStatus = syncStatus,
             pendingCount = pendingCount,
             nowMs = nowMs,
-            stats = StatsCalculator.computeFocusStats(
+            stats = stats,
+            dailyGoal = StatsCalculator.computeDailyGoalProgress(
+                todaySec = stats.todaySec,
+                dailyGoalMinutes = syncState.settings.dailyGoalMinutes,
+            ),
+            recentSessions = StatsCalculator.getRecentSessions(syncState.sessions, syncState.modes, 20),
+            achievements = Achievements.computeAchievements(
                 sessions = syncState.sessions,
-                distractionEvents = syncState.distractionEvents,
-                modes = syncState.modes,
+                stats = stats,
+                mascot = syncState.mascot,
+                dailyGoalMinutes = syncState.settings.dailyGoalMinutes,
             ),
             mascotProgress = MascotProgression.computeMascotProgress(syncState, nowMs),
         )
     }.stateIn(
         scope = viewModelScope,
         started = SharingStarted.WhileSubscribed(5000),
-        initialValue = MainUiState(
-            syncState = repository.state.value,
-            localConfig = repository.localConfig.value,
-            syncStatus = repository.syncStatus.value,
-            pendingCount = repository.pendingCount.value,
-            mascotProgress = MascotProgression.computeMascotProgress(repository.state.value),
-        ),
+        initialValue = run {
+            val s = repository.state.value
+            val st = StatsCalculator.computeFocusStats(s.sessions, s.distractionEvents, s.modes)
+            MainUiState(
+                syncState = s,
+                localConfig = repository.localConfig.value,
+                syncStatus = repository.syncStatus.value,
+                pendingCount = repository.pendingCount.value,
+                stats = st,
+                dailyGoal = StatsCalculator.computeDailyGoalProgress(st.todaySec, s.settings.dailyGoalMinutes),
+                recentSessions = StatsCalculator.getRecentSessions(s.sessions, s.modes, 20),
+                achievements = Achievements.computeAchievements(
+                    sessions = s.sessions,
+                    stats = st,
+                    mascot = s.mascot,
+                    dailyGoalMinutes = s.settings.dailyGoalMinutes,
+                ),
+                mascotProgress = MascotProgression.computeMascotProgress(s),
+            )
+        },
     )
 
     init {
@@ -103,7 +135,8 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
 
     fun resumeSession() = repository.resumeActiveSession()
 
-    fun finishSessionEarly() = repository.finishActiveSession("completed_early", nowMsFlow.value)
+    fun finishSessionEarly(note: String? = null) =
+        repository.finishActiveSession("completed_early", nowMsFlow.value, note)
 
     fun cancelSession() = repository.cancelActiveSession(nowMsFlow.value)
 
@@ -117,6 +150,14 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
     fun feedMascot() = repository.feedMascot()
 
     fun setTheme(themeId: String) = repository.updateSettings(themeId = themeId)
+
+    fun setInterfaceStyle(style: String) = repository.updateSettings(interfaceStyle = style)
+
+    fun setDailyGoalMinutes(minutes: Int) = repository.updateSettings(dailyGoalMinutes = minutes)
+
+    fun setAmbientSound(sound: String) = repository.updateSettings(ambientSound = sound)
+
+    fun setAmbientVolume(volume: Double) = repository.updateSettings(ambientVolume = volume)
 
     fun setAntiDistractionEnabled(enabled: Boolean) =
         repository.updateSettings(antiDistractionEnabled = enabled)

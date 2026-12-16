@@ -185,7 +185,11 @@ class PixelFocusRepository(private val appContext: Context) {
         )
     }
 
-    fun finishActiveSession(status: String, nowMs: Long = System.currentTimeMillis()) {
+    fun finishActiveSession(
+        status: String,
+        nowMs: Long = System.currentTimeMillis(),
+        note: String? = null,
+    ) {
         val active = _state.value.activeSession ?: return
         val elapsed = if (status == "completed" && active.targetDurationSec != null) {
             active.targetDurationSec
@@ -203,6 +207,7 @@ class PixelFocusRepository(private val appContext: Context) {
                 elapsedSec = elapsed,
                 status = status,
                 hadBrokenDistraction = status == "broken",
+                note = note,
             ),
         )
     }
@@ -262,6 +267,10 @@ class PixelFocusRepository(private val appContext: Context) {
     fun updateSettings(
         themeId: String? = null,
         colorScheme: String? = null,
+        interfaceStyle: String? = null,
+        dailyGoalMinutes: Int? = null,
+        ambientSound: String? = null,
+        ambientVolume: Double? = null,
         antiDistractionEnabled: Boolean? = null,
         snoozeMinutes: Int? = null,
         minimizeOnReturn: Boolean? = null,
@@ -275,6 +284,10 @@ class PixelFocusRepository(private val appContext: Context) {
                 updatedAt = now,
                 themeId = themeId,
                 colorScheme = colorScheme,
+                interfaceStyle = interfaceStyle,
+                dailyGoalMinutes = dailyGoalMinutes,
+                ambientSound = ambientSound,
+                ambientVolume = ambientVolume,
                 antiDistractionEnabled = antiDistractionEnabled,
                 snoozeMinutes = snoozeMinutes,
                 minimizeOnReturn = minimizeOnReturn,

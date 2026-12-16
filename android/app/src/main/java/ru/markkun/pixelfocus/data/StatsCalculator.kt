@@ -51,6 +51,25 @@ data class FocusStatsSummary(
     val discipline: DisciplineStats,
 )
 
+data class DailyGoalProgress(
+    val goalMinutes: Int,
+    val todayMinutes: Int,
+    val todayGoalPercent: Int,
+    val todayGoalCompleted: Boolean,
+)
+
+data class RecentSessionItem(
+    val id: String,
+    val modeId: String,
+    val modeName: String,
+    val modeIcon: String,
+    val elapsedSec: Int,
+    val status: String,
+    val isClean: Boolean,
+    val endedAt: String,
+    val note: String? = null,
+)
+
 object StatsCalculator {
     private fun weekdayRu(dayOfWeek: DayOfWeek): String = when (dayOfWeek) {
         DayOfWeek.SUNDAY -> "Вс"
@@ -267,5 +286,50 @@ object StatsCalculator {
                 brokenCount = brokenCount,
             ),
         )
+    }
+
+    fun computeDailyGoalProgress(todaySec: Int, dailyGoalMinutes: Int): DailyGoalProgress {
+        val goalMinutes = normalizeDailyGoalMinutes(dailyGoalMinutes)
+        val safeTodaySec = maxOf(0, todaySec)
+        val todayMinutes = safeTodaySec / 60
+        val goalSec = goalMinutes * 60
+        val percent = ((safeTodaySec.toDouble() / goalSec.toDouble()) * 100.0)
+            .roundToInt()
+            .coerceIn(0, 100)
+        return DailyGoalProgress(
+            goalMinutes = goalMinutes,
+            todayMinutes = todayMinutes,
+            todayGoalPercent = percent,
+            todayGoalCompleted = safeTodaySec >= goalSec,
+        )
+    }
+
+    fun getRecentSessions(
+        sessions: List<FocusSession>,
+        modes: List<FocusMode>,
+        limit: Int = 20,
+    ): List<RecentSessionItem> {
+        val modeById = modes.associateBy { it.id }
+        return sessions
+            .filter { it.status != "cancelled" && it.elapsedSec >= 60 }
+            .sortedByDescending { session ->
+                val raw = session.endedAt.ifBlank { session.startedAt }
+                runCatching { Instant.parse(raw).toEpochMilli() }.getOrDefault(0L)
+            }
+            .take(maxOf(1, limit))
+            .map { session ->
+                val currentMode = modeById[session.modeId]
+                RecentSessionItem(
+                    id = session.id,
+                    modeId = session.modeId,
+                    modeName = currentMode?.name ?: session.modeName,
+                    modeIcon = currentMode?.icon ?: session.modeIcon,
+                    elapsedSec = session.elapsedSec,
+                    status = session.status,
+                    isClean = !session.hadBrokenDistraction && session.status != "broken",
+                    endedAt = session.endedAt.ifBlank { session.startedAt },
+                    note = normalizeSessionNote(session.note),
+                )
+            }
     }
 }

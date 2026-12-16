@@ -16,6 +16,7 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -27,6 +28,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
@@ -40,6 +42,9 @@ import ru.markkun.pixelfocus.data.MascotDialogueCategory
 import ru.markkun.pixelfocus.data.MascotDialogues
 import ru.markkun.pixelfocus.data.StateReducer
 import ru.markkun.pixelfocus.ui.MainUiState
+import ru.markkun.pixelfocus.ui.components.AmbientSoundBar
+import ru.markkun.pixelfocus.ui.components.GlassCard
+import ru.markkun.pixelfocus.ui.components.GlassCircularTimer
 import ru.markkun.pixelfocus.ui.components.MascotMicroScene
 import ru.markkun.pixelfocus.ui.components.MascotMood
 import ru.markkun.pixelfocus.ui.components.MascotPanel
@@ -52,6 +57,11 @@ import ru.markkun.pixelfocus.ui.components.PixelCard
 import ru.markkun.pixelfocus.ui.components.PixelIcon
 import ru.markkun.pixelfocus.ui.components.PixelSceneBanner
 import ru.markkun.pixelfocus.ui.components.SceneMascotConfig
+import ru.markkun.pixelfocus.ui.components.SessionNoteDialog
+import ru.markkun.pixelfocus.ui.components.SmoothSceneBanner
+import ru.markkun.pixelfocus.ui.components.rememberIsGlassStyle
+import ru.markkun.pixelfocus.ui.theme.GlassFontFamily
+import ru.markkun.pixelfocus.ui.theme.LocalGlassColors
 import ru.markkun.pixelfocus.ui.theme.LocalPixelColors
 import ru.markkun.pixelfocus.ui.theme.PixelifyFontFamily
 import ru.markkun.pixelfocus.ui.theme.PressStartFontFamily
@@ -63,14 +73,18 @@ fun FocusScreen(
     onStartSession: (FocusMode, String, Int) -> Unit,
     onPauseSession: () -> Unit,
     onResumeSession: () -> Unit,
-    onFinishEarly: () -> Unit,
+    onFinishEarly: (note: String?) -> Unit,
     onCancelSession: () -> Unit,
     onOpenCreateMode: () -> Unit,
     onRenameMascot: (String) -> Unit,
     onCustomizeMascot: (flameColor: String?, accessory: String?) -> Unit,
     onFeedMascot: () -> Unit,
+    onSelectAmbientSound: (String) -> Unit,
+    onChangeAmbientVolume: (Double) -> Unit,
     onGoToStats: () -> Unit,
 ) {
+    val isGlass = rememberIsGlassStyle()
+    val g = LocalGlassColors.current
     val c = LocalPixelColors.current
     val modes = uiState.syncState.modes
     val active = uiState.syncState.activeSession
@@ -81,6 +95,7 @@ fun FocusScreen(
     var draftTimerKind by remember { mutableStateOf("timer") }
     var draftMinutes by remember { mutableIntStateOf(25) }
     var wardrobeOpen by remember { mutableStateOf(false) }
+    var showFinishNoteDialog by remember { mutableStateOf(false) }
 
     var speechText by remember { mutableStateOf<String?>(null) }
     var speechToken by remember { mutableIntStateOf(0) }
@@ -218,6 +233,413 @@ fun FocusScreen(
         }
     }
 
+    val sceneConfig = SceneMascotConfig(
+        name = mascot.name,
+        stageId = mascotProgress.stage.id,
+        heatTier = mascotProgress.heatTier.id,
+        flameColor = mascot.flameColor,
+        accessory = mascot.accessory,
+        mood = effectiveMood,
+        microScene = effectiveMicroScene,
+        speechText = speechText,
+        pokeTick = pokeTick,
+        onPoke = handlePoke,
+    )
+
+    if (isGlass) {
+        val elapsed = if (active != null) StateReducer.computeActiveElapsedSec(active, uiState.nowMs) else 0
+        val remaining = if (active != null) StateReducer.computeRemainingSec(active, uiState.nowMs) else null
+        val displaySec = when {
+            active != null && active.timerKind == "timer" -> remaining ?: 0
+            active != null -> elapsed
+            draftTimerKind == "timer" -> draftMinutes * 60
+            else -> 0
+        }
+        val ringProgress = when {
+            active != null && active.timerKind == "timer" && active.targetDurationSec != null ->
+                (elapsed.toFloat() / maxOf(1, active.targetDurationSec).toFloat()).coerceIn(0f, 1f)
+            active != null ->
+                if (uiState.dailyGoal.todayMinutes > 0) uiState.dailyGoal.todayGoalPercent / 100f else (elapsed % 60) / 60f
+            uiState.dailyGoal.todayMinutes > 0 ->
+                (uiState.dailyGoal.todayGoalPercent / 100f).coerceAtLeast(0.05f)
+            else -> 1f
+        }
+        val timerSubtitle = when {
+            active != null -> "Прошло: ${Formatters.formatDurationRu(elapsed)} · Отбито: ${active.resistedDistractions}"
+            draftTimerKind == "timer" -> "Таймер на $draftMinutes мин"
+            else -> "Свободный секундомер"
+        }
+
+        Column(
+            modifier = Modifier
+                .fillMaxSize()
+                .verticalScroll(rememberScrollState())
+                .padding(horizontal = 14.dp, vertical = 10.dp),
+            verticalArrangement = Arrangement.spacedBy(12.dp),
+        ) {
+            // Hero Luminous Circular Timer Card (always visible even with 0 modes)
+            GlassCard(active = isRunning) {
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    Text(
+                        text = active?.modeName ?: selectedMode?.let { "Режим: ${it.name}" } ?: "Таймер фокуса",
+                        color = g.text,
+                        fontFamily = GlassFontFamily,
+                        fontWeight = FontWeight.Bold,
+                        fontSize = 16.sp,
+                    )
+                    PixelBadge(
+                        text = when {
+                            isRunning -> "Идёт фокус"
+                            active?.status == "paused" -> "На паузе"
+                            else -> "Готов"
+                        },
+                        tone = when {
+                            isRunning -> PixelBadgeTone.ACCENT
+                            active?.status == "paused" -> PixelBadgeTone.WARNING
+                            else -> PixelBadgeTone.NEUTRAL
+                        },
+                    )
+                }
+
+                Spacer(Modifier.height(10.dp))
+
+                GlassCircularTimer(
+                    clockText = Formatters.formatClock(displaySec),
+                    progress = ringProgress,
+                    isRunning = isRunning,
+                    isPaused = active?.status == "paused",
+                    subtitle = timerSubtitle,
+                    modeLabel = active?.modeName ?: selectedMode?.name,
+                    heatTierLabel = if (isRunning) mascotProgress.heatTier.label else null,
+                    modifier = Modifier.fillMaxWidth(),
+                )
+
+                Spacer(Modifier.height(12.dp))
+
+                if (active != null) {
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    ) {
+                        PixelButton(
+                            onClick = { if (isRunning) onPauseSession() else onResumeSession() },
+                            variant = if (isRunning) PixelButtonVariant.SECONDARY else PixelButtonVariant.PRIMARY,
+                            modifier = Modifier.weight(1f),
+                        ) {
+                            Text(
+                                text = if (isRunning) "Пауза" else "Продолжить",
+                                fontFamily = GlassFontFamily,
+                                fontWeight = FontWeight.Bold,
+                            )
+                        }
+                        PixelButton(
+                            onClick = { showFinishNoteDialog = true },
+                            enabled = elapsed >= 60,
+                            variant = PixelButtonVariant.NEUTRAL,
+                            modifier = Modifier.weight(1f),
+                        ) {
+                            Text("Завершить", fontFamily = GlassFontFamily, fontWeight = FontWeight.Bold)
+                        }
+                        PixelButton(
+                            onClick = onCancelSession,
+                            variant = PixelButtonVariant.DANGER,
+                            modifier = Modifier.weight(0.9f),
+                        ) {
+                            Text("Сброс", fontFamily = GlassFontFamily, fontWeight = FontWeight.Bold)
+                        }
+                    }
+                } else {
+                    if (modes.isEmpty()) {
+                        Row(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .clip(RoundedCornerShape(14.dp))
+                                .background(g.insetBg)
+                                .border(1.dp, g.borderBottom, RoundedCornerShape(14.dp))
+                                .padding(horizontal = 12.dp, vertical = 10.dp),
+                            horizontalArrangement = Arrangement.SpaceBetween,
+                            verticalAlignment = Alignment.CenterVertically,
+                        ) {
+                            Text(
+                                text = "Создайте свой первый режим",
+                                color = g.textMuted,
+                                fontFamily = GlassFontFamily,
+                                fontSize = 13.sp,
+                                modifier = Modifier.weight(1f),
+                            )
+                            PixelButton(
+                                onClick = onOpenCreateMode,
+                                variant = PixelButtonVariant.PRIMARY,
+                                minHeight = 38.dp,
+                            ) {
+                                Text("+ Создать", fontFamily = GlassFontFamily, fontWeight = FontWeight.Bold, fontSize = 13.sp)
+                            }
+                        }
+                    } else {
+                        FlowRow(
+                            horizontalArrangement = Arrangement.spacedBy(6.dp),
+                            verticalArrangement = Arrangement.spacedBy(6.dp),
+                        ) {
+                            for (mode in modes) {
+                                val selected = selectedMode?.id == mode.id
+                                val chipShape = RoundedCornerShape(12.dp)
+                                Row(
+                                    modifier = Modifier
+                                        .clip(chipShape)
+                                        .background(if (selected) g.accent.copy(alpha = 0.22f) else g.insetBg, chipShape)
+                                        .border(1.dp, if (selected) g.accent else g.borderBottom, chipShape)
+                                        .clickable { selectedModeId = mode.id }
+                                        .padding(horizontal = 10.dp, vertical = 7.dp),
+                                    verticalAlignment = Alignment.CenterVertically,
+                                    horizontalArrangement = Arrangement.spacedBy(6.dp),
+                                ) {
+                                    PixelIcon(id = mode.icon, sizeDp = 15.dp)
+                                    Text(
+                                        text = mode.name,
+                                        color = g.text,
+                                        fontFamily = GlassFontFamily,
+                                        fontWeight = FontWeight.SemiBold,
+                                        fontSize = 13.sp,
+                                    )
+                                }
+                            }
+                            PixelButton(
+                                onClick = onOpenCreateMode,
+                                variant = PixelButtonVariant.NEUTRAL,
+                                minHeight = 34.dp,
+                            ) {
+                                Text("+ Новый", fontFamily = GlassFontFamily, fontWeight = FontWeight.SemiBold, fontSize = 12.sp)
+                            }
+                        }
+                    }
+
+                    Spacer(Modifier.height(10.dp))
+
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    ) {
+                        PixelButton(
+                            onClick = { draftTimerKind = "timer" },
+                            variant = if (draftTimerKind == "timer") PixelButtonVariant.SECONDARY else PixelButtonVariant.NEUTRAL,
+                            modifier = Modifier.weight(1f),
+                            minHeight = 40.dp,
+                        ) {
+                            Text("Таймер", fontFamily = GlassFontFamily, fontWeight = FontWeight.SemiBold, fontSize = 13.sp)
+                        }
+                        PixelButton(
+                            onClick = { draftTimerKind = "stopwatch" },
+                            variant = if (draftTimerKind == "stopwatch") PixelButtonVariant.SECONDARY else PixelButtonVariant.NEUTRAL,
+                            modifier = Modifier.weight(1f),
+                            minHeight = 40.dp,
+                        ) {
+                            Text("Секундомер", fontFamily = GlassFontFamily, fontWeight = FontWeight.SemiBold, fontSize = 13.sp)
+                        }
+                    }
+
+                    if (draftTimerKind == "timer") {
+                        Spacer(Modifier.height(8.dp))
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.spacedBy(6.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                        ) {
+                            for (preset in listOf(25, 45, 60)) {
+                                PixelButton(
+                                    onClick = { draftMinutes = preset },
+                                    variant = if (draftMinutes == preset) PixelButtonVariant.SECONDARY else PixelButtonVariant.NEUTRAL,
+                                    modifier = Modifier.weight(1f),
+                                    minHeight = 36.dp,
+                                ) {
+                                    Text("${preset}м", fontFamily = GlassFontFamily, fontWeight = FontWeight.Bold, fontSize = 13.sp)
+                                }
+                            }
+                            PixelButton(
+                                onClick = { draftMinutes = minOf(480, draftMinutes + 5) },
+                                variant = PixelButtonVariant.NEUTRAL,
+                                minHeight = 36.dp,
+                            ) {
+                                Text("+5м", fontFamily = GlassFontFamily, fontWeight = FontWeight.Bold, fontSize = 13.sp)
+                            }
+                        }
+                    }
+
+                    Spacer(Modifier.height(10.dp))
+
+                    PixelButton(
+                        onClick = {
+                            if (selectedMode != null) {
+                                onStartSession(selectedMode, draftTimerKind, draftMinutes)
+                            }
+                        },
+                        enabled = selectedMode != null,
+                        variant = PixelButtonVariant.PRIMARY,
+                        modifier = Modifier.fillMaxWidth(),
+                    ) {
+                        Text(
+                            text = "Начать фокус",
+                            fontFamily = GlassFontFamily,
+                            fontWeight = FontWeight.Bold,
+                            fontSize = 15.sp,
+                        )
+                    }
+                }
+
+                Spacer(Modifier.height(10.dp))
+
+                AmbientSoundBar(
+                    sound = uiState.syncState.settings.ambientSound,
+                    volume = uiState.syncState.settings.ambientVolume,
+                    onSelectSound = onSelectAmbientSound,
+                    onChangeVolume = onChangeAmbientVolume,
+                )
+            }
+
+            // Living Mascot Glass Terrarium
+            SmoothSceneBanner(
+                themeId = uiState.syncState.settings.themeId,
+                colorScheme = uiState.syncState.settings.colorScheme,
+                isActive = isRunning,
+                mascot = sceneConfig,
+            )
+
+            MascotPanel(
+                mascot = mascot,
+                progress = mascotProgress,
+                mood = effectiveMood,
+                microScene = effectiveMicroScene,
+                isFocusing = isRunning,
+                speechText = speechText,
+                pokeTick = pokeTick,
+                onPoke = handlePoke,
+                onFeed = {
+                    if (mascot.treats > 0) {
+                        dialogueSeed += 1
+                        triggerMood(MascotMood.EATING)
+                        showBubble(MascotDialogues.pickMascotDialogue(MascotDialogueCategory.FEED, dialogueSeed))
+                        onFeedMascot()
+                    }
+                },
+                onOpenWardrobe = { wardrobeOpen = true },
+            )
+
+            // Tight 2x2 Bento KPI Strip
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(10.dp),
+            ) {
+                GlassCard(modifier = Modifier.weight(1f)) {
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        Text("Цель дня", color = g.textMuted, fontFamily = GlassFontFamily, fontSize = 12.sp)
+                        PixelBadge(
+                            text = "${uiState.dailyGoal.todayGoalPercent}%",
+                            tone = if (uiState.dailyGoal.todayGoalCompleted) PixelBadgeTone.SUCCESS else PixelBadgeTone.ACCENT,
+                        )
+                    }
+                    Spacer(Modifier.height(4.dp))
+                    Text(
+                        text = "${uiState.dailyGoal.todayMinutes}/${uiState.dailyGoal.goalMinutes} мин",
+                        color = g.text,
+                        fontFamily = GlassFontFamily,
+                        fontWeight = FontWeight.Bold,
+                        fontSize = 16.sp,
+                    )
+                }
+                GlassCard(modifier = Modifier.weight(1f)) {
+                    Text("Серия дней", color = g.textMuted, fontFamily = GlassFontFamily, fontSize = 12.sp)
+                    Spacer(Modifier.height(4.dp))
+                    Text(
+                        text = "${uiState.stats.currentStreakDays} ${Formatters.pluralizeRu(uiState.stats.currentStreakDays, "день", "дня", "дней")}",
+                        color = g.text,
+                        fontFamily = GlassFontFamily,
+                        fontWeight = FontWeight.Bold,
+                        fontSize = 16.sp,
+                    )
+                    Text(
+                        text = "Рекорд: ${uiState.stats.bestStreakDays}",
+                        color = g.textMuted,
+                        fontFamily = GlassFontFamily,
+                        fontSize = 11.sp,
+                    )
+                }
+            }
+
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(10.dp),
+            ) {
+                GlassCard(modifier = Modifier.weight(1f)) {
+                    Text("Дисциплина", color = g.textMuted, fontFamily = GlassFontFamily, fontSize = 12.sp)
+                    Spacer(Modifier.height(4.dp))
+                    Text(
+                        text = "${uiState.stats.discipline.cleanPercent}% чистых",
+                        color = g.text,
+                        fontFamily = GlassFontFamily,
+                        fontWeight = FontWeight.Bold,
+                        fontSize = 16.sp,
+                    )
+                    Text(
+                        text = "Отбито: ${uiState.stats.discipline.resistedCount}",
+                        color = g.success,
+                        fontFamily = GlassFontFamily,
+                        fontSize = 11.sp,
+                    )
+                }
+                GlassCard(
+                    modifier = Modifier
+                        .weight(1f)
+                        .clickable { onGoToStats() },
+                ) {
+                    Text("Статистика →", color = g.accent, fontFamily = GlassFontFamily, fontWeight = FontWeight.SemiBold, fontSize = 12.sp)
+                    Spacer(Modifier.height(4.dp))
+                    Text(
+                        text = Formatters.formatDurationRu(uiState.stats.todaySec),
+                        color = g.text,
+                        fontFamily = GlassFontFamily,
+                        fontWeight = FontWeight.Bold,
+                        fontSize = 16.sp,
+                    )
+                    Text(
+                        text = uiState.syncStatus.status.labelRu,
+                        color = g.textMuted,
+                        fontFamily = GlassFontFamily,
+                        fontSize = 11.sp,
+                    )
+                }
+            }
+        }
+
+        if (showFinishNoteDialog) {
+            SessionNoteDialog(
+                onDismiss = { showFinishNoteDialog = false },
+                onConfirm = { note ->
+                    showFinishNoteDialog = false
+                    onFinishEarly(note)
+                },
+            )
+        }
+
+        if (wardrobeOpen) {
+            MascotWardrobeDialog(
+                mascot = mascot,
+                progress = mascotProgress,
+                mood = effectiveMood,
+                onDismiss = { wardrobeOpen = false },
+                onRename = onRenameMascot,
+                onCustomize = onCustomizeMascot,
+            )
+        }
+        return
+    }
+
     Column(
         modifier = Modifier
             .fillMaxSize()
@@ -229,18 +651,7 @@ fun FocusScreen(
             themeId = uiState.syncState.settings.themeId,
             colorScheme = uiState.syncState.settings.colorScheme,
             isActive = active?.status == "running",
-            mascot = SceneMascotConfig(
-                name = mascot.name,
-                stageId = mascotProgress.stage.id,
-                heatTier = mascotProgress.heatTier.id,
-                flameColor = mascot.flameColor,
-                accessory = mascot.accessory,
-                mood = effectiveMood,
-                microScene = effectiveMicroScene,
-                speechText = speechText,
-                pokeTick = pokeTick,
-                onPoke = handlePoke,
-            ),
+            mascot = sceneConfig,
         )
 
         MascotPanel(
@@ -341,7 +752,7 @@ fun FocusScreen(
                     }
 
                     PixelButton(
-                        onClick = onFinishEarly,
+                        onClick = { showFinishNoteDialog = true },
                         variant = PixelButtonVariant.PRIMARY,
                         modifier = Modifier.weight(1f),
                     ) {
@@ -606,6 +1017,16 @@ fun FocusScreen(
             onDismiss = { wardrobeOpen = false },
             onRename = onRenameMascot,
             onCustomize = onCustomizeMascot,
+        )
+    }
+
+    if (showFinishNoteDialog) {
+        SessionNoteDialog(
+            onDismiss = { showFinishNoteDialog = false },
+            onConfirm = { note ->
+                showFinishNoteDialog = false
+                onFinishEarly(note)
+            },
         )
     }
 }

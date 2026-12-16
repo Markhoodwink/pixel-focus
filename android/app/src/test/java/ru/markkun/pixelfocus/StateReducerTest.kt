@@ -193,4 +193,67 @@ class StateReducerTest {
         assertEquals(0, afterZeroFeed.mascot.treats)
         assertEquals(1, afterZeroFeed.mascot.totalFeeds)
     }
+
+    @Test
+    fun `clamps daily goal & ambient settings and saves trimmed session notes`() {
+        var state = createInitialSyncState("2026-12-16T10:00:00Z")
+        assertEquals("glass", state.settings.interfaceStyle)
+        assertEquals(120, state.settings.dailyGoalMinutes)
+        assertEquals("off", state.settings.ambientSound)
+        assertEquals(0.35, state.settings.ambientVolume, 0.001)
+
+        state = StateReducer.applyMutation(
+            state,
+            SyncMutationFactory.settingsUpdate(
+                id = "set-v050",
+                timestamp = "2026-12-16T10:01:00Z",
+                clientId = "a1",
+                updatedAt = "2026-12-16T10:01:00Z",
+                themeId = "midnight-aurora",
+                interfaceStyle = "pixel",
+                dailyGoalMinutes = 999,
+                ambientSound = "rain",
+                ambientVolume = 1.6,
+            ),
+        ).first
+
+        assertEquals("midnight-aurora", state.settings.themeId)
+        assertEquals("pixel", state.settings.interfaceStyle)
+        assertEquals(720, state.settings.dailyGoalMinutes)
+        assertEquals("rain", state.settings.ambientSound)
+        assertEquals(1.0, state.settings.ambientVolume, 0.001)
+
+        val sess = ActiveSession(
+            id = "sess-note",
+            modeId = "m1",
+            modeName = "Физика",
+            modeIcon = "flask",
+            timerKind = "timer",
+            targetDurationSec = 1500,
+            status = "running",
+            startedAt = "2026-12-16T10:02:00Z",
+            lastResumedAt = "2026-12-16T10:02:00Z",
+            accumulatedElapsedSec = 0,
+            resistedDistractions = 0,
+            snoozedDistractions = 0,
+        )
+        state = StateReducer.applyMutations(
+            state,
+            listOf(
+                SyncMutationFactory.sessionStart("sn-1", "2026-12-16T10:02:00Z", "a1", sess),
+                SyncMutationFactory.sessionFinish(
+                    id = "sn-2",
+                    timestamp = "2026-12-16T10:27:00Z",
+                    clientId = "a1",
+                    sessionId = "sess-note",
+                    endedAt = "2026-12-16T10:27:00Z",
+                    elapsedSec = 1500,
+                    status = "completed",
+                    note = "  Решил 8 задач по физике  ",
+                ),
+            ),
+        ).first
+
+        assertEquals("Решил 8 задач по физике", state.sessions[0].note)
+    }
 }

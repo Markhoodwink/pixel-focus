@@ -16,6 +16,8 @@ import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -25,6 +27,8 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
@@ -33,6 +37,8 @@ import androidx.compose.ui.window.Dialog
 import ru.markkun.pixelfocus.data.MascotProgressSummary
 import ru.markkun.pixelfocus.data.MascotProgression
 import ru.markkun.pixelfocus.data.MascotState
+import ru.markkun.pixelfocus.ui.theme.GlassFontFamily
+import ru.markkun.pixelfocus.ui.theme.LocalGlassColors
 import ru.markkun.pixelfocus.ui.theme.LocalPixelColors
 import ru.markkun.pixelfocus.ui.theme.PixelifyFontFamily
 
@@ -46,7 +52,10 @@ fun MascotWardrobeDialog(
     onRename: (String) -> Unit,
     onCustomize: (flameColor: String?, accessory: String?) -> Unit,
 ) {
+    val isGlass = rememberIsGlassStyle()
+    val g = LocalGlassColors.current
     val c = LocalPixelColors.current
+    val font = if (isGlass) GlassFontFamily else PixelifyFontFamily
     var nameDraft by remember(mascot.name) { mutableStateOf(mascot.name) }
     var savedNotice by remember { mutableStateOf(false) }
 
@@ -63,8 +72,8 @@ fun MascotWardrobeDialog(
             ) {
                 Text(
                     text = "Гардероб Огонька",
-                    color = c.text,
-                    fontFamily = PixelifyFontFamily,
+                    color = if (isGlass) g.text else c.text,
+                    fontFamily = font,
                     fontWeight = FontWeight.Bold,
                     fontSize = 19.sp,
                 )
@@ -73,7 +82,7 @@ fun MascotWardrobeDialog(
                     variant = PixelButtonVariant.NEUTRAL,
                     minHeight = 36.dp,
                 ) {
-                    Text("Закрыть", fontFamily = PixelifyFontFamily, fontWeight = FontWeight.Bold, fontSize = 13.sp)
+                    Text("Закрыть", fontFamily = font, fontWeight = FontWeight.Bold, fontSize = 13.sp)
                 }
             }
 
@@ -86,26 +95,51 @@ fun MascotWardrobeDialog(
                 verticalArrangement = Arrangement.spacedBy(12.dp),
             ) {
                 // Превью
+                val previewShape = RoundedCornerShape(if (isGlass) 16.dp else 0.dp)
                 Row(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .background(c.bgAlt)
-                        .border(2.dp, c.border)
+                        .clip(previewShape)
+                        .background(if (isGlass) g.insetBg else c.bgAlt, previewShape)
+                        .border(if (isGlass) 1.dp else 2.dp, if (isGlass) g.borderBottom else c.border, previewShape)
                         .padding(10.dp),
                     horizontalArrangement = Arrangement.spacedBy(12.dp),
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
-                    MascotShowcaseFrame(
-                        flameColor = mascot.flameColor,
-                        sizeDp = 88.dp,
-                    ) {
-                        PixelFlameCanvas(
-                            stageId = progress.stage.id,
-                            heatTier = progress.heatTier.id,
+                    if (isGlass) {
+                        val palette = FlamePalettes.forColor(mascot.flameColor)
+                        Box(
+                            modifier = Modifier
+                                .size(88.dp)
+                                .clip(CircleShape)
+                                .background(
+                                    Brush.radialGradient(listOf(Color(palette.showcaseTint), g.portraitBase)),
+                                    CircleShape,
+                                )
+                                .border(1.dp, g.borderTop, CircleShape),
+                            contentAlignment = Alignment.Center,
+                        ) {
+                            SmoothFlameCanvas(
+                                stageId = progress.stage.id,
+                                heatTier = progress.heatTier.id,
+                                flameColor = mascot.flameColor,
+                                accessory = mascot.accessory,
+                                mood = if (mood == MascotMood.PAUSED) MascotMood.IDLE else mood,
+                            )
+                        }
+                    } else {
+                        MascotShowcaseFrame(
                             flameColor = mascot.flameColor,
-                            accessory = mascot.accessory,
-                            mood = if (mood == MascotMood.PAUSED) MascotMood.IDLE else mood,
-                        )
+                            sizeDp = 88.dp,
+                        ) {
+                            PixelFlameCanvas(
+                                stageId = progress.stage.id,
+                                heatTier = progress.heatTier.id,
+                                flameColor = mascot.flameColor,
+                                accessory = mascot.accessory,
+                                mood = if (mood == MascotMood.PAUSED) MascotMood.IDLE else mood,
+                            )
+                        }
                     }
 
                     Column(
@@ -118,8 +152,8 @@ fun MascotWardrobeDialog(
                         ) {
                             Text(
                                 text = mascot.name,
-                                color = c.text,
-                                fontFamily = PixelifyFontFamily,
+                                color = if (isGlass) g.text else c.text,
+                                fontFamily = font,
                                 fontWeight = FontWeight.Bold,
                                 fontSize = 17.sp,
                             )
@@ -127,14 +161,14 @@ fun MascotWardrobeDialog(
                         }
                         Text(
                             text = progress.stage.description,
-                            color = c.textMuted,
-                            fontFamily = PixelifyFontFamily,
+                            color = if (isGlass) g.textMuted else c.textMuted,
+                            fontFamily = font,
                             fontSize = 13.sp,
                         )
                         Text(
                             text = "Зефир: ${mascot.treats} · Кормлений: ${mascot.totalFeeds} · ${progress.effectiveXp} XP",
-                            color = c.textMuted,
-                            fontFamily = PixelifyFontFamily,
+                            color = if (isGlass) g.textMuted else c.textMuted,
+                            fontFamily = font,
                             fontWeight = FontWeight.Bold,
                             fontSize = 12.sp,
                         )
@@ -196,11 +230,29 @@ fun MascotWardrobeDialog(
                     for (item in MascotProgression.MASCOT_FLAME_COLORS) {
                         val unlocked = progress.unlocks.colors[item.id] == true
                         val selected = mascot.flameColor == item.id
+                        val itemShape = RoundedCornerShape(if (isGlass) 14.dp else 0.dp)
                         Column(
                             modifier = Modifier
                                 .fillMaxWidth()
-                                .background(if (selected) c.headerBg else c.surface)
-                                .border(2.dp, if (selected) c.accent else c.border)
+                                .clip(itemShape)
+                                .background(
+                                    color = when {
+                                        selected && isGlass -> g.accent.copy(alpha = 0.16f)
+                                        selected -> c.headerBg
+                                        isGlass -> g.insetBg
+                                        else -> c.surface
+                                    },
+                                    shape = itemShape,
+                                )
+                                .border(
+                                    if (isGlass) 1.dp else 2.dp,
+                                    if (selected) {
+                                        if (isGlass) g.accent else c.accent
+                                    } else {
+                                        if (isGlass) g.borderBottom else c.border
+                                    },
+                                    itemShape,
+                                )
                                 .clickable(enabled = unlocked) {
                                     onCustomize(item.id, null)
                                 }
@@ -256,11 +308,29 @@ fun MascotWardrobeDialog(
                     for (item in MascotProgression.MASCOT_ACCESSORIES) {
                         val unlocked = progress.unlocks.accessories[item.id] == true
                         val selected = mascot.accessory == item.id
+                        val itemShape = RoundedCornerShape(if (isGlass) 14.dp else 0.dp)
                         Column(
                             modifier = Modifier
                                 .fillMaxWidth()
-                                .background(if (selected) c.headerBg else c.surface)
-                                .border(2.dp, if (selected) c.accent else c.border)
+                                .clip(itemShape)
+                                .background(
+                                    color = when {
+                                        selected && isGlass -> g.accent.copy(alpha = 0.16f)
+                                        selected -> c.headerBg
+                                        isGlass -> g.insetBg
+                                        else -> c.surface
+                                    },
+                                    shape = itemShape,
+                                )
+                                .border(
+                                    if (isGlass) 1.dp else 2.dp,
+                                    if (selected) {
+                                        if (isGlass) g.accent else c.accent
+                                    } else {
+                                        if (isGlass) g.borderBottom else c.border
+                                    },
+                                    itemShape,
+                                )
                                 .clickable(enabled = unlocked) {
                                     onCustomize(null, item.id)
                                 }

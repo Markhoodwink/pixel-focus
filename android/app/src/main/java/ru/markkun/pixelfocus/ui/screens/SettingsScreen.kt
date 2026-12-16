@@ -19,8 +19,12 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.Slider
+import androidx.compose.material3.SliderDefaults
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
@@ -31,6 +35,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
@@ -43,9 +48,12 @@ import androidx.lifecycle.compose.LocalLifecycleOwner
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import ru.markkun.pixelfocus.data.APP_VERSION
+import ru.markkun.pixelfocus.data.MAX_DAILY_GOAL_MINUTES
+import ru.markkun.pixelfocus.data.MIN_DAILY_GOAL_MINUTES
 import ru.markkun.pixelfocus.service.InstalledAppInfo
 import ru.markkun.pixelfocus.service.PermissionHelper
 import ru.markkun.pixelfocus.ui.MainUiState
+import ru.markkun.pixelfocus.ui.components.AmbientSoundBar
 import ru.markkun.pixelfocus.ui.components.PixelBadge
 import ru.markkun.pixelfocus.ui.components.PixelBadgeTone
 import ru.markkun.pixelfocus.ui.components.PixelButton
@@ -53,6 +61,9 @@ import ru.markkun.pixelfocus.ui.components.PixelButtonVariant
 import ru.markkun.pixelfocus.ui.components.PixelCard
 import ru.markkun.pixelfocus.ui.components.PixelTextField
 import ru.markkun.pixelfocus.ui.components.PixelToggle
+import ru.markkun.pixelfocus.ui.components.rememberIsGlassStyle
+import ru.markkun.pixelfocus.ui.theme.GlassFontFamily
+import ru.markkun.pixelfocus.ui.theme.LocalGlassColors
 import ru.markkun.pixelfocus.ui.theme.LocalPixelColors
 import ru.markkun.pixelfocus.ui.theme.PixelifyFontFamily
 import ru.markkun.pixelfocus.ui.theme.THEME_CATALOG
@@ -62,13 +73,20 @@ fun SettingsScreen(
     uiState: MainUiState,
     onSelectTheme: (String) -> Unit,
     onToggleColorScheme: () -> Unit,
+    onSelectInterfaceStyle: (String) -> Unit,
+    onSetDailyGoalMinutes: (Int) -> Unit,
+    onSelectAmbientSound: (String) -> Unit,
+    onChangeAmbientVolume: (Double) -> Unit,
     onSetAntiDistraction: (Boolean) -> Unit,
     onSetSnoozeMinutes: (Int) -> Unit,
     onToggleBlockedPackage: (String) -> Unit,
     onSaveSync: (String, String) -> Unit,
     onVerifyAndSync: ((Result<String>) -> Unit) -> Unit,
 ) {
+    val isGlass = rememberIsGlassStyle()
+    val g = LocalGlassColors.current
     val c = LocalPixelColors.current
+    val font = if (isGlass) GlassFontFamily else PixelifyFontFamily
     val context = LocalContext.current
     val lifecycleOwner = LocalLifecycleOwner.current
     val settings = uiState.syncState.settings
@@ -131,7 +149,7 @@ fun SettingsScreen(
             .padding(14.dp),
         verticalArrangement = Arrangement.spacedBy(12.dp),
     ) {
-        // Тема и светлая/тёмная палитра
+        // Стиль, тема и цели дня
         PixelCard(alt = true) {
             Row(
                 modifier = Modifier.fillMaxWidth(),
@@ -139,9 +157,9 @@ fun SettingsScreen(
                 verticalAlignment = Alignment.CenterVertically,
             ) {
                 Text(
-                    text = "Пиксельная тема",
-                    color = c.text,
-                    fontFamily = PixelifyFontFamily,
+                    text = "Стиль и тема",
+                    color = if (isGlass) g.text else c.text,
+                    fontFamily = font,
                     fontWeight = FontWeight.Bold,
                     fontSize = 18.sp,
                 )
@@ -150,22 +168,66 @@ fun SettingsScreen(
                     variant = PixelButtonVariant.NEUTRAL,
                 ) {
                     Text(
-                        text = if (c.isDark) "Тёмная" else "Светлая",
-                        fontFamily = PixelifyFontFamily,
+                        text = if ((if (isGlass) g.isDark else c.isDark)) "Тёмная" else "Светлая",
+                        fontFamily = font,
                         fontWeight = FontWeight.Bold,
                     )
                 }
             }
             Spacer(Modifier.height(10.dp))
 
+            Text(
+                text = "Стиль интерфейса",
+                color = if (isGlass) g.textMuted else c.textMuted,
+                fontFamily = font,
+                fontWeight = FontWeight.SemiBold,
+                fontSize = 13.sp,
+            )
+            Spacer(Modifier.height(6.dp))
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+            ) {
+                PixelButton(
+                    onClick = { onSelectInterfaceStyle("glass") },
+                    variant = if (settings.interfaceStyle != "pixel") PixelButtonVariant.PRIMARY else PixelButtonVariant.NEUTRAL,
+                    modifier = Modifier.weight(1f),
+                ) {
+                    Text("Стекло (Glass)", fontFamily = font, fontWeight = FontWeight.Bold, fontSize = 13.sp)
+                }
+                PixelButton(
+                    onClick = { onSelectInterfaceStyle("pixel") },
+                    variant = if (settings.interfaceStyle == "pixel") PixelButtonVariant.PRIMARY else PixelButtonVariant.NEUTRAL,
+                    modifier = Modifier.weight(1f),
+                ) {
+                    Text("Пиксельный", fontFamily = font, fontWeight = FontWeight.Bold, fontSize = 13.sp)
+                }
+            }
+
+            Spacer(Modifier.height(12.dp))
+
             for (theme in THEME_CATALOG) {
                 val active = settings.themeId == theme.id
+                val itemShape = RoundedCornerShape(if (isGlass) 16.dp else 0.dp)
                 Column(
                     modifier = Modifier
                         .fillMaxWidth()
                         .padding(bottom = 8.dp)
-                        .background(if (active) c.headerBg else c.surface)
-                        .border(2.dp, if (active) c.accent else c.border)
+                        .clip(itemShape)
+                        .background(
+                            color = when {
+                                active && isGlass -> g.accent.copy(alpha = 0.16f)
+                                active -> c.headerBg
+                                isGlass -> g.insetBg
+                                else -> c.surface
+                            },
+                            shape = itemShape,
+                        )
+                        .border(
+                            if (isGlass) 1.dp else 2.dp,
+                            if (active) (if (isGlass) g.accent else c.accent) else (if (isGlass) g.borderBottom else c.border),
+                            itemShape,
+                        )
                         .clickable { onSelectTheme(theme.id) }
                         .padding(12.dp),
                 ) {
@@ -176,8 +238,8 @@ fun SettingsScreen(
                     ) {
                         Text(
                             text = theme.name,
-                            color = c.text,
-                            fontFamily = PixelifyFontFamily,
+                            color = if (isGlass) g.text else c.text,
+                            fontFamily = font,
                             fontWeight = FontWeight.Bold,
                             fontSize = 16.sp,
                         )
@@ -188,9 +250,9 @@ fun SettingsScreen(
                     Spacer(Modifier.height(4.dp))
                     Text(
                         text = theme.description,
-                        color = c.textMuted,
-                        fontFamily = PixelifyFontFamily,
-                        fontSize = 14.sp,
+                        color = if (isGlass) g.textMuted else c.textMuted,
+                        fontFamily = font,
+                        fontSize = 13.sp,
                     )
                     Spacer(Modifier.height(6.dp))
                     Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
@@ -198,13 +260,63 @@ fun SettingsScreen(
                             Box(
                                 modifier = Modifier
                                     .size(16.dp)
+                                    .clip(if (isGlass) CircleShape else RoundedCornerShape(0.dp))
                                     .background(swatch)
-                                    .border(1.dp, c.border),
+                                    .border(1.dp, if (isGlass) g.borderBottom else c.border, if (isGlass) CircleShape else RoundedCornerShape(0.dp)),
                             )
                         }
                     }
                 }
             }
+
+            Spacer(Modifier.height(8.dp))
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Text(
+                    text = "Цель дня (минут)",
+                    color = if (isGlass) g.text else c.text,
+                    fontFamily = font,
+                    fontWeight = FontWeight.Bold,
+                    fontSize = 15.sp,
+                )
+                PixelBadge(text = "${settings.dailyGoalMinutes} мин", tone = PixelBadgeTone.ACCENT)
+            }
+            Slider(
+                value = settings.dailyGoalMinutes.toFloat(),
+                onValueChange = { onSetDailyGoalMinutes((it.toInt() / 15) * 15) },
+                valueRange = MIN_DAILY_GOAL_MINUTES.toFloat()..MAX_DAILY_GOAL_MINUTES.toFloat(),
+                colors = SliderDefaults.colors(
+                    thumbColor = if (isGlass) g.accent else c.accent,
+                    activeTrackColor = if (isGlass) g.accent else c.accent,
+                    inactiveTrackColor = if (isGlass) g.ringTrack else c.surface,
+                ),
+            )
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(6.dp),
+            ) {
+                for (preset in listOf(60, 120, 180, 240)) {
+                    PixelButton(
+                        onClick = { onSetDailyGoalMinutes(preset) },
+                        variant = if (settings.dailyGoalMinutes == preset) PixelButtonVariant.PRIMARY else PixelButtonVariant.NEUTRAL,
+                        modifier = Modifier.weight(1f),
+                        minHeight = 36.dp,
+                    ) {
+                        Text("${preset}м", fontFamily = font, fontWeight = FontWeight.Bold, fontSize = 12.sp)
+                    }
+                }
+            }
+
+            Spacer(Modifier.height(10.dp))
+            AmbientSoundBar(
+                sound = settings.ambientSound,
+                volume = settings.ambientVolume,
+                onSelectSound = onSelectAmbientSound,
+                onChangeVolume = onChangeAmbientVolume,
+            )
         }
 
         // Разрешения для анти-отвлечения

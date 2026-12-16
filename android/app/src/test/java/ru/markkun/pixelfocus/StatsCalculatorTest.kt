@@ -96,5 +96,18 @@ class StatsCalculatorTest {
         assertEquals(1, summary.discipline.snoozedCount)
         assertEquals(1, summary.discipline.brokenCount)
         assertEquals(67, summary.discipline.cleanPercent)
+
+        val goalHalf = StatsCalculator.computeDailyGoalProgress(3600, 120)
+        assertEquals(50, goalHalf.todayGoalPercent)
+        assertEquals(false, goalHalf.todayGoalCompleted)
+
+        val goalFull = StatsCalculator.computeDailyGoalProgress(7500, 120)
+        assertEquals(100, goalFull.todayGoalPercent)
+        assertEquals(true, goalFull.todayGoalCompleted)
+
+        val recent = StatsCalculator.getRecentSessions(sessions, listOf(mode), 10)
+        assertEquals(2, recent.size)
+        assertEquals("s1", recent[0].id)
+        assertEquals("s2", recent[1].id)
     }
 }

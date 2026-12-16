@@ -41,6 +41,9 @@ import ru.markkun.pixelfocus.ui.components.PixelButtonVariant
 import ru.markkun.pixelfocus.ui.components.PixelCard
 import ru.markkun.pixelfocus.ui.components.PixelIcon
 import ru.markkun.pixelfocus.ui.components.PixelTextField
+import ru.markkun.pixelfocus.ui.components.rememberIsGlassStyle
+import ru.markkun.pixelfocus.ui.theme.GlassFontFamily
+import ru.markkun.pixelfocus.ui.theme.LocalGlassColors
 import ru.markkun.pixelfocus.ui.theme.LocalPixelColors
 import ru.markkun.pixelfocus.ui.theme.PixelifyFontFamily
 
@@ -51,6 +54,8 @@ fun ModesScreen(
     onUpdateMode: (String, String, String, String, Int) -> Unit,
     onDeleteMode: (String) -> Unit,
 ) {
+    val isGlass = rememberIsGlassStyle()
+    val g = LocalGlassColors.current
     val c = LocalPixelColors.current
     val modes = uiState.syncState.modes
     var showCreate by remember { mutableStateOf(false) }
@@ -72,15 +77,15 @@ fun ModesScreen(
                 Column(modifier = Modifier.weight(1f)) {
                     Text(
                         text = "Мои режимы фокуса",
-                        color = c.text,
-                        fontFamily = PixelifyFontFamily,
+                        color = if (isGlass) g.text else c.text,
+                        fontFamily = if (isGlass) GlassFontFamily else PixelifyFontFamily,
                         fontWeight = FontWeight.Bold,
                         fontSize = 18.sp,
                     )
                     Text(
                         text = "Синхронизируются между ПК и телефоном в реальном времени.",
-                        color = c.textMuted,
-                        fontFamily = PixelifyFontFamily,
+                        color = if (isGlass) g.textMuted else c.textMuted,
+                        fontFamily = if (isGlass) GlassFontFamily else PixelifyFontFamily,
                         fontSize = 14.sp,
                     )
                 }

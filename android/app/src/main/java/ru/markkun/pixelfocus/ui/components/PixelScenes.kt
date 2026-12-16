@@ -174,6 +174,13 @@ fun PixelSceneBanner(
                 mascot = mascot,
                 jumpOffsetUnits = if (jumpTicks > 0) -2 else 0,
             )
+        } else if (themeId == "midnight-aurora") {
+            AuroraSceneCanvas(
+                colorScheme = colorScheme,
+                tick = tick,
+                mascot = mascot,
+                jumpOffsetUnits = if (jumpTicks > 0) -2 else 0,
+            )
         } else {
             NewYearSceneCanvas(
                 colorScheme = colorScheme,
@@ -185,7 +192,7 @@ fun PixelSceneBanner(
         }
 
         if (mascot?.onPoke != null) {
-            val leftFraction = if (themeId == "tropical-forest") 0.50f else 0.538f
+            val leftFraction = if (themeId == "new-year") 0.538f else 0.50f
             val hitW = 84.dp
             val hitX = (bannerWidth * leftFraction) - (hitW / 2)
             Box(
@@ -708,6 +715,57 @@ private fun TropicalForestSceneCanvas(
             if (visible) {
                 gridRect(gridW, gridH, px, py, 1f, 1f, if (isDark) Color(0xFFFEFAE0) else Color(0xFFDDA15E))
             }
+        }
+    }
+}
+
+@Composable
+private fun AuroraSceneCanvas(
+    colorScheme: String,
+    tick: Int,
+    mascot: SceneMascotConfig?,
+    jumpOffsetUnits: Int,
+) {
+    val isDark = colorScheme == "dark"
+    Canvas(modifier = Modifier.fillMaxSize()) {
+        val gridW = 320f
+        val gridH = 80f
+        gridRect(gridW, gridH, 0f, 0f, gridW, 36f, if (isDark) Color(0xFF090D1F) else Color(0xFF93C5FD))
+        gridRect(gridW, gridH, 0f, 36f, gridW, 44f, if (isDark) Color(0xFF121A3A) else Color(0xFFBFDBFE))
+
+        for (x in 0 until 320 step 4) {
+            val wave = sin(tick * 0.18f + x * 0.06f) * 5f
+            val bandY = 18f + wave
+            gridRect(gridW, gridH, x.toFloat(), bandY, 4f, 6f, if (isDark) Color(0x8C2DD4BF) else Color(0x730D9488))
+            gridRect(gridW, gridH, x.toFloat(), bandY + 6f, 4f, 4f, if (isDark) Color(0x66A78BFA) else Color(0x4D7C3AED))
+        }
+
+        val groundY = 58
+        drawPineSilhouette(gridW, gridH, 48, groundY, 26, if (isDark) Color(0xFF1C2754) else Color(0xFF6488C7))
+        drawPineSilhouette(gridW, gridH, 264, groundY, 24, if (isDark) Color(0xFF1C2754) else Color(0xFF6488C7))
+
+        gridRect(gridW, gridH, 0f, groundY.toFloat(), gridW, 22f, if (isDark) Color(0xFFBFD7FF) else Color(0xFFEFF6FF))
+        gridRect(gridW, gridH, 0f, (groundY + 5).toFloat(), gridW, 17f, if (isDark) Color(0xFF7090C8) else Color(0xFFBFDBFE))
+
+        if (mascot != null) {
+            val sx = size.width / gridW
+            val sy = size.height / gridH
+            drawPixelFlame(
+                anchorX = 160f * sx,
+                anchorY = 66f * sy,
+                scaleX = 2f * sx,
+                scaleY = 2f * sy,
+                tick = tick,
+                stageId = mascot.stageId,
+                heatTier = mascot.heatTier,
+                flameColor = mascot.flameColor,
+                accessory = mascot.accessory,
+                mood = mascot.mood,
+                microScene = mascot.microScene,
+                jumpOffsetUnits = jumpOffsetUnits,
+                showHalo = true,
+                showGroundPool = true,
+            )
         }
     }
 }

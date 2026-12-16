@@ -32,13 +32,15 @@ import ru.markkun.pixelfocus.data.SyncedSettings
 import ru.markkun.pixelfocus.ui.components.FlamePalettes
 import ru.markkun.pixelfocus.ui.components.MascotMood
 import ru.markkun.pixelfocus.ui.components.drawPixelFlameOnAndroidCanvas
+import ru.markkun.pixelfocus.ui.components.drawSmoothFlameOnAndroidCanvas
+import ru.markkun.pixelfocus.ui.theme.resolveGlassColors
 import ru.markkun.pixelfocus.ui.theme.resolvePixelColors
 
 class DistractionOverlayController(private val context: Context) {
     private val windowManager = context.getSystemService(Context.WINDOW_SERVICE) as WindowManager
     private var rootView: View? = null
     private var timerTextView: TextView? = null
-    private var flameView: PixelFlameOverlayView? = null
+    private var stopFlameAnimation: (() -> Unit)? = null
     private var currentPackage: String? = null
 
     fun isShowing(): Boolean = rootView != null
@@ -61,17 +63,30 @@ class DistractionOverlayController(private val context: Context) {
         }
         dismiss()
 
+        val isGlass = settings.interfaceStyle != "pixel"
         val palette = resolvePixelColors(settings.themeId, settings.colorScheme)
-        val pixelifyBold = ResourcesCompat.getFont(context, R.font.pixelify_sans_bold) ?: Typeface.DEFAULT_BOLD
-        val pixelifyMedium = ResourcesCompat.getFont(context, R.font.pixelify_sans_medium) ?: Typeface.DEFAULT
-        val pressStart = ResourcesCompat.getFont(context, R.font.press_start_2p_regular) ?: Typeface.MONOSPACE
+        val glass = resolveGlassColors(settings.themeId, settings.colorScheme)
+        val pixelifyBold = if (isGlass) Typeface.create(Typeface.SANS_SERIF, Typeface.BOLD) else (ResourcesCompat.getFont(context, R.font.pixelify_sans_bold) ?: Typeface.DEFAULT_BOLD)
+        val pixelifyMedium = if (isGlass) Typeface.SANS_SERIF else (ResourcesCompat.getFont(context, R.font.pixelify_sans_medium) ?: Typeface.DEFAULT)
+        val pressStart = if (isGlass) Typeface.create(Typeface.SANS_SERIF, Typeface.BOLD) else (ResourcesCompat.getFont(context, R.font.press_start_2p_regular) ?: Typeface.MONOSPACE)
 
-        val veilBgColor = when {
-            !palette.isDark -> Color.argb(204, 241, 250, 238)
-            palette.themeId == "tropical-forest" -> Color.argb(209, 40, 54, 24)
-            else -> Color.argb(209, 29, 53, 87)
+        val veilBgColor = if (isGlass) {
+            glass.overlayScrim.toArgb()
+        } else {
+            when {
+                !palette.isDark -> Color.argb(204, 241, 250, 238)
+                palette.themeId == "tropical-forest" -> Color.argb(209, 40, 54, 24)
+                palette.themeId == "midnight-aurora" -> Color.argb(214, 9, 13, 31)
+                else -> Color.argb(209, 29, 53, 87)
+            }
         }
-        val hatchColor = if (palette.isDark) Color.argb(18, 241, 250, 238) else Color.argb(18, 29, 53, 87)
+        val hatchColor = if (isGlass) {
+            Color.TRANSPARENT
+        } else if (palette.isDark) {
+            Color.argb(18, 241, 250, 238)
+        } else {
+            Color.argb(18, 29, 53, 87)
+        }
 
         val backdrop = FrostedHatchView(context, veilBgColor, hatchColor).apply {
             isClickable = true
@@ -81,40 +96,69 @@ class DistractionOverlayController(private val context: Context) {
         val density = context.resources.displayMetrics.density
         fun dp(v: Int): Int = (v * density).toInt()
 
+        val cardFillColor = if (isGlass) glass.panelActiveTop.toArgb() else palette.surface.toArgb()
+        val cardAltColor = if (isGlass) glass.insetBg.toArgb() else palette.bgAlt.toArgb()
+        val cardBorderColor = if (isGlass) glass.activeBorder.toArgb() else palette.border.toArgb()
+        val primaryTextColor = if (isGlass) glass.text.toArgb() else palette.text.toArgb()
+        val mutedTextColor = if (isGlass) glass.textMuted.toArgb() else palette.textMuted.toArgb()
+        val accentColor = if (isGlass) glass.accent.toArgb() else palette.accent.toArgb()
+        val accentTextColor = if (isGlass) glass.accentText.toArgb() else palette.accentText.toArgb()
+        val secondaryColor = if (isGlass) glass.secondary.toArgb() else palette.secondary.toArgb()
+        val dangerColor = if (isGlass) glass.danger.toArgb() else palette.danger.toArgb()
+
         val cardContainer = LinearLayout(context).apply {
             orientation = LinearLayout.VERTICAL
-            background = pixelBoxDrawable(
-                fillColor = palette.surface.toArgb(),
-                borderColor = palette.border.toArgb(),
-                shadowColor = palette.shadow.toArgb(),
-                borderWidthPx = dp(2),
-                shadowOffsetPx = dp(4),
-            )
-            setPadding(dp(2), dp(2), dp(6), dp(6))
+            if (isGlass) {
+                background = GradientDrawable().apply {
+                    setColor(cardFillColor)
+                    cornerRadius = dp(24).toFloat()
+                    setStroke(dp(1), cardBorderColor)
+                }
+            } else {
+                background = pixelBoxDrawable(
+                    fillColor = palette.surface.toArgb(),
+                    borderColor = palette.border.toArgb(),
+                    shadowColor = palette.shadow.toArgb(),
+                    borderWidthPx = dp(2),
+                    shadowOffsetPx = dp(4),
+                )
+                setPadding(dp(2), dp(2), dp(6), dp(6))
+            }
         }
 
         // Заголовок шторки
         val headerRow = LinearLayout(context).apply {
             orientation = LinearLayout.HORIZONTAL
             gravity = Gravity.CENTER_VERTICAL
-            setBackgroundColor(palette.headerBg.toArgb())
-            setPadding(dp(14), dp(10), dp(14), dp(10))
+            if (!isGlass) {
+                setBackgroundColor(palette.headerBg.toArgb())
+            }
+            setPadding(dp(16), dp(12), dp(16), dp(10))
         }
         val titleBadge = TextView(context).apply {
             text = "Анти-отвлечение"
             typeface = pixelifyBold
-            setTextSize(TypedValue.COMPLEX_UNIT_SP, 14f)
+            setTextSize(TypedValue.COMPLEX_UNIT_SP, 13f)
             setTextColor(Color.WHITE)
-            setBackgroundColor(palette.warning.toArgb())
-            setPadding(dp(8), dp(4), dp(8), dp(4))
+            background = GradientDrawable().apply {
+                setColor(if (isGlass) glass.warning.toArgb() else palette.warning.toArgb())
+                if (isGlass) cornerRadius = dp(999).toFloat()
+            }
+            setPadding(dp(10), dp(4), dp(10), dp(4))
         }
         val appBadge = TextView(context).apply {
             text = appLabel
             typeface = pixelifyBold
-            setTextSize(TypedValue.COMPLEX_UNIT_SP, 14f)
-            setTextColor(palette.secondaryText.toArgb())
-            setBackgroundColor(palette.secondary.toArgb())
-            setPadding(dp(8), dp(4), dp(8), dp(4))
+            setTextSize(TypedValue.COMPLEX_UNIT_SP, 13f)
+            setTextColor(if (isGlass) glass.text.toArgb() else palette.secondaryText.toArgb())
+            background = GradientDrawable().apply {
+                setColor(if (isGlass) glass.insetBg.toArgb() else palette.secondary.toArgb())
+                if (isGlass) {
+                    cornerRadius = dp(999).toFloat()
+                    setStroke(dp(1), glass.borderBottom.toArgb())
+                }
+            }
+            setPadding(dp(10), dp(4), dp(10), dp(4))
         }
         headerRow.addView(titleBadge)
         headerRow.addView(View(context), LinearLayout.LayoutParams(0, 1, 1f))
@@ -123,7 +167,7 @@ class DistractionOverlayController(private val context: Context) {
 
         val body = LinearLayout(context).apply {
             orientation = LinearLayout.VERTICAL
-            setPadding(dp(16), dp(14), dp(16), dp(16))
+            setPadding(dp(16), dp(10), dp(16), dp(16))
         }
 
         // Режим и живой таймер
@@ -131,22 +175,23 @@ class DistractionOverlayController(private val context: Context) {
             orientation = LinearLayout.HORIZONTAL
             gravity = Gravity.CENTER_VERTICAL
             background = GradientDrawable().apply {
-                setColor(palette.bgAlt.toArgb())
-                setStroke(dp(2), palette.border.toArgb())
+                setColor(cardAltColor)
+                setStroke(dp(if (isGlass) 1 else 2), if (isGlass) glass.borderBottom.toArgb() else palette.border.toArgb())
+                if (isGlass) cornerRadius = dp(16).toFloat()
             }
-            setPadding(dp(12), dp(10), dp(12), dp(10))
+            setPadding(dp(14), dp(10), dp(14), dp(10))
         }
         val modeNameText = TextView(context).apply {
             text = session.modeName
             typeface = pixelifyBold
             setTextSize(TypedValue.COMPLEX_UNIT_SP, 16f)
-            setTextColor(palette.text.toArgb())
+            setTextColor(primaryTextColor)
         }
         val timerView = TextView(context).apply {
             text = formatSessionClock(session)
             typeface = pressStart
-            setTextSize(TypedValue.COMPLEX_UNIT_SP, 14f)
-            setTextColor(palette.text.toArgb())
+            setTextSize(TypedValue.COMPLEX_UNIT_SP, if (isGlass) 16f else 14f)
+            setTextColor(primaryTextColor)
         }
         timerTextView = timerView
         modeRow.addView(modeNameText, LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f))
@@ -160,29 +205,48 @@ class DistractionOverlayController(private val context: Context) {
             orientation = LinearLayout.HORIZONTAL
             gravity = Gravity.CENTER_VERTICAL
             background = GradientDrawable().apply {
-                setColor(palette.bgAlt.toArgb())
-                setStroke(dp(2), palette.border.toArgb())
+                setColor(cardAltColor)
+                setStroke(dp(if (isGlass) 1 else 2), cardBorderColor)
+                if (isGlass) cornerRadius = dp(18).toFloat()
             }
-            setPadding(dp(10), dp(10), dp(12), dp(10))
+            setPadding(dp(12), dp(10), dp(12), dp(10))
         }
 
         val flameFrame = FrameLayout(context).apply {
             background = GradientDrawable().apply {
-                setColor(Color.parseColor("#181424"))
-                setStroke(dp(2), palette.border.toArgb())
+                setColor(if (isGlass) glass.portraitBase.toArgb() else Color.parseColor("#181424"))
+                if (isGlass) {
+                    shape = GradientDrawable.OVAL
+                    setStroke(dp(1), cardBorderColor)
+                } else {
+                    setStroke(dp(2), palette.border.toArgb())
+                }
             }
             setPadding(dp(2), dp(2), dp(2), dp(2))
         }
-        val mascotCanvasView = PixelFlameOverlayView(
-            context = context,
-            stageId = stageId,
-            heatTier = heatTier,
-            flameColor = mascot.flameColor,
-            accessory = mascot.accessory,
-        )
-        flameView = mascotCanvasView
-        val flameSizePx = dp(92)
-        flameFrame.addView(mascotCanvasView, FrameLayout.LayoutParams(flameSizePx, flameSizePx))
+        val flameSizePx = dp(96)
+        if (isGlass) {
+            val smoothOverlay = SmoothFlameOverlayView(
+                context = context,
+                stageId = stageId,
+                heatTier = heatTier,
+                flameColor = mascot.flameColor,
+                accessory = mascot.accessory,
+                portraitBaseColor = glass.portraitBase.toArgb(),
+            )
+            stopFlameAnimation = { smoothOverlay.stopAnimation() }
+            flameFrame.addView(smoothOverlay, FrameLayout.LayoutParams(flameSizePx, flameSizePx))
+        } else {
+            val mascotCanvasView = PixelFlameOverlayView(
+                context = context,
+                stageId = stageId,
+                heatTier = heatTier,
+                flameColor = mascot.flameColor,
+                accessory = mascot.accessory,
+            )
+            stopFlameAnimation = { mascotCanvasView.stopAnimation() }
+            flameFrame.addView(mascotCanvasView, FrameLayout.LayoutParams(flameSizePx, flameSizePx))
+        }
 
         val speechCol = LinearLayout(context).apply {
             orientation = LinearLayout.VERTICAL
@@ -192,7 +256,7 @@ class DistractionOverlayController(private val context: Context) {
             text = "${mascot.name} ворчит:"
             typeface = pixelifyBold
             setTextSize(TypedValue.COMPLEX_UNIT_SP, 13f)
-            setTextColor(palette.accent.toArgb())
+            setTextColor(accentColor)
         }
         val seed = abs("${session.id}:$packageName:${session.resistedDistractions}".hashCode())
         val sarcasticLine = MascotDialogues.pickDistractionDialogue(
@@ -205,7 +269,7 @@ class DistractionOverlayController(private val context: Context) {
             text = sarcasticLine
             typeface = pixelifyBold
             setTextSize(TypedValue.COMPLEX_UNIT_SP, 15f)
-            setTextColor(palette.text.toArgb())
+            setTextColor(primaryTextColor)
             setPadding(0, dp(3), 0, 0)
         }
         speechCol.addView(mascotTitle)
@@ -218,8 +282,8 @@ class DistractionOverlayController(private val context: Context) {
         val headline = TextView(context).apply {
             text = "Идёт режим «${session.modeName}» — отвлечение: $appLabel"
             typeface = pixelifyBold
-            setTextSize(TypedValue.COMPLEX_UNIT_SP, 17f)
-            setTextColor(palette.text.toArgb())
+            setTextSize(TypedValue.COMPLEX_UNIT_SP, 16f)
+            setTextColor(primaryTextColor)
             setPadding(0, dp(12), 0, dp(4))
         }
         body.addView(headline)
@@ -227,8 +291,8 @@ class DistractionOverlayController(private val context: Context) {
         val hint = TextView(context).apply {
             text = "Вернитесь к работе, чтобы не потерять чистую серию фокуса."
             typeface = pixelifyMedium
-            setTextSize(TypedValue.COMPLEX_UNIT_SP, 14f)
-            setTextColor(palette.textMuted.toArgb())
+            setTextSize(TypedValue.COMPLEX_UNIT_SP, 13f)
+            setTextColor(mutedTextColor)
             setPadding(0, 0, 0, dp(12))
         }
         body.addView(hint)
@@ -238,34 +302,42 @@ class DistractionOverlayController(private val context: Context) {
                 text = label
                 isAllCaps = false
                 typeface = pixelifyBold
-                setTextSize(TypedValue.COMPLEX_UNIT_SP, 16f)
+                setTextSize(TypedValue.COMPLEX_UNIT_SP, 15f)
                 setTextColor(fgColor)
                 minHeight = dp(48)
-                background = pixelBoxDrawable(
-                    fillColor = bgColor,
-                    borderColor = palette.border.toArgb(),
-                    shadowColor = palette.shadow.toArgb(),
-                    borderWidthPx = dp(2),
-                    shadowOffsetPx = dp(2),
-                )
+                background = if (isGlass) {
+                    GradientDrawable().apply {
+                        setColor(bgColor)
+                        cornerRadius = dp(14).toFloat()
+                        setStroke(dp(1), glass.borderTop.toArgb())
+                    }
+                } else {
+                    pixelBoxDrawable(
+                        fillColor = bgColor,
+                        borderColor = palette.border.toArgb(),
+                        shadowColor = palette.shadow.toArgb(),
+                        borderWidthPx = dp(2),
+                        shadowOffsetPx = dp(2),
+                    )
+                }
                 setOnClickListener { onAction(action) }
             }
 
         val btnReturn = createActionButton(
             "Вернуться к делу",
-            palette.accent.toArgb(),
-            palette.accentText.toArgb(),
+            accentColor,
+            accentTextColor,
             "resisted",
         )
         val btnSnooze = createActionButton(
             "Ещё ${settings.snoozeMinutes} мин",
-            palette.secondary.toArgb(),
-            palette.secondaryText.toArgb(),
+            if (isGlass) glass.insetBg.toArgb() else secondaryColor,
+            if (isGlass) primaryTextColor else palette.secondaryText.toArgb(),
             "snoozed",
         )
         val btnBreak = createActionButton(
             "Завершить фокус",
-            palette.danger.toArgb(),
+            dangerColor,
             Color.WHITE,
             "broken",
         )
@@ -310,8 +382,8 @@ class DistractionOverlayController(private val context: Context) {
     }
 
     fun dismiss() {
-        flameView?.stopAnimation()
-        flameView = null
+        stopFlameAnimation?.invoke()
+        stopFlameAnimation = null
         val view = rootView
         rootView = null
         timerTextView = null
@@ -425,10 +497,79 @@ class DistractionOverlayController(private val context: Context) {
         }
     }
 
+    private class SmoothFlameOverlayView(
+        context: Context,
+        private val stageId: String,
+        private val heatTier: String,
+        private val flameColor: String,
+        private val accessory: String,
+        private val portraitBaseColor: Int,
+    ) : View(context) {
+        private val bgPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply { style = Paint.Style.FILL }
+        private var phase = 0f
+        private var running = false
+        private val frameRunnable = object : Runnable {
+            override fun run() {
+                if (!running) return
+                phase += 0.15f
+                invalidate()
+                postDelayed(this, 56L)
+            }
+        }
+
+        override fun onAttachedToWindow() {
+            super.onAttachedToWindow()
+            running = true
+            removeCallbacks(frameRunnable)
+            postDelayed(frameRunnable, 56L)
+        }
+
+        override fun onDetachedFromWindow() {
+            stopAnimation()
+            super.onDetachedFromWindow()
+        }
+
+        fun stopAnimation() {
+            running = false
+            removeCallbacks(frameRunnable)
+        }
+
+        override fun onDraw(canvas: Canvas) {
+            super.onDraw(canvas)
+            val w = width.toFloat()
+            val h = height.toFloat()
+            if (w <= 0f || h <= 0f) return
+
+            val tint = FlamePalettes.forColor(flameColor).showcaseTint
+            bgPaint.shader = RadialGradient(
+                w / 2f,
+                h * 0.56f,
+                max(1f, w * 0.52f),
+                intArrayOf(tint, portraitBaseColor),
+                floatArrayOf(0f, 1f),
+                Shader.TileMode.CLAMP,
+            )
+            canvas.drawCircle(w / 2f, h / 2f, minOf(w, h) / 2f, bgPaint)
+
+            drawSmoothFlameOnAndroidCanvas(
+                canvas = canvas,
+                anchorX = w / 2f,
+                anchorY = h * 0.80f,
+                flameSize = minOf(w * 0.72f, h * 0.58f),
+                phase = phase,
+                stageId = stageId,
+                heatTier = heatTier,
+                flameColor = flameColor,
+                accessory = accessory,
+                mood = MascotMood.GLARING,
+            )
+        }
+    }
+
     private class FrostedHatchView(
         context: Context,
         private val bgColor: Int,
-        hatchColor: Int,
+        private val hatchColor: Int,
     ) : FrameLayout(context) {
         private val hatchPaint = Paint().apply {
             color = hatchColor
@@ -443,6 +584,7 @@ class DistractionOverlayController(private val context: Context) {
         override fun onDraw(canvas: Canvas) {
             super.onDraw(canvas)
             canvas.drawColor(bgColor)
+            if (hatchColor == Color.TRANSPARENT) return
             val step = 18f
             val w = width.toFloat()
             val h = height.toFloat()

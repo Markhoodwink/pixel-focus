@@ -2,6 +2,7 @@ package ru.markkun.pixelfocus.ui.components
 
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -13,16 +14,24 @@ import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import ru.markkun.pixelfocus.data.MascotProgressSummary
 import ru.markkun.pixelfocus.data.MascotState
+import ru.markkun.pixelfocus.ui.theme.GlassFontFamily
+import ru.markkun.pixelfocus.ui.theme.LocalGlassColors
 import ru.markkun.pixelfocus.ui.theme.LocalPixelColors
 import ru.markkun.pixelfocus.ui.theme.PixelifyFontFamily
 
@@ -41,7 +50,10 @@ fun MascotPanel(
     onOpenWardrobe: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
+    val isGlass = rememberIsGlassStyle()
+    val g = LocalGlassColors.current
     val c = LocalPixelColors.current
+    val font = if (isGlass) GlassFontFamily else PixelifyFontFamily
     val nextStageLabel = progress.nextStage?.let {
         "До «${it.label}» (${progress.nextStageHours} ч)"
     } ?: "Максимальная ступень"
@@ -52,21 +64,49 @@ fun MascotPanel(
             horizontalArrangement = Arrangement.spacedBy(12.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
-            MascotShowcaseFrame(
-                flameColor = mascot.flameColor,
-                sizeDp = 84.dp,
-                onClick = onPoke,
-                contentDescriptionLabel = "Огонёк ${mascot.name}",
-            ) {
-                PixelFlameCanvas(
-                    stageId = progress.stage.id,
-                    heatTier = progress.heatTier.id,
+            if (isGlass) {
+                val palette = FlamePalettes.forColor(mascot.flameColor)
+                Box(
+                    modifier = Modifier
+                        .size(84.dp)
+                        .clip(CircleShape)
+                        .background(
+                            Brush.radialGradient(
+                                listOf(Color(palette.showcaseTint), g.portraitBase),
+                            ),
+                            CircleShape,
+                        )
+                        .border(1.dp, g.borderTop, CircleShape)
+                        .clickable(onClick = onPoke),
+                    contentAlignment = Alignment.Center,
+                ) {
+                    SmoothFlameCanvas(
+                        stageId = progress.stage.id,
+                        heatTier = progress.heatTier.id,
+                        flameColor = mascot.flameColor,
+                        accessory = mascot.accessory,
+                        mood = mood,
+                        pokeTick = pokeTick,
+                        contentDescriptionLabel = "Огонёк ${mascot.name}",
+                    )
+                }
+            } else {
+                MascotShowcaseFrame(
                     flameColor = mascot.flameColor,
-                    accessory = mascot.accessory,
-                    mood = mood,
-                    microScene = microScene,
-                    pokeTick = pokeTick,
-                )
+                    sizeDp = 84.dp,
+                    onClick = onPoke,
+                    contentDescriptionLabel = "Огонёк ${mascot.name}",
+                ) {
+                    PixelFlameCanvas(
+                        stageId = progress.stage.id,
+                        heatTier = progress.heatTier.id,
+                        flameColor = mascot.flameColor,
+                        accessory = mascot.accessory,
+                        mood = mood,
+                        microScene = microScene,
+                        pokeTick = pokeTick,
+                    )
+                }
             }
 
             Column(
@@ -79,8 +119,8 @@ fun MascotPanel(
                 ) {
                     Text(
                         text = mascot.name,
-                        color = c.text,
-                        fontFamily = PixelifyFontFamily,
+                        color = if (isGlass) g.text else c.text,
+                        fontFamily = font,
                         fontWeight = FontWeight.Bold,
                         fontSize = 18.sp,
                         maxLines = 1,
@@ -103,12 +143,18 @@ fun MascotPanel(
                     horizontalArrangement = Arrangement.spacedBy(8.dp),
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
+                    val barShape = RoundedCornerShape(if (isGlass) 999.dp else 0.dp)
                     Box(
                         modifier = Modifier
                             .weight(1f)
-                            .height(10.dp)
-                            .background(c.surface)
-                            .border(1.5.dp, c.border),
+                            .height(if (isGlass) 8.dp else 10.dp)
+                            .clip(barShape)
+                            .background(if (isGlass) g.ringTrack else c.surface, barShape)
+                            .border(
+                                if (isGlass) 1.dp else 1.5.dp,
+                                if (isGlass) g.borderBottom else c.border,
+                                barShape,
+                            ),
                     ) {
                         val fraction = (progress.stageProgressPercent / 100f).coerceIn(0f, 1f)
                         if (fraction > 0f) {
@@ -116,14 +162,14 @@ fun MascotPanel(
                                 modifier = Modifier
                                     .fillMaxWidth(fraction)
                                     .fillMaxHeight()
-                                    .background(c.accent),
+                                    .background(if (isGlass) g.accent else c.accent),
                             )
                         }
                     }
                     Text(
                         text = "${progress.effectiveXp} XP",
-                        color = c.textMuted,
-                        fontFamily = PixelifyFontFamily,
+                        color = if (isGlass) g.textMuted else c.textMuted,
+                        fontFamily = font,
                         fontWeight = FontWeight.Bold,
                         fontSize = 12.sp,
                     )
@@ -131,8 +177,8 @@ fun MascotPanel(
 
                 Text(
                     text = if (!speechText.isNullOrBlank()) "«$speechText»" else nextStageLabel,
-                    color = c.textMuted,
-                    fontFamily = PixelifyFontFamily,
+                    color = if (isGlass) g.textMuted else c.textMuted,
+                    fontFamily = font,
                     fontSize = 13.sp,
                     maxLines = 2,
                     overflow = TextOverflow.Ellipsis,
@@ -154,7 +200,7 @@ fun MascotPanel(
             ) {
                 Text(
                     text = "Покормить (${mascot.treats})",
-                    fontFamily = PixelifyFontFamily,
+                    fontFamily = font,
                     fontWeight = FontWeight.Bold,
                     fontSize = 14.sp,
                 )
@@ -167,7 +213,7 @@ fun MascotPanel(
             ) {
                 Text(
                     text = "Гардероб",
-                    fontFamily = PixelifyFontFamily,
+                    fontFamily = font,
                     fontWeight = FontWeight.Bold,
                     fontSize = 14.sp,
                 )

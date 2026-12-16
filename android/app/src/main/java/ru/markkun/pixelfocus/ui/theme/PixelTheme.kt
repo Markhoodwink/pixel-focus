@@ -87,6 +87,18 @@ val THEME_CATALOG = listOf(
             Color(0xFFBC6C25),
         ),
     ),
+    ThemeInfo(
+        id = "midnight-aurora",
+        name = "Северное сияние",
+        description = "Звёздное арктическое небо, сполохи полярного сияния и уютный огонёк",
+        swatches = listOf(
+            Color(0xFF090D1F),
+            Color(0xFF2DD4BF),
+            Color(0xFFA78BFA),
+            Color(0xFFE2F1FF),
+            Color(0xFFF59E0B),
+        ),
+    ),
 )
 
 fun resolvePixelColors(themeId: String, colorScheme: String): PixelColors {
@@ -145,6 +157,62 @@ fun resolvePixelColors(themeId: String, colorScheme: String): PixelColors {
                 heatmap2 = Color(0xFFBC6C25),
                 heatmap3 = Color(0xFF606C38),
                 heatmap4 = Color(0xFF283618),
+            )
+        }
+
+        "midnight-aurora" -> if (isDark) {
+            PixelColors(
+                themeId = "midnight-aurora",
+                isDark = true,
+                bg = Color(0xFF090D1F),
+                bgAlt = Color(0xFF111834),
+                surface = Color(0xFF161F42),
+                surfaceHover = Color(0xFF1F2B57),
+                headerBg = Color(0xFF101733),
+                bevel = Color(0x2EA78BFA),
+                border = Color(0xFF4F5D96),
+                shadow = Color(0xFF050712),
+                text = Color(0xFFE2F1FF),
+                textMuted = Color(0xFFA5B9D9),
+                accent = Color(0xFF2DD4BF),
+                accentText = Color(0xFF090D1F),
+                secondary = Color(0xFFA78BFA),
+                secondaryText = Color(0xFF090D1F),
+                success = Color(0xFF34D399),
+                warning = Color(0xFFF59E0B),
+                danger = Color(0xFFFB7185),
+                heatmap0 = Color(0xFF141C3B),
+                heatmap1 = Color(0xFF233A6B),
+                heatmap2 = Color(0xFF4C3F91),
+                heatmap3 = Color(0xFF7C5DFA),
+                heatmap4 = Color(0xFF2DD4BF),
+            )
+        } else {
+            PixelColors(
+                themeId = "midnight-aurora",
+                isDark = false,
+                bg = Color(0xFFEEF5FF),
+                bgAlt = Color(0xFFE2ECFB),
+                surface = Color(0xFFF8FBFF),
+                surfaceHover = Color(0xFFE8F1FD),
+                headerBg = Color(0xFFD8E6FB),
+                bevel = Color(0xA6FFFFFF),
+                border = Color(0xFF445282),
+                shadow = Color(0xFF9AB0D6),
+                text = Color(0xFF0F172A),
+                textMuted = Color(0xFF3B4A73),
+                accent = Color(0xFF0D9488),
+                accentText = Color(0xFFF8FBFF),
+                secondary = Color(0xFF6D28D9),
+                secondaryText = Color(0xFFF8FBFF),
+                success = Color(0xFF0F766E),
+                warning = Color(0xFFD97706),
+                danger = Color(0xFFDC2626),
+                heatmap0 = Color(0xFFDCE7F7),
+                heatmap1 = Color(0xFF99E2D8),
+                heatmap2 = Color(0xFF5EC7BD),
+                heatmap3 = Color(0xFF8B5CF6),
+                heatmap4 = Color(0xFF0D9488),
             )
         }
 
@@ -221,39 +289,47 @@ private val PixelTypography = Typography(
 fun PixelFocusTheme(
     themeId: String,
     colorScheme: String,
+    interfaceStyle: String = "glass",
     content: @Composable () -> Unit,
 ) {
+    val resolvedStyle = if (interfaceStyle == "pixel") "pixel" else "glass"
     val colors = resolvePixelColors(themeId, colorScheme)
-    val m3Scheme = if (colors.isDark) {
+    val glassColors = resolveGlassColors(themeId, colorScheme)
+    val isDark = if (resolvedStyle == "glass") glassColors.isDark else colors.isDark
+    val m3Scheme = if (isDark) {
         darkColorScheme(
-            primary = colors.accent,
-            onPrimary = colors.accentText,
-            secondary = colors.secondary,
+            primary = if (resolvedStyle == "glass") glassColors.accent else colors.accent,
+            onPrimary = if (resolvedStyle == "glass") glassColors.accentText else colors.accentText,
+            secondary = if (resolvedStyle == "glass") glassColors.secondary else colors.secondary,
             onSecondary = colors.secondaryText,
-            background = colors.bg,
-            onBackground = colors.text,
-            surface = colors.surface,
-            onSurface = colors.text,
-            error = colors.danger,
+            background = if (resolvedStyle == "glass") glassColors.bgTop else colors.bg,
+            onBackground = if (resolvedStyle == "glass") glassColors.text else colors.text,
+            surface = if (resolvedStyle == "glass") glassColors.panelTop else colors.surface,
+            onSurface = if (resolvedStyle == "glass") glassColors.text else colors.text,
+            error = if (resolvedStyle == "glass") glassColors.danger else colors.danger,
         )
     } else {
         lightColorScheme(
-            primary = colors.accent,
-            onPrimary = colors.accentText,
-            secondary = colors.secondary,
+            primary = if (resolvedStyle == "glass") glassColors.accent else colors.accent,
+            onPrimary = if (resolvedStyle == "glass") glassColors.accentText else colors.accentText,
+            secondary = if (resolvedStyle == "glass") glassColors.secondary else colors.secondary,
             onSecondary = colors.secondaryText,
-            background = colors.bg,
-            onBackground = colors.text,
-            surface = colors.surface,
-            onSurface = colors.text,
-            error = colors.danger,
+            background = if (resolvedStyle == "glass") glassColors.bgTop else colors.bg,
+            onBackground = if (resolvedStyle == "glass") glassColors.text else colors.text,
+            surface = if (resolvedStyle == "glass") glassColors.panelTop else colors.surface,
+            onSurface = if (resolvedStyle == "glass") glassColors.text else colors.text,
+            error = if (resolvedStyle == "glass") glassColors.danger else colors.danger,
         )
     }
 
-    CompositionLocalProvider(LocalPixelColors provides colors) {
+    CompositionLocalProvider(
+        LocalPixelColors provides colors,
+        LocalGlassColors provides glassColors,
+        LocalInterfaceStyle provides resolvedStyle,
+    ) {
         MaterialTheme(
             colorScheme = m3Scheme,
-            typography = PixelTypography,
+            typography = if (resolvedStyle == "glass") GlassTypography else PixelTypography,
             content = content,
         )
     }

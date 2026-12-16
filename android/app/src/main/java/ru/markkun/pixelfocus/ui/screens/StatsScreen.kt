@@ -14,27 +14,39 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import ru.markkun.pixelfocus.data.Formatters
 import ru.markkun.pixelfocus.ui.MainUiState
+import ru.markkun.pixelfocus.ui.components.AchievementsSection
 import ru.markkun.pixelfocus.ui.components.PixelBadge
 import ru.markkun.pixelfocus.ui.components.PixelBadgeTone
 import ru.markkun.pixelfocus.ui.components.PixelCard
 import ru.markkun.pixelfocus.ui.components.PixelIcon
+import ru.markkun.pixelfocus.ui.components.SessionJournalSection
+import ru.markkun.pixelfocus.ui.components.rememberIsGlassStyle
+import ru.markkun.pixelfocus.ui.theme.GlassFontFamily
+import ru.markkun.pixelfocus.ui.theme.LocalGlassColors
 import ru.markkun.pixelfocus.ui.theme.LocalPixelColors
 import ru.markkun.pixelfocus.ui.theme.PixelifyFontFamily
 
 @Composable
 fun StatsScreen(uiState: MainUiState) {
+    val isGlass = rememberIsGlassStyle()
+    val g = LocalGlassColors.current
     val c = LocalPixelColors.current
+    val font = if (isGlass) GlassFontFamily else PixelifyFontFamily
     val stats = uiState.stats
+    val dailyGoal = uiState.dailyGoal
 
     Column(
         modifier = Modifier
@@ -81,17 +93,73 @@ fun StatsScreen(uiState: MainUiState) {
                 horizontalArrangement = Arrangement.SpaceBetween,
                 verticalAlignment = Alignment.CenterVertically,
             ) {
+                Column(modifier = Modifier.weight(1f)) {
+                    Text(
+                        text = "Цель дня: ${dailyGoal.todayMinutes} из ${dailyGoal.goalMinutes} мин",
+                        color = if (isGlass) g.text else c.text,
+                        fontFamily = font,
+                        fontWeight = FontWeight.Bold,
+                        fontSize = 16.sp,
+                    )
+                    Text(
+                        text = if (dailyGoal.todayGoalCompleted) {
+                            "Дневная цель выполнена!"
+                        } else {
+                            "Осталось ${maxOf(0, dailyGoal.goalMinutes - dailyGoal.todayMinutes)} мин до цели"
+                        },
+                        color = if (isGlass) g.textMuted else c.textMuted,
+                        fontFamily = font,
+                        fontSize = 12.sp,
+                    )
+                }
+                PixelBadge(
+                    text = "${dailyGoal.todayGoalPercent}%",
+                    tone = if (dailyGoal.todayGoalCompleted) PixelBadgeTone.SUCCESS else PixelBadgeTone.ACCENT,
+                )
+            }
+            Spacer(Modifier.height(8.dp))
+            val goalShape = RoundedCornerShape(if (isGlass) 999.dp else 0.dp)
+            Box(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .height(10.dp)
+                    .clip(goalShape)
+                    .background(if (isGlass) g.ringTrack else c.surface, goalShape)
+                    .border(if (isGlass) 1.dp else 1.5.dp, if (isGlass) g.borderBottom else c.border, goalShape),
+            ) {
+                val frac = (dailyGoal.todayGoalPercent / 100f).coerceIn(0f, 1f)
+                if (frac > 0f) {
+                    Box(
+                        modifier = Modifier
+                            .fillMaxWidth(frac)
+                            .fillMaxHeight()
+                            .background(
+                                brush = Brush.horizontalGradient(
+                                    if (isGlass) listOf(g.ringStart, g.ringEnd) else listOf(c.accent, c.accent),
+                                ),
+                            ),
+                    )
+                }
+            }
+        }
+
+        PixelCard(alt = true) {
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
                 Column {
                     Text(
                         text = "Текущая серия",
-                        color = c.textMuted,
-                        fontFamily = PixelifyFontFamily,
+                        color = if (isGlass) g.textMuted else c.textMuted,
+                        fontFamily = font,
                         fontSize = 13.sp,
                     )
                     Text(
                         text = "${stats.currentStreakDays} ${Formatters.pluralizeRu(stats.currentStreakDays, "день", "дня", "дней")}",
-                        color = c.text,
-                        fontFamily = PixelifyFontFamily,
+                        color = if (isGlass) g.text else c.text,
+                        fontFamily = font,
                         fontWeight = FontWeight.Bold,
                         fontSize = 18.sp,
                     )
@@ -99,14 +167,14 @@ fun StatsScreen(uiState: MainUiState) {
                 Column(horizontalAlignment = Alignment.End) {
                     Text(
                         text = "Лучшая серия",
-                        color = c.textMuted,
-                        fontFamily = PixelifyFontFamily,
+                        color = if (isGlass) g.textMuted else c.textMuted,
+                        fontFamily = font,
                         fontSize = 13.sp,
                     )
                     Text(
                         text = "${stats.bestStreakDays} ${Formatters.pluralizeRu(stats.bestStreakDays, "день", "дня", "дней")}",
-                        color = c.text,
-                        fontFamily = PixelifyFontFamily,
+                        color = if (isGlass) g.text else c.text,
+                        fontFamily = font,
                         fontWeight = FontWeight.Bold,
                         fontSize = 18.sp,
                     )
@@ -256,8 +324,8 @@ fun StatsScreen(uiState: MainUiState) {
         PixelCard(alt = true) {
             Text(
                 text = "По пользовательским режимам",
-                color = c.text,
-                fontFamily = PixelifyFontFamily,
+                color = if (isGlass) g.text else c.text,
+                fontFamily = font,
                 fontWeight = FontWeight.Bold,
                 fontSize = 16.sp,
             )
@@ -265,8 +333,8 @@ fun StatsScreen(uiState: MainUiState) {
             if (stats.modeBreakdown.isEmpty()) {
                 Text(
                     text = "Завершённых сессий длительностью от 1 минуты пока нет.",
-                    color = c.textMuted,
-                    fontFamily = PixelifyFontFamily,
+                    color = if (isGlass) g.textMuted else c.textMuted,
+                    fontFamily = font,
                     fontSize = 14.sp,
                 )
             } else {
@@ -285,16 +353,16 @@ fun StatsScreen(uiState: MainUiState) {
                             PixelIcon(id = item.modeIcon, sizeDp = 18.dp)
                             Text(
                                 text = "${item.modeName} (${item.sessionCount})",
-                                color = c.text,
-                                fontFamily = PixelifyFontFamily,
+                                color = if (isGlass) g.text else c.text,
+                                fontFamily = font,
                                 fontWeight = FontWeight.Bold,
                                 fontSize = 14.sp,
                             )
                         }
                         Text(
                             text = "${Formatters.formatShortDurationRu(item.totalSec)} · ${item.percent}%",
-                            color = c.textMuted,
-                            fontFamily = PixelifyFontFamily,
+                            color = if (isGlass) g.textMuted else c.textMuted,
+                            fontFamily = font,
                             fontWeight = FontWeight.Bold,
                             fontSize = 14.sp,
                         )
@@ -302,6 +370,10 @@ fun StatsScreen(uiState: MainUiState) {
                 }
             }
         }
+
+        AchievementsSection(achievements = uiState.achievements)
+
+        SessionJournalSection(recentSessions = uiState.recentSessions)
     }
 }
 
@@ -311,19 +383,22 @@ private fun KpiCard(
     value: String,
     modifier: Modifier = Modifier,
 ) {
+    val isGlass = rememberIsGlassStyle()
+    val g = LocalGlassColors.current
     val c = LocalPixelColors.current
+    val font = if (isGlass) GlassFontFamily else PixelifyFontFamily
     PixelCard(alt = true, modifier = modifier) {
         Text(
             text = label,
-            color = c.textMuted,
-            fontFamily = PixelifyFontFamily,
+            color = if (isGlass) g.textMuted else c.textMuted,
+            fontFamily = font,
             fontSize = 13.sp,
         )
         Spacer(Modifier.height(4.dp))
         Text(
             text = value,
-            color = c.text,
-            fontFamily = PixelifyFontFamily,
+            color = if (isGlass) g.text else c.text,
+            fontFamily = font,
             fontWeight = FontWeight.Bold,
             fontSize = 18.sp,
         )
@@ -337,25 +412,30 @@ private fun DisciplineTile(
     accentColor: androidx.compose.ui.graphics.Color,
     modifier: Modifier = Modifier,
 ) {
+    val isGlass = rememberIsGlassStyle()
+    val g = LocalGlassColors.current
     val c = LocalPixelColors.current
+    val font = if (isGlass) GlassFontFamily else PixelifyFontFamily
+    val shape = RoundedCornerShape(if (isGlass) 14.dp else 0.dp)
     Column(
         modifier = modifier
-            .background(c.surface)
-            .border(2.dp, c.border)
+            .clip(shape)
+            .background(if (isGlass) g.insetBg else c.surface, shape)
+            .border(if (isGlass) 1.dp else 2.dp, if (isGlass) g.borderBottom else c.border, shape)
             .padding(10.dp),
         horizontalAlignment = Alignment.CenterHorizontally,
     ) {
         Text(
             text = count.toString(),
             color = accentColor,
-            fontFamily = PixelifyFontFamily,
+            fontFamily = font,
             fontWeight = FontWeight.Bold,
             fontSize = 20.sp,
         )
         Text(
             text = label,
-            color = c.textMuted,
-            fontFamily = PixelifyFontFamily,
+            color = if (isGlass) g.textMuted else c.textMuted,
+            fontFamily = font,
             fontSize = 13.sp,
         )
     }

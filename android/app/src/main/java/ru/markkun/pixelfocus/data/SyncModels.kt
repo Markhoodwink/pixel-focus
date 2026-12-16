@@ -3,6 +3,7 @@
 package ru.markkun.pixelfocus.data
 
 import java.time.Instant
+import kotlin.math.roundToInt
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.encodeToString
 import kotlinx.serialization.json.Json
@@ -12,9 +13,15 @@ import kotlinx.serialization.json.buildJsonObject
 import kotlinx.serialization.json.encodeToJsonElement
 import kotlinx.serialization.json.put
 
-const val APP_VERSION = "0.3.1"
+const val APP_VERSION = "0.5.0"
 const val DEFAULT_SERVER_URL = "https://focus.mark-kun.ru"
 const val DEFAULT_MASCOT_NAME = "Искорка"
+const val DEFAULT_DAILY_GOAL_MINUTES = 120
+const val MIN_DAILY_GOAL_MINUTES = 15
+const val MAX_DAILY_GOAL_MINUTES = 720
+const val DEFAULT_AMBIENT_SOUND = "off"
+const val DEFAULT_AMBIENT_VOLUME = 0.35
+const val MAX_SESSION_NOTE_LENGTH = 200
 
 val AppJson: Json = Json {
     ignoreUnknownKeys = true
@@ -65,6 +72,7 @@ data class FocusSession(
     val resistedDistractions: Int,
     val snoozedDistractions: Int,
     val hadBrokenDistraction: Boolean,
+    val note: String? = null,
 )
 
 @Serializable
@@ -92,6 +100,10 @@ data class DistractionEvent(
 data class SyncedSettings(
     val themeId: String = "new-year",
     val colorScheme: String = "light",
+    val interfaceStyle: String = "glass",
+    val dailyGoalMinutes: Int = DEFAULT_DAILY_GOAL_MINUTES,
+    val ambientSound: String = DEFAULT_AMBIENT_SOUND,
+    val ambientVolume: Double = DEFAULT_AMBIENT_VOLUME,
     val antiDistractionEnabled: Boolean = true,
     val snoozeMinutes: Int = 5,
     val minimizeOnReturn: Boolean = true,
@@ -110,8 +122,53 @@ data class MascotState(
     val totalXp: Int = 0,
 )
 
+private val VALID_THEMES = setOf("new-year", "tropical-forest", "midnight-aurora")
+private val VALID_AMBIENT_SOUNDS = setOf("off", "fireplace", "rain", "wind", "brown_noise")
 private val VALID_FLAME_COLORS = setOf("classic", "ice", "emerald", "neon", "solar")
 private val VALID_ACCESSORIES = setOf("none", "glasses", "headphones", "scarf", "crown", "helmet")
+
+fun normalizeThemeId(value: String?): String =
+    if (value != null && value in VALID_THEMES) value else "new-year"
+
+fun normalizeColorScheme(value: String?): String =
+    if (value == "dark") "dark" else "light"
+
+fun normalizeInterfaceStyle(value: String?): String =
+    if (value == "pixel") "pixel" else "glass"
+
+fun normalizeDailyGoalMinutes(value: Int?): Int =
+    (value ?: DEFAULT_DAILY_GOAL_MINUTES).coerceIn(MIN_DAILY_GOAL_MINUTES, MAX_DAILY_GOAL_MINUTES)
+
+fun normalizeAmbientSound(value: String?): String =
+    if (value != null && value in VALID_AMBIENT_SOUNDS) value else DEFAULT_AMBIENT_SOUND
+
+fun normalizeAmbientVolume(value: Double?): Double {
+    val safe = if (value == null || !value.isFinite()) DEFAULT_AMBIENT_VOLUME else value
+    val clamped = safe.coerceIn(0.0, 1.0)
+    return (clamped * 100.0).roundToInt() / 100.0
+}
+
+fun normalizeSessionNote(value: String?): String? {
+    val trimmed = value?.trim()?.take(MAX_SESSION_NOTE_LENGTH).orEmpty()
+    return trimmed.ifEmpty { null }
+}
+
+fun normalizeSyncedSettings(raw: SyncedSettings?, fallbackUpdatedAt: String = Instant.now().toString()): SyncedSettings {
+    if (raw == null) return SyncedSettings(updatedAt = fallbackUpdatedAt)
+    return SyncedSettings(
+        themeId = normalizeThemeId(raw.themeId),
+        colorScheme = normalizeColorScheme(raw.colorScheme),
+        interfaceStyle = normalizeInterfaceStyle(raw.interfaceStyle),
+        dailyGoalMinutes = normalizeDailyGoalMinutes(raw.dailyGoalMinutes),
+        ambientSound = normalizeAmbientSound(raw.ambientSound),
+        ambientVolume = normalizeAmbientVolume(raw.ambientVolume),
+        antiDistractionEnabled = raw.antiDistractionEnabled,
+        snoozeMinutes = raw.snoozeMinutes.coerceIn(1, 60),
+        minimizeOnReturn = raw.minimizeOnReturn,
+        distractionRules = raw.distractionRules.ifEmpty { defaultDistractionRules() },
+        updatedAt = raw.updatedAt.ifBlank { fallbackUpdatedAt },
+    )
+}
 
 fun normalizeMascotState(raw: MascotState?): MascotState {
     if (raw == null) return MascotState()
@@ -155,7 +212,7 @@ fun SyncState.toPublicSyncState(): PublicSyncState = PublicSyncState(
     modes = modes,
     sessions = sessions,
     distractionEvents = distractionEvents,
-    settings = settings,
+    settings = normalizeSyncedSettings(settings, updatedAt),
     mascot = normalizeMascotState(mascot),
     updatedAt = updatedAt,
 )
@@ -165,7 +222,7 @@ fun PublicSyncState.toSyncState(appliedMutationIds: List<String> = emptyList()):
     modes = modes,
     sessions = sessions,
     distractionEvents = distractionEvents,
-    settings = settings,
+    settings = normalizeSyncedSettings(settings, updatedAt),
     mascot = normalizeMascotState(mascot),
     updatedAt = updatedAt,
     appliedMutationIds = appliedMutationIds,
@@ -259,6 +316,10 @@ fun createInitialSyncState(nowIso: String = Instant.now().toString()): SyncState
     settings = SyncedSettings(
         themeId = "new-year",
         colorScheme = "light",
+        interfaceStyle = "glass",
+        dailyGoalMinutes = DEFAULT_DAILY_GOAL_MINUTES,
+        ambientSound = DEFAULT_AMBIENT_SOUND,
+        ambientVolume = DEFAULT_AMBIENT_VOLUME,
         antiDistractionEnabled = true,
         snoozeMinutes = 5,
         minimizeOnReturn = true,
@@ -391,21 +452,28 @@ object SyncMutationFactory {
         elapsedSec: Int,
         status: String,
         hadBrokenDistraction: Boolean? = null,
-    ): SyncMutation = SyncMutation(
-        id = id,
-        timestamp = timestamp,
-        clientId = clientId,
-        type = "session:finish",
-        payload = buildJsonObject {
-            put("sessionId", sessionId)
-            put("endedAt", endedAt)
-            put("elapsedSec", elapsedSec)
-            put("status", status)
-            if (hadBrokenDistraction != null) {
-                put("hadBrokenDistraction", hadBrokenDistraction)
-            }
-        },
-    )
+        note: String? = null,
+    ): SyncMutation {
+        val cleanNote = normalizeSessionNote(note)
+        return SyncMutation(
+            id = id,
+            timestamp = timestamp,
+            clientId = clientId,
+            type = "session:finish",
+            payload = buildJsonObject {
+                put("sessionId", sessionId)
+                put("endedAt", endedAt)
+                put("elapsedSec", elapsedSec)
+                put("status", status)
+                if (hadBrokenDistraction != null) {
+                    put("hadBrokenDistraction", hadBrokenDistraction)
+                }
+                if (cleanNote != null) {
+                    put("note", cleanNote)
+                }
+            },
+        )
+    }
 
     fun sessionCancel(
         id: String,
@@ -448,6 +516,10 @@ object SyncMutationFactory {
         updatedAt: String,
         themeId: String? = null,
         colorScheme: String? = null,
+        interfaceStyle: String? = null,
+        dailyGoalMinutes: Int? = null,
+        ambientSound: String? = null,
+        ambientVolume: Double? = null,
         antiDistractionEnabled: Boolean? = null,
         snoozeMinutes: Int? = null,
         minimizeOnReturn: Boolean? = null,
@@ -461,6 +533,10 @@ object SyncMutationFactory {
             put("updatedAt", JsonPrimitive(updatedAt))
             if (themeId != null) put("themeId", themeId)
             if (colorScheme != null) put("colorScheme", colorScheme)
+            if (interfaceStyle != null) put("interfaceStyle", interfaceStyle)
+            if (dailyGoalMinutes != null) put("dailyGoalMinutes", dailyGoalMinutes)
+            if (ambientSound != null) put("ambientSound", ambientSound)
+            if (ambientVolume != null) put("ambientVolume", ambientVolume)
             if (antiDistractionEnabled != null) put("antiDistractionEnabled", antiDistractionEnabled)
             if (snoozeMinutes != null) put("snoozeMinutes", snoozeMinutes)
             if (minimizeOnReturn != null) put("minimizeOnReturn", minimizeOnReturn)

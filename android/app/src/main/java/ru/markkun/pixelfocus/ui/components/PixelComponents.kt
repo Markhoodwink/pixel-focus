@@ -32,6 +32,7 @@ import androidx.compose.ui.text.input.VisualTransformation
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import ru.markkun.pixelfocus.ui.theme.LocalInterfaceStyle
 import ru.markkun.pixelfocus.ui.theme.LocalPixelColors
 import ru.markkun.pixelfocus.ui.theme.PixelifyFontFamily
 
@@ -57,6 +58,15 @@ fun PixelCard(
     contentPadding: PaddingValues = PaddingValues(14.dp),
     content: @Composable ColumnScope.() -> Unit,
 ) {
+    if (LocalInterfaceStyle.current != "pixel") {
+        GlassCard(
+            modifier = modifier,
+            active = false,
+            contentPadding = contentPadding,
+            content = content,
+        )
+        return
+    }
     val c = LocalPixelColors.current
     val fill = if (alt) c.bgAlt else c.surface
     Box(
@@ -99,6 +109,17 @@ fun PixelButton(
     minHeight: Dp = 48.dp,
     content: @Composable RowScope.() -> Unit,
 ) {
+    if (LocalInterfaceStyle.current != "pixel") {
+        GlassButton(
+            onClick = onClick,
+            modifier = modifier,
+            variant = variant,
+            enabled = enabled,
+            minHeight = minHeight,
+            content = content,
+        )
+        return
+    }
     val c = LocalPixelColors.current
     val (bg, fg) = when (variant) {
         PixelButtonVariant.PRIMARY -> c.accent to c.accentText
@@ -145,6 +166,10 @@ fun PixelBadge(
     modifier: Modifier = Modifier,
     tone: PixelBadgeTone = PixelBadgeTone.NEUTRAL,
 ) {
+    if (LocalInterfaceStyle.current != "pixel") {
+        GlassBadge(text = text, modifier = modifier, tone = tone)
+        return
+    }
     val c = LocalPixelColors.current
     val (bg, fg) = when (tone) {
         PixelBadgeTone.ACCENT -> c.accent to c.accentText
@@ -177,6 +202,16 @@ fun PixelToggle(
     description: String? = null,
     modifier: Modifier = Modifier,
 ) {
+    if (LocalInterfaceStyle.current != "pixel") {
+        GlassToggle(
+            checked = checked,
+            onCheckedChange = onCheckedChange,
+            label = label,
+            description = description,
+            modifier = modifier,
+        )
+        return
+    }
     val c = LocalPixelColors.current
     Row(
         modifier = modifier
@@ -238,6 +273,18 @@ fun PixelTextField(
     keyboardOptions: KeyboardOptions = KeyboardOptions.Default,
     visualTransformation: VisualTransformation = VisualTransformation.None,
 ) {
+    if (LocalInterfaceStyle.current != "pixel") {
+        GlassTextField(
+            value = value,
+            onValueChange = onValueChange,
+            placeholder = placeholder,
+            modifier = modifier,
+            singleLine = singleLine,
+            keyboardOptions = keyboardOptions,
+            visualTransformation = visualTransformation,
+        )
+        return
+    }
     val c = LocalPixelColors.current
     Box(
         modifier = modifier

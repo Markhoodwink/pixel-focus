@@ -4,6 +4,7 @@ import java.time.Instant
 import kotlinx.serialization.json.booleanOrNull
 import kotlinx.serialization.json.contentOrNull
 import kotlinx.serialization.json.decodeFromJsonElement
+import kotlinx.serialization.json.doubleOrNull
 import kotlinx.serialization.json.intOrNull
 import kotlinx.serialization.json.jsonArray
 import kotlinx.serialization.json.jsonObject
@@ -154,6 +155,7 @@ object StateReducer {
                     val elapsedSec = maxOf(0, p["elapsedSec"]?.jsonPrimitive?.intOrNull ?: 0)
                     val status = p["status"]?.jsonPrimitive?.contentOrNull ?: "completed"
                     val hadBroken = (p["hadBrokenDistraction"]?.jsonPrimitive?.booleanOrNull == true) || status == "broken"
+                    val note = normalizeSessionNote(p["note"]?.jsonPrimitive?.contentOrNull)
                     val alreadyRecorded = state.sessions.any { it.id == active.id }
                     val completed = FocusSession(
                         id = active.id,
@@ -169,6 +171,7 @@ object StateReducer {
                         resistedDistractions = active.resistedDistractions,
                         snoozedDistractions = active.snoozedDistractions,
                         hadBrokenDistraction = hadBroken,
+                        note = note,
                     )
                     val sessions = if (alreadyRecorded) {
                         state.sessions
@@ -281,13 +284,17 @@ object StateReducer {
             }
 
             "settings:update" -> {
-                val cur = state.settings
+                val cur = normalizeSyncedSettings(state.settings, state.updatedAt)
                 val rulesEl = p["distractionRules"]?.jsonArray
                 val rules = rulesEl?.map { AppJson.decodeFromJsonElement<DistractionRule>(it.jsonObject) }
                     ?: cur.distractionRules
-                val updated = cur.copy(
+                val merged = cur.copy(
                     themeId = p["themeId"]?.jsonPrimitive?.contentOrNull ?: cur.themeId,
                     colorScheme = p["colorScheme"]?.jsonPrimitive?.contentOrNull ?: cur.colorScheme,
+                    interfaceStyle = p["interfaceStyle"]?.jsonPrimitive?.contentOrNull ?: cur.interfaceStyle,
+                    dailyGoalMinutes = p["dailyGoalMinutes"]?.jsonPrimitive?.intOrNull ?: cur.dailyGoalMinutes,
+                    ambientSound = p["ambientSound"]?.jsonPrimitive?.contentOrNull ?: cur.ambientSound,
+                    ambientVolume = p["ambientVolume"]?.jsonPrimitive?.doubleOrNull ?: cur.ambientVolume,
                     antiDistractionEnabled = p["antiDistractionEnabled"]?.jsonPrimitive?.booleanOrNull
                         ?: cur.antiDistractionEnabled,
                     snoozeMinutes = p["snoozeMinutes"]?.jsonPrimitive?.intOrNull ?: cur.snoozeMinutes,
@@ -296,6 +303,7 @@ object StateReducer {
                     distractionRules = rules,
                     updatedAt = p["updatedAt"]?.jsonPrimitive?.contentOrNull ?: mutation.timestamp,
                 )
+                val updated = normalizeSyncedSettings(merged, mutation.timestamp)
                 state.copy(settings = updated, updatedAt = nextUpdatedAt, appliedMutationIds = nextIds) to true
             }
 
