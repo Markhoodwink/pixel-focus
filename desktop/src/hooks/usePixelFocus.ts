@@ -255,13 +255,16 @@ export function usePixelFocus() {
       sessionId: string,
       elapsedSec: number,
       status: 'completed' | 'completed_early' | 'broken',
+      note?: string,
     ) => {
+      const trimmedNote = typeof note === 'string' ? note.trim().slice(0, 200) : '';
       await dispatchMutation('session:finish', {
         sessionId,
         endedAt: new Date().toISOString(),
         elapsedSec,
         status,
         hadBrokenDistraction: status === 'broken',
+        ...(trimmedNote ? { note: trimmedNote } : {}),
       });
     },
     [dispatchMutation],

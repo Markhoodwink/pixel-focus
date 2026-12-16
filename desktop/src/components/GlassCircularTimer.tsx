@@ -94,14 +94,14 @@ export const GlassCircularTimer: React.FC<GlassCircularTimerProps> = ({
             <linearGradient id={gradId} x1="0%" y1="0%" x2="100%" y2="100%">
               {isCompleted ? (
                 <>
-                  <stop offset="0%" stopColor="#38bdf8" />
-                  <stop offset="100%" stopColor="#00f0ff" />
+                  <stop offset="0%" stopColor="var(--pf-success, #38bdf8)" />
+                  <stop offset="100%" stopColor="var(--pf-ring-end, #00f0ff)" />
                 </>
               ) : (
                 <>
-                  <stop offset="0%" stopColor="#fbbf24" />
-                  <stop offset="52%" stopColor="#ff9e00" />
-                  <stop offset="100%" stopColor="#ff5500" />
+                  <stop offset="0%" stopColor="var(--pf-ring-start, #fbbf24)" />
+                  <stop offset="52%" stopColor="var(--pf-accent, #ff9e00)" />
+                  <stop offset="100%" stopColor="var(--pf-ring-end, #ff5500)" />
                 </>
               )}
             </linearGradient>
@@ -170,7 +170,9 @@ export const GlassCircularTimer: React.FC<GlassCircularTimerProps> = ({
               cx={tipX}
               cy={tipY}
               r={isLarge ? '5.5' : '6'}
-              fill="#fff7d6"
+              fill="var(--pf-accent-text, #fff7d6)"
+              stroke="var(--pf-ring-start, #fbbf24)"
+              strokeWidth="2"
               filter={`url(#${glowId})`}
             />
           ) : null}

@@ -1,13 +1,17 @@
 import React, { useEffect, useState } from 'react';
 import {
+  AmbientSoundId,
   APP_VERSION,
   DistractionMatchTarget,
   DistractionRule,
   InterfaceStyle,
+  MAX_DAILY_GOAL_MINUTES,
+  MIN_DAILY_GOAL_MINUTES,
   normalizeInterfaceStyle,
   SyncConnectionStatus,
   THEME_LIST,
 } from '@pixel-focus/shared';
+import { AMBIENT_SOUND_LABELS } from '../audio/ambientAudioEngine';
 import { CHANGELOG } from '../changelog';
 import {
   PixelBadge,
@@ -143,7 +147,7 @@ export const SettingsView: React.FC<SettingsViewProps> = ({ controller }) => {
 
         <div className="mb-4">
           <div className="mb-2 text-[14px] font-bold">Стиль интерфейса</div>
-          <div className="grid grid-cols-1 gap-3 min-[580px]:grid-cols-2">
+          <div className="grid grid-cols-1 gap-3 min-[680px]:grid-cols-3">
             {STYLE_OPTIONS.map((option) => {
               const active = currentInterfaceStyle === option.id;
               return (
@@ -185,7 +189,7 @@ export const SettingsView: React.FC<SettingsViewProps> = ({ controller }) => {
           </div>
         </div>
 
-        <div className="grid grid-cols-1 gap-3 min-[580px]:grid-cols-2">
+        <div className="grid grid-cols-1 gap-3 min-[680px]:grid-cols-3">
           {THEME_LIST.map((theme) => {
             const active = settings.themeId === theme.id;
             return (
@@ -232,6 +236,92 @@ export const SettingsView: React.FC<SettingsViewProps> = ({ controller }) => {
               </button>
             );
           })}
+        </div>
+
+        <div className={`mt-4 space-y-4 pt-3 ${isGlass ? 'border-t' : 'border-t-2'}`} style={{ borderColor: 'var(--pf-border)' }}>
+          <div className="space-y-2">
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <div>
+                <div className="text-[15px] font-bold leading-snug">Цель дня (минут)</div>
+                <div className="text-[13px]" style={{ color: 'var(--pf-text-muted)' }}>
+                  Дневной ориентир фокуса для прогресс-кольца и достижения «Цель дня».
+                </div>
+              </div>
+              <span className="text-[15px] font-bold tabular-nums" style={{ color: 'var(--pf-accent)' }}>
+                {settings.dailyGoalMinutes} мин
+              </span>
+            </div>
+            <div className="flex flex-wrap items-center gap-2">
+              <input
+                type="range"
+                aria-label="Цель дня в минутах"
+                min={MIN_DAILY_GOAL_MINUTES}
+                max={MAX_DAILY_GOAL_MINUTES}
+                step={15}
+                value={settings.dailyGoalMinutes}
+                onChange={(e) =>
+                  void controller.updateSettings({
+                    dailyGoalMinutes: Number(e.target.value),
+                  })
+                }
+                className="min-w-[160px] flex-1 cursor-pointer accent-amber-500"
+              />
+              {[60, 120, 180, 240].map((preset) => (
+                <PixelButton
+                  key={preset}
+                  size="xs"
+                  variant={settings.dailyGoalMinutes === preset ? 'primary' : 'neutral'}
+                  onClick={() => void controller.updateSettings({ dailyGoalMinutes: preset })}
+                >
+                  {preset}м
+                </PixelButton>
+              ))}
+            </div>
+          </div>
+
+          <div className="space-y-2">
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <div>
+                <div className="text-[15px] font-bold leading-snug">Фоновый звук фокуса</div>
+                <div className="text-[13px]" style={{ color: 'var(--pf-text-muted)' }}>
+                  Офлайн-генерация Web Audio: работает только во время активной сессии.
+                </div>
+              </div>
+              <span className="text-[13px] font-bold tabular-nums" style={{ color: 'var(--pf-text-muted)' }}>
+                Громкость: {Math.round(settings.ambientVolume * 100)}%
+              </span>
+            </div>
+            <div className="flex flex-wrap items-center gap-1.5">
+              {(
+                [
+                  { id: 'off' as AmbientSoundId, label: 'Выкл' },
+                  ...AMBIENT_SOUND_LABELS,
+                ]
+              ).map((item) => (
+                <PixelButton
+                  key={item.id}
+                  size="xs"
+                  variant={settings.ambientSound === item.id ? 'primary' : 'neutral'}
+                  onClick={() => void controller.updateSettings({ ambientSound: item.id })}
+                >
+                  {item.label}
+                </PixelButton>
+              ))}
+              <input
+                type="range"
+                aria-label="Громкость звука в настройках"
+                min={0}
+                max={100}
+                value={Math.round(settings.ambientVolume * 100)}
+                onChange={(e) =>
+                  void controller.updateSettings({
+                    ambientVolume: Number(e.target.value) / 100,
+                  })
+                }
+                className="ml-auto w-28 cursor-pointer accent-amber-500"
+              />
+            </div>
+          </div>
         </div>
 
         <div className={`mt-4 pt-3 ${isGlass ? 'border-t' : 'border-t-2'}`} style={{ borderColor: 'var(--pf-border)' }}>

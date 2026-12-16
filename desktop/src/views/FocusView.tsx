@@ -1,6 +1,7 @@
 import React, { useEffect, useMemo, useState } from 'react';
 import {
   computeActiveElapsedSec,
+  computeDailyGoalProgress,
   computeFocusStats,
   computeMascotProgress,
   computeRemainingSec,
@@ -9,9 +10,11 @@ import {
   toLocalDateKey,
 } from '@pixel-focus/shared';
 import { ActivitySparklineCard } from '../components/bento/ActivitySparklineCard';
+import { AmbientSoundBar } from '../components/bento/AmbientSoundBar';
 import { DisciplineMiniCard } from '../components/bento/DisciplineMiniCard';
 import { FocusKpiStrip } from '../components/bento/FocusKpiStrip';
 import { MascotGlassShowcase } from '../components/bento/MascotGlassShowcase';
+import { SessionNotePrompt } from '../components/bento/SessionNotePrompt';
 import { GlassCircularTimer } from '../components/GlassCircularTimer';
 import { MascotPanel } from '../components/mascot/MascotPanel';
 import { MascotWardrobeModal } from '../components/mascot/MascotWardrobeModal';
@@ -26,9 +29,15 @@ import { formatClock, formatDurationRu, pluralizeRu } from '../utils/formatters'
 
 interface FocusViewProps {
   controller: ReturnType<typeof usePixelFocus>;
+  soundPreview?: boolean;
+  onToggleSoundPreview?: () => void;
 }
 
-export const FocusView: React.FC<FocusViewProps> = ({ controller }) => {
+export const FocusView: React.FC<FocusViewProps> = ({
+  controller,
+  soundPreview = false,
+  onToggleSoundPreview,
+}) => {
   const isGlass = useInterfaceStyle() === 'glass';
   const { snapshot, nowMs } = controller;
   const { activeSession, modes, sessions, distractionEvents, settings } = snapshot.state;
@@ -38,6 +47,7 @@ export const FocusView: React.FC<FocusViewProps> = ({ controller }) => {
   const [durationMinutes, setDurationMinutes] = useState<number>(25);
   const [modalOpen, setModalOpen] = useState(false);
   const [wardrobeOpen, setWardrobeOpen] = useState(false);
+  const [finishNoteOpen, setFinishNoteOpen] = useState(false);
 
   const mascotProgress = useMemo(
     () => computeMascotProgress(snapshot.state, nowMs),
@@ -82,7 +92,18 @@ export const FocusView: React.FC<FocusViewProps> = ({ controller }) => {
     [sessions, todayKey],
   );
 
+  const dailyGoal = useMemo(
+    () => computeDailyGoalProgress(stats.todaySec, settings.dailyGoalMinutes),
+    [stats.todaySec, settings.dailyGoalMinutes],
+  );
+
   const quickStartModes = useMemo(() => modes.slice(0, 3), [modes]);
+
+  useEffect(() => {
+    if (!activeSession) {
+      setFinishNoteOpen(false);
+    }
+  }, [activeSession]);
 
   const activeElapsed = activeSession ? computeActiveElapsedSec(activeSession, nowMs) : 0;
   const activeRemaining = activeSession ? computeRemainingSec(activeSession, nowMs) : null;
@@ -97,8 +118,12 @@ export const FocusView: React.FC<FocusViewProps> = ({ controller }) => {
   const timerProgress = activeSession
     ? activeSession.timerKind === 'timer' && activeSession.targetDurationSec
       ? Math.min(1, activeElapsed / Math.max(1, activeSession.targetDurationSec))
-      : (activeElapsed % 60) / 60
-    : 1;
+      : dailyGoal.todayMinutes > 0
+        ? dailyGoal.todayGoalPercent / 100
+        : (activeElapsed % 60) / 60
+    : dailyGoal.todayMinutes > 0
+      ? Math.max(0.05, dailyGoal.todayGoalPercent / 100)
+      : 1;
 
   const handleChooseMode = (modeId: string) => {
     const mode = modes.find((m) => m.id === modeId);
@@ -121,7 +146,7 @@ export const FocusView: React.FC<FocusViewProps> = ({ controller }) => {
     return (
       <div className="flex flex-1 flex-col gap-4">
         {/* 12-column Flagship Bento Grid */}
-        <div className="grid grid-cols-1 items-stretch gap-4 min-[820px]:grid-cols-12">
+        <div className="grid flex-1 grid-cols-1 items-stretch gap-4 min-[820px]:grid-cols-12">
           {/* Left Hero Column (7 cols): Primary Luminous Timer */}
           <PixelCard
             active={isFocusing}
@@ -150,7 +175,7 @@ export const FocusView: React.FC<FocusViewProps> = ({ controller }) => {
               )}
             </div>
 
-            <div className="flex flex-1 flex-col justify-between gap-4 p-4 sm:p-5">
+            <div className="flex flex-1 flex-col justify-between gap-3.5 p-4 sm:p-5">
               <GlassCircularTimer
                 clockText={formatClock(clockSec)}
                 progress={timerProgress}
@@ -282,6 +307,19 @@ export const FocusView: React.FC<FocusViewProps> = ({ controller }) => {
                     Начать фокус
                   </PixelButton>
                 </div>
+              ) : finishNoteOpen ? (
+                <SessionNotePrompt
+                  onCancelPrompt={() => setFinishNoteOpen(false)}
+                  onSave={(note) => {
+                    setFinishNoteOpen(false);
+                    void controller.finishSession(
+                      activeSession.id,
+                      activeElapsed,
+                      'completed_early',
+                      note,
+                    );
+                  }}
+                />
               ) : (
                 <div className="space-y-2.5">
                   <div className="grid grid-cols-1 gap-2 min-[440px]:grid-cols-3">
@@ -307,15 +345,9 @@ export const FocusView: React.FC<FocusViewProps> = ({ controller }) => {
                       title={
                         activeElapsed < 60
                           ? 'Досрочное завершение засчитывается от 1 минуты'
-                          : 'Засчитать прошедшее время'
+                          : 'Засчитать прошедшее время и добавить заметку'
                       }
-                      onClick={() =>
-                        void controller.finishSession(
-                          activeSession.id,
-                          activeElapsed,
-                          'completed_early',
-                        )
-                      }
+                      onClick={() => setFinishNoteOpen(true)}
                     >
                       Завершить
                     </PixelButton>
@@ -334,11 +366,20 @@ export const FocusView: React.FC<FocusViewProps> = ({ controller }) => {
                   ) : null}
                 </div>
               )}
+
+              <AmbientSoundBar
+                sound={settings.ambientSound}
+                volume={settings.ambientVolume}
+                previewActive={soundPreview}
+                onSelectSound={(nextSound) => void controller.updateSettings({ ambientSound: nextSound })}
+                onChangeVolume={(nextVol) => void controller.updateSettings({ ambientVolume: nextVol })}
+                onTogglePreview={() => onToggleSoundPreview?.()}
+              />
             </div>
           </PixelCard>
 
           {/* Right Column (5 cols): Mascot Terrarium + 2 Compact Bento Widgets */}
-          <div className="flex flex-col justify-between gap-4 min-[820px]:col-span-5">
+          <div className="flex flex-col gap-4 min-[820px]:col-span-5">
             <MascotGlassShowcase
               themeId={settings.themeId}
               colorScheme={settings.colorScheme}
@@ -371,6 +412,7 @@ export const FocusView: React.FC<FocusViewProps> = ({ controller }) => {
         {/* Bottom Compact 4-KPI Bento Strip */}
         <FocusKpiStrip
           stats={stats}
+          dailyGoal={dailyGoal}
           todaySessionsCount={todaySessionsCount}
           antiDistractionEnabled={settings.antiDistractionEnabled}
           isFocusing={isFocusing}

@@ -1,10 +1,11 @@
 import React from 'react';
-import { FocusStatsSummary, SyncConnectionStatus } from '@pixel-focus/shared';
+import { DailyGoalProgress, FocusStatsSummary, SyncConnectionStatus } from '@pixel-focus/shared';
 import { formatDurationRu, pluralizeRu } from '../../utils/formatters';
 import { PixelBadge, PixelCard } from '../PixelUI';
 
 interface FocusKpiStripProps {
   stats: FocusStatsSummary;
+  dailyGoal: DailyGoalProgress;
   todaySessionsCount: number;
   antiDistractionEnabled: boolean;
   isFocusing: boolean;
@@ -22,6 +23,7 @@ const SYNC_SHORT: Record<SyncConnectionStatus, string> = {
 
 export const FocusKpiStrip: React.FC<FocusKpiStripProps> = ({
   stats,
+  dailyGoal,
   todaySessionsCount,
   antiDistractionEnabled,
   isFocusing,
@@ -38,26 +40,33 @@ export const FocusKpiStrip: React.FC<FocusKpiStripProps> = ({
           <span className="text-[12px] font-semibold" style={{ color: 'var(--pf-text-muted)' }}>
             Фокус сегодня
           </span>
-          <span
-            className="flex h-6 w-6 items-center justify-center rounded-lg border"
-            style={{
-              backgroundColor: 'var(--pf-glass-inset-bg)',
-              borderColor: 'var(--pf-glass-border)',
-              color: 'var(--pf-accent)',
-            }}
-            aria-hidden="true"
-          >
-            <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.1" strokeLinecap="round" strokeLinejoin="round">
-              <circle cx="12" cy="12" r="9" />
-              <polyline points="12 7 12 12 15 14" />
-            </svg>
-          </span>
+          <PixelBadge tone={dailyGoal.todayGoalCompleted ? 'success' : 'accent'}>
+            {dailyGoal.todayGoalPercent}%
+          </PixelBadge>
         </div>
         <div className="text-[20px] font-bold leading-tight tabular-nums">
           {formatDurationRu(stats.todaySec)}
         </div>
-        <div className="text-[12px] font-medium tabular-nums" style={{ color: 'var(--pf-text-muted)' }}>
-          {todaySessionsCount} {sessionWord}
+        <div className="space-y-1">
+          <div
+            className="h-1.5 w-full overflow-hidden rounded-full border"
+            style={{
+              backgroundColor: 'var(--pf-glass-inset-bg)',
+              borderColor: 'var(--pf-glass-border)',
+            }}
+          >
+            <div
+              className="h-full rounded-full transition-all duration-300"
+              style={{
+                width: `${dailyGoal.todayGoalPercent}%`,
+                background:
+                  'linear-gradient(90deg, var(--pf-ring-start, #fbbf24), var(--pf-ring-end, #ff6b00))',
+              }}
+            />
+          </div>
+          <div className="text-[11px] font-medium tabular-nums" style={{ color: 'var(--pf-text-muted)' }}>
+            Цель: {dailyGoal.todayMinutes}/{dailyGoal.goalMinutes} мин · {todaySessionsCount} {sessionWord}
+          </div>
         </div>
       </PixelCard>
 

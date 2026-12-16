@@ -27,6 +27,10 @@ function createMockSnapshot(treats = 0) {
       settings: {
         themeId: 'new-year' as const,
         colorScheme: 'light' as const,
+        interfaceStyle: 'glass' as const,
+        dailyGoalMinutes: 120,
+        ambientSound: 'off' as const,
+        ambientVolume: 0.35,
         antiDistractionEnabled: true,
         snoozeMinutes: 5,
         minimizeOnReturn: true,
@@ -144,9 +148,13 @@ describe('PixelFocus Desktop UI', () => {
     expect(screen.getByText('За 7 дней')).toBeTruthy();
     expect(screen.getByText('Дисциплина и анти-отвлечения')).toBeTruthy();
     expect(screen.getByText('Календарь активности (12 недель)')).toBeTruthy();
+    expect(screen.getByText(/Цель дня: 0 из 120 мин/)).toBeTruthy();
+    expect(screen.getByText('Достижения')).toBeTruthy();
+    expect(screen.getByText('Первая искра')).toBeTruthy();
+    expect(screen.getByText('История сессий')).toBeTruthy();
   });
 
-  it('switches to SettingsView, displays v0.4.1, watcher status, light/dark & style toggles, and Russian changelog entry', () => {
+  it('switches to SettingsView, displays v0.5.0, watcher status, light/dark, aurora theme, & style toggles', () => {
     window.location.hash = '#/main';
     render(<App />);
 
@@ -159,7 +167,7 @@ describe('PixelFocus Desktop UI', () => {
     expect(document.documentElement.dataset.scheme).toBe('light');
 
     fireEvent.click(screen.getByRole('button', { name: 'Настройки' }));
-    expect(screen.getByText('v0.4.1')).toBeTruthy();
+    expect(screen.getByText('v0.5.0')).toBeTruthy();
     expect(screen.getByText('Стиль интерфейса')).toBeTruthy();
     expect(screen.getByText('Статус наблюдателя:')).toBeTruthy();
     expect(screen.getByText('Ожидание фокуса')).toBeTruthy();
@@ -168,14 +176,80 @@ describe('PixelFocus Desktop UI', () => {
       screen.getByText(/Режим разработки: автозапуск с Windows активируется автоматически/),
     ).toBeTruthy();
     expect(
-      screen.getByText(/Версия 0\.4\.1 \(2026-12-15\) — Глубокий Bento Glassmorphism, боковая панель, светлое стекло и обновлённые сцены/),
+      screen.getByText(/Версия 0\.5\.0 \(2026-12-16\) — Флагманский Bento Glassmorphism/),
     ).toBeTruthy();
+
+    fireEvent.click(screen.getByRole('button', { name: /Северное сияние/i }));
+    expect(document.documentElement.dataset.theme).toBe('midnight-aurora');
 
     fireEvent.click(screen.getByRole('button', { name: /Пиксельный \(Ретро\)/i }));
     expect(document.documentElement.dataset.style).toBe('pixel');
     fireEvent.click(screen.getByRole('button', { name: 'Настройки' }));
     fireEvent.click(screen.getByRole('button', { name: /Стекло \(Glassmorphism\)/i }));
     expect(document.documentElement.dataset.style).toBe('glass');
+  });
+
+  it('allows selecting ambient sound and saving a session completion note', async () => {
+    const dispatchMock = vi.fn().mockImplementation(async (mut) => {
+      const base = createMockSnapshot();
+      return {
+        ...base,
+        state: {
+          ...base.state,
+          activeSession:
+            mut.type === 'session:finish'
+              ? null
+              : {
+                  ...base.state.activeSession!,
+                  accumulatedElapsedSec: 1800,
+                },
+          settings:
+            mut.type === 'settings:update'
+              ? { ...base.state.settings, ...mut.payload }
+              : base.state.settings,
+        },
+      };
+    });
+
+    const initial = createMockSnapshot();
+    initial.state.activeSession = {
+      ...initial.state.activeSession!,
+      accumulatedElapsedSec: 1800,
+    };
+
+    window.pixelFocus = {
+      getSnapshot: vi.fn().mockResolvedValue(initial),
+      dispatchMutation: dispatchMock,
+      updateLocalConfig: vi.fn(),
+      syncNow: vi.fn(),
+      windowAction: vi.fn(),
+      resolveDistraction: vi.fn(),
+      onSnapshotUpdated: () => () => undefined,
+      onDistractionAlert: () => () => undefined,
+    };
+
+    window.location.hash = '#/main';
+    render(<App />);
+
+    fireEvent.click(await screen.findByRole('button', { name: 'Дождь' }));
+    expect(dispatchMock).toHaveBeenCalledWith(
+      expect.objectContaining({
+        type: 'settings:update',
+        payload: expect.objectContaining({ ambientSound: 'rain' }),
+      }),
+    );
+
+    fireEvent.click(screen.getByRole('button', { name: 'Завершить' }));
+    const noteInput = await screen.findByLabelText(/Заметка к сессии/i);
+    fireEvent.change(noteInput, { target: { value: 'Решил 8 задач по физике' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Сохранить' }));
+
+    expect(dispatchMock).toHaveBeenCalledWith(
+      expect.objectContaining({
+        type: 'session:finish',
+        payload: expect.objectContaining({ note: 'Решил 8 задач по физике' }),
+      }),
+    );
   });
 
   it('renders smooth vector flame across all moods and accessories', () => {

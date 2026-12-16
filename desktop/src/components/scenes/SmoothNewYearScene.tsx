@@ -124,21 +124,21 @@ export const SmoothNewYearScene: React.FC<SceneProps> = ({
       ctx.scale(dpr, dpr);
 
       const isDeepDark = colorScheme === 'dark';
-      const bottomMargin = Math.max(compact ? 22 : 40, height * 0.19);
-      const topHeadroom = Math.max(compact ? 26 : 52, height * 0.25);
+      const bottomMargin = Math.max(compact ? 18 : 38, height * 0.19);
+      const topHeadroom = Math.max(compact ? 24 : 58, height * 0.27);
       const mascotSize = Math.min(
-        compact ? 62 : 106,
-        Math.max(40, (height - bottomMargin - topHeadroom) / 0.92),
+        compact ? 54 : 96,
+        Math.max(36, (height - bottomMargin - topHeadroom) / 1.22),
       );
       const mx = width * 0.5;
       const my = height - bottomMargin;
-      const groundY = Math.min(height - (compact ? 26 : 48), my - (compact ? 6 : 12));
+      const groundY = Math.min(height - (compact ? 22 : 44), my - (compact ? 5 : 10));
 
-      // Deep twilight winter sky
+      // Deep winter night in dark mode, crisp frosty alpine twilight/daylight in light mode
       const skyGrad = ctx.createLinearGradient(0, 0, 0, height);
-      skyGrad.addColorStop(0, isDeepDark ? '#040818' : '#0b1536');
-      skyGrad.addColorStop(0.54, isDeepDark ? '#0d1a3a' : '#182c61');
-      skyGrad.addColorStop(1, isDeepDark ? '#172b58' : '#264280');
+      skyGrad.addColorStop(0, isDeepDark ? '#040818' : '#7fb3e8');
+      skyGrad.addColorStop(0.54, isDeepDark ? '#0d1a3a' : '#b7d7f6');
+      skyGrad.addColorStop(1, isDeepDark ? '#172b58' : '#e2effb');
       ctx.fillStyle = skyGrad;
       ctx.fillRect(0, 0, width, height);
 
@@ -176,7 +176,7 @@ export const SmoothNewYearScene: React.FC<SceneProps> = ({
       ctx.beginPath();
       ctx.arc(moonX, moonY, moonR, 0, Math.PI * 2);
       ctx.fill();
-      ctx.fillStyle = isDeepDark ? '#060d23' : '#101d48';
+      ctx.fillStyle = isDeepDark ? '#060d23' : '#96c2ed';
       ctx.beginPath();
       ctx.arc(moonX + moonR * 0.42, moonY - moonR * 0.16, moonR * 0.84, 0, Math.PI * 2);
       ctx.fill();
@@ -202,7 +202,7 @@ export const SmoothNewYearScene: React.FC<SceneProps> = ({
       }
 
       // Multi-layered snow-capped mountains with atmospheric mist
-      ctx.fillStyle = 'rgba(26, 46, 94, 0.68)';
+      ctx.fillStyle = isDeepDark ? 'rgba(26, 46, 94, 0.68)' : 'rgba(116, 152, 198, 0.55)';
       ctx.beginPath();
       ctx.moveTo(0, groundY);
       ctx.lineTo(width * 0.16, groundY - (compact ? 28 : 48));

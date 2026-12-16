@@ -1,6 +1,7 @@
 import React from 'react';
 import { ColorScheme, ThemeId } from '@pixel-focus/shared';
 import { useInterfaceStyle } from '../../theme/interfaceStyleContext';
+import { AuroraScene } from './AuroraScene';
 import { NewYearScene } from './NewYearScene';
 import { SceneMascotConfig, SceneProps } from './sceneTypes';
 import { TropicalForestScene } from './TropicalForestScene';
@@ -8,6 +9,7 @@ import { TropicalForestScene } from './TropicalForestScene';
 const SCENE_REGISTRY: Record<ThemeId, React.FC<SceneProps>> = {
   'new-year': NewYearScene,
   'tropical-forest': TropicalForestScene,
+  'midnight-aurora': AuroraScene,
 };
 
 interface PixelSceneProps {
@@ -75,7 +77,7 @@ export const PixelScene: React.FC<PixelSceneProps> = ({
           }
           style={
             interfaceStyle === 'glass'
-              ? { backgroundColor: 'rgba(12, 18, 40, 0.82)', color: 'var(--pf-text)' }
+              ? { backgroundColor: 'var(--pf-glass-speech-bg)', color: 'var(--pf-text)' }
               : {
                   backgroundColor: 'var(--pf-surface)',
                   color: 'var(--pf-text)',

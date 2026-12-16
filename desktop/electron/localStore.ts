@@ -9,6 +9,7 @@ import {
   LocalDesktopConfig,
   normalizeInterfaceStyle,
   normalizeMascotState,
+  normalizeSyncedSettings,
   PublicSyncState,
   SyncMutation,
   SyncState,
@@ -65,20 +66,10 @@ export class LocalDesktopStore {
               appliedMutationIds: Array.isArray(parsed.state.appliedMutationIds)
                 ? parsed.state.appliedMutationIds
                 : [],
-              settings: parsed.state.settings
-                ? {
-                    ...fallbackState.settings,
-                    ...parsed.state.settings,
-                    interfaceStyle: normalizeInterfaceStyle(
-                      parsed.state.settings.interfaceStyle,
-                    ),
-                    distractionRules: Array.isArray(
-                      parsed.state.settings.distractionRules,
-                    )
-                      ? parsed.state.settings.distractionRules
-                      : fallbackState.settings.distractionRules,
-                  }
-                : fallbackState.settings,
+              settings: normalizeSyncedSettings(
+                parsed.state.settings,
+                fallbackState.settings.updatedAt,
+              ),
               mascot: normalizeMascotState(parsed.state.mascot),
             }
           : fallbackState,
@@ -148,17 +139,20 @@ export class LocalDesktopStore {
     const pendingIdSet = new Set(remainingPending.map((m) => m.id));
     const currentRules = this.data.state.settings.distractionRules;
     const remoteSettings = remoteState.settings
-      ? {
-          ...this.data.state.settings,
-          ...remoteState.settings,
-          interfaceStyle:
-            remoteState.settings.interfaceStyle !== undefined
-              ? normalizeInterfaceStyle(remoteState.settings.interfaceStyle)
-              : normalizeInterfaceStyle(this.data.state.settings.interfaceStyle),
-          distractionRules: Array.isArray(remoteState.settings.distractionRules)
-            ? remoteState.settings.distractionRules.map((rule) => ({ ...rule }))
-            : currentRules,
-        }
+      ? normalizeSyncedSettings(
+          {
+            ...this.data.state.settings,
+            ...remoteState.settings,
+            interfaceStyle:
+              remoteState.settings.interfaceStyle !== undefined
+                ? normalizeInterfaceStyle(remoteState.settings.interfaceStyle)
+                : normalizeInterfaceStyle(this.data.state.settings.interfaceStyle),
+            distractionRules: Array.isArray(remoteState.settings.distractionRules)
+              ? remoteState.settings.distractionRules.map((rule) => ({ ...rule }))
+              : currentRules,
+          },
+          this.data.state.settings.updatedAt,
+        )
       : this.data.state.settings;
 
     const baseSyncState: SyncState = {

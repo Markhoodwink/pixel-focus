@@ -81,7 +81,7 @@ export const MascotWardrobeModal: React.FC<MascotWardrobeModalProps> = ({
               borderColor: isGlass ? 'var(--pf-glass-border)' : 'var(--pf-border)',
               background: `radial-gradient(circle at 50% 60%, ${
                 FLAME_PALETTES[mascot.flameColor]?.showcaseTint ?? FLAME_PALETTES.classic.showcaseTint
-              }, #141934 76%)`,
+              }, ${isGlass ? 'var(--pf-glass-portrait-base, #141934)' : '#141934'} 76%)`,
             }}
           >
             {isGlass ? (
@@ -262,7 +262,7 @@ export const MascotWardrobeModal: React.FC<MascotWardrobeModalProps> = ({
         </div>
 
         <div
-          className="border-t-2 pt-3"
+          className={`${isGlass ? 'border-t' : 'border-t-2'} pt-3`}
           style={{ borderColor: 'var(--pf-border)' }}
         >
           <div className="mb-1.5 text-[14px] font-bold">Ступени эволюции</div>

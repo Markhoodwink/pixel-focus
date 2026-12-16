@@ -10,6 +10,8 @@ interface GlassSidebarRailProps {
   onToggleColorScheme: () => void;
   onSwitchToPixelStyle: () => void;
   isFocusing: boolean;
+  isSoundActive?: boolean;
+  onToggleSound?: () => void;
 }
 
 const RAIL_TABS: ReadonlyArray<{
@@ -67,12 +69,14 @@ export const GlassSidebarRail: React.FC<GlassSidebarRailProps> = ({
   onToggleColorScheme,
   onSwitchToPixelStyle,
   isFocusing,
+  isSoundActive = false,
+  onToggleSound,
 }) => {
   const isDark = colorScheme === 'dark';
 
   return (
     <aside
-      className="glass-rail sticky top-3 z-30 flex w-full shrink-0 flex-row items-center justify-between gap-2 rounded-2xl px-2.5 py-2 min-[720px]:top-4 min-[720px]:h-[calc(100vh-2rem)] min-[720px]:w-[68px] min-[720px]:flex-col min-[720px]:rounded-[22px] min-[720px]:px-2 min-[720px]:py-3.5"
+      className="glass-rail sticky top-3 z-30 flex w-full shrink-0 flex-row items-center justify-between gap-2 rounded-2xl px-2.5 py-2 min-[720px]:top-4 min-[720px]:h-[calc(100vh-2rem)] min-[720px]:w-[72px] min-[720px]:flex-col min-[720px]:rounded-[22px] min-[720px]:px-2 min-[720px]:py-3.5"
       aria-label="Боковая панель навигации"
     >
       {/* Emblem */}
@@ -154,6 +158,37 @@ export const GlassSidebarRail: React.FC<GlassSidebarRailProps> = ({
 
       {/* Bottom Quick Actions */}
       <div className="flex shrink-0 flex-row items-center gap-1 min-[720px]:flex-col min-[720px]:gap-2">
+        {onToggleSound ? (
+          <button
+            type="button"
+            onClick={onToggleSound}
+            aria-label={isSoundActive ? 'Выключить звук фокуса' : 'Включить звук фокуса'}
+            title={isSoundActive ? 'Выключить звук фокуса' : 'Включить звук фокуса'}
+            className="pf-rail-item flex h-10 w-10 items-center justify-center rounded-xl border transition-all duration-150 min-[720px]:h-10 min-[720px]:w-10 min-[720px]:rounded-2xl"
+            style={{
+              background: isSoundActive ? 'var(--pf-glass-chip-active-bg)' : 'var(--pf-glass-inset-bg)',
+              borderColor: isSoundActive ? 'var(--pf-glass-chip-active-border)' : 'var(--pf-glass-border)',
+              color: isSoundActive ? 'var(--pf-glass-chip-active-text)' : 'var(--pf-text-muted)',
+            }}
+          >
+            {isSoundActive ? (
+              <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.9" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+                <polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5" />
+                <path d="M15.54 8.46a5 5 0 0 1 0 7.07" />
+              </svg>
+            ) : (
+              <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.9" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+                <polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5" />
+                <line x1="23" y1="9" x2="17" y2="15" />
+                <line x1="17" y1="9" x2="23" y2="15" />
+              </svg>
+            )}
+            <span aria-hidden="true" className="pf-rail-tooltip hidden min-[720px]:block">
+              {isSoundActive ? 'Звук фокуса: вкл' : 'Звук фокуса: выкл'}
+            </span>
+          </button>
+        ) : null}
+
         <button
           type="button"
           onClick={onToggleColorScheme}

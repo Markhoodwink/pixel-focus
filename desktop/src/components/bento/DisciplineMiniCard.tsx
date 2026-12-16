@@ -41,7 +41,7 @@ export const DisciplineMiniCard: React.FC<DisciplineMiniCardProps> = ({ discipli
             className="h-full rounded-full transition-all duration-300"
             style={{
               width: `${discipline.cleanPercent}%`,
-              background: 'linear-gradient(90deg, #ff9e00 0%, #00f0ff 100%)',
+              background: 'linear-gradient(90deg, var(--pf-ring-start, #ff9e00) 0%, var(--pf-success, #00f0ff) 100%)',
             }}
           />
         </div>

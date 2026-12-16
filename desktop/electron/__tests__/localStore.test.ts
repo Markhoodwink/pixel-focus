@@ -141,6 +141,9 @@ describe('LocalDesktopStore', () => {
     expect(store.getState().mascot.name).toBe('Искорка');
     expect(store.getState().mascot.flameColor).toBe('classic');
     expect(store.getState().settings.interfaceStyle).toBe('glass');
+    expect(store.getState().settings.dailyGoalMinutes).toBe(120);
+    expect(store.getState().settings.ambientSound).toBe('off');
+    expect(store.getState().settings.ambientVolume).toBe(0.35);
 
     store.enqueueAndApplyMutation({
       id: 'style-local-pixel',

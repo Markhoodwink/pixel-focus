@@ -47,8 +47,8 @@ export const MascotPanel: React.FC<MascotPanelProps> = ({
             <div
               className="relative flex h-[84px] w-[84px] shrink-0 items-center justify-center rounded-full"
               style={{
-                background: `radial-gradient(circle at 50% 58%, ${showcaseTint} 0%, rgba(12, 18, 40, 0.92) 74%)`,
-                border: '1px solid rgba(255, 255, 255, 0.14)',
+                background: `radial-gradient(circle at 50% 58%, ${showcaseTint} 0%, var(--pf-glass-portrait-base, #141934) 76%)`,
+                border: '1px solid var(--pf-glass-border)',
                 boxShadow: `0 0 28px ${palette.glow}`,
               }}
             >

@@ -1,6 +1,7 @@
 import React, { useEffect, useMemo, useState } from 'react';
 import {
   computeActiveElapsedSec,
+  computeDailyGoalProgress,
   computeFocusStats,
   computeMascotProgress,
   computeRemainingSec,
@@ -58,6 +59,10 @@ export const PopoverView: React.FC<PopoverViewProps> = ({ controller }) => {
     () => computeFocusStats(sessions, distractionEvents, modes, new Date(nowMs)),
     [sessions, distractionEvents, modes, nowMs],
   );
+  const dailyGoal = useMemo(
+    () => computeDailyGoalProgress(stats.todaySec, settings.dailyGoalMinutes),
+    [stats.todaySec, settings.dailyGoalMinutes],
+  );
   const mascotProgress = useMemo(
     () => computeMascotProgress(snapshot.state, nowMs),
     [snapshot.state, nowMs],
@@ -103,7 +108,7 @@ export const PopoverView: React.FC<PopoverViewProps> = ({ controller }) => {
   const isFocusing = activeSession?.status === 'running';
 
   return (
-    <div className="relative flex h-full flex-col justify-between overflow-y-auto p-3">
+    <div className="relative flex h-full flex-col justify-between gap-2.5 overflow-y-auto p-3">
       {isGlass ? (
         <>
           <div
@@ -136,6 +141,22 @@ export const PopoverView: React.FC<PopoverViewProps> = ({ controller }) => {
             {statusBadge}
           </div>
           <div className="flex items-center gap-1.5">
+            <PixelButton
+              size="xs"
+              variant={settings.ambientSound !== 'off' ? 'secondary' : 'neutral'}
+              onClick={() =>
+                void controller.updateSettings({
+                  ambientSound: settings.ambientSound === 'off' ? 'fireplace' : 'off',
+                })
+              }
+              title={
+                settings.ambientSound === 'off'
+                  ? 'Включить фоновый звук (Костёр)'
+                  : 'Выключить фоновый звук'
+              }
+            >
+              {settings.ambientSound === 'off' ? 'Звук выкл' : 'Звук вкл'}
+            </PixelButton>
             <PixelButton
               size="xs"
               variant={snapshot.localConfig.popoverPinned ? 'secondary' : 'neutral'}
@@ -218,7 +239,7 @@ export const PopoverView: React.FC<PopoverViewProps> = ({ controller }) => {
                 background: `radial-gradient(circle at 50% 60%, ${
                   FLAME_PALETTES[snapshot.state.mascot.flameColor]?.showcaseTint ??
                   FLAME_PALETTES.classic.showcaseTint
-                }, #141934 78%)`,
+                }, ${isGlass ? 'var(--pf-glass-portrait-base, #141934)' : '#141934'} 78%)`,
               }}
             >
               {isGlass ? (
@@ -421,17 +442,46 @@ export const PopoverView: React.FC<PopoverViewProps> = ({ controller }) => {
         )}
       </div>
 
-      <div className="relative z-10 flex items-center justify-between gap-2 pt-2">
-        <div className="text-[12px] font-bold tabular-nums" style={{ color: 'var(--pf-text-muted)' }}>
-          Сегодня: {formatDurationRu(stats.todaySec)}
+      <div className="relative z-10 space-y-1.5 pt-1">
+        {isGlass ? (
+          <div className="space-y-1">
+            <div className="flex items-center justify-between text-[11px] font-semibold" style={{ color: 'var(--pf-text-muted)' }}>
+              <span>Цель дня</span>
+              <span className="tabular-nums">
+                {dailyGoal.todayMinutes}/{dailyGoal.goalMinutes} мин ({dailyGoal.todayGoalPercent}%)
+              </span>
+            </div>
+            <div
+              className="h-1.5 w-full overflow-hidden rounded-full border"
+              style={{
+                borderColor: 'var(--pf-glass-border)',
+                backgroundColor: 'var(--pf-glass-inset-bg)',
+              }}
+            >
+              <div
+                className="h-full rounded-full transition-all duration-300"
+                style={{
+                  width: `${dailyGoal.todayGoalPercent}%`,
+                  background:
+                    'linear-gradient(90deg, var(--pf-ring-start, #fbbf24), var(--pf-ring-end, #ff6b00))',
+                }}
+              />
+            </div>
+          </div>
+        ) : null}
+
+        <div className="flex items-center justify-between gap-2">
+          <div className="text-[12px] font-bold tabular-nums" style={{ color: 'var(--pf-text-muted)' }}>
+            Сегодня: {formatDurationRu(stats.todaySec)}
+          </div>
+          <PixelButton
+            size="xs"
+            variant="secondary"
+            onClick={() => void controller.windowAction('open-main')}
+          >
+            Открыть полностью
+          </PixelButton>
         </div>
-        <PixelButton
-          size="xs"
-          variant="secondary"
-          onClick={() => void controller.windowAction('open-main')}
-        >
-          Открыть полностью
-        </PixelButton>
       </div>
 
       <ModeFormModal

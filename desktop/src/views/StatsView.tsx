@@ -1,7 +1,14 @@
 import React, { useMemo } from 'react';
-import { computeFocusStats } from '@pixel-focus/shared';
+import {
+  computeAchievements,
+  computeDailyGoalProgress,
+  computeFocusStats,
+  getRecentSessions,
+} from '@pixel-focus/shared';
 import { PixelIcon } from '../components/PixelIcons';
 import { PixelBadge, PixelCard } from '../components/PixelUI';
+import { AchievementsGrid } from '../components/stats/AchievementsGrid';
+import { SessionJournalCard } from '../components/stats/SessionJournalCard';
 import { usePixelFocus } from '../hooks/usePixelFocus';
 import { useInterfaceStyle } from '../theme/interfaceStyleContext';
 import {
@@ -17,10 +24,29 @@ interface StatsViewProps {
 
 export const StatsView: React.FC<StatsViewProps> = ({ controller }) => {
   const isGlass = useInterfaceStyle() === 'glass';
-  const { sessions, distractionEvents, modes } = controller.snapshot.state;
+  const { sessions, distractionEvents, modes, mascot, settings } = controller.snapshot.state;
   const stats = useMemo(
     () => computeFocusStats(sessions, distractionEvents, modes),
     [sessions, distractionEvents, modes],
+  );
+  const dailyGoal = useMemo(
+    () => computeDailyGoalProgress(stats.todaySec, settings.dailyGoalMinutes),
+    [stats.todaySec, settings.dailyGoalMinutes],
+  );
+  const achievements = useMemo(
+    () =>
+      computeAchievements({
+        sessions,
+        distractionEvents,
+        stats,
+        mascot,
+        dailyGoalMinutes: settings.dailyGoalMinutes,
+      }),
+    [sessions, distractionEvents, stats, mascot, settings.dailyGoalMinutes],
+  );
+  const recentSessions = useMemo(
+    () => getRecentSessions(sessions, modes, 20),
+    [sessions, modes],
   );
 
   const maxBarSec = Math.max(
@@ -57,6 +83,43 @@ export const StatsView: React.FC<StatsViewProps> = ({ controller }) => {
           </PixelCard>
         ))}
       </div>
+
+      {/* Daily Goal Banner */}
+      <PixelCard alt className="p-4 sm:p-5">
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <div>
+            <div className={isGlass ? 'text-[16px] font-bold' : 'text-[18px] font-bold'}>
+              Цель дня: {dailyGoal.todayMinutes} из {dailyGoal.goalMinutes} мин
+            </div>
+            <div className="text-[13px]" style={{ color: 'var(--pf-text-muted)' }}>
+              {dailyGoal.todayGoalCompleted
+                ? 'Дневная цель выполнена! Искорка гордится вашей выдержкой.'
+                : `Осталось ${Math.max(0, dailyGoal.goalMinutes - dailyGoal.todayMinutes)} мин до закрытия дневной нормы.`}
+            </div>
+          </div>
+          <PixelBadge tone={dailyGoal.todayGoalCompleted ? 'success' : 'accent'}>
+            {dailyGoal.todayGoalPercent}%
+          </PixelBadge>
+        </div>
+        <div
+          className={`mt-3 h-2.5 w-full overflow-hidden border ${isGlass ? 'rounded-full' : ''}`}
+          style={{
+            borderColor: isGlass ? 'var(--pf-glass-border)' : 'var(--pf-border)',
+            backgroundColor: isGlass ? 'var(--pf-glass-inset-bg)' : 'var(--pf-surface)',
+          }}
+        >
+          <div
+            className={`h-full transition-all duration-300 ${isGlass ? 'rounded-full' : ''}`}
+            style={{
+              width: `${dailyGoal.todayGoalPercent}%`,
+              background: isGlass
+                ? 'linear-gradient(90deg, var(--pf-ring-start, #fbbf24) 0%, var(--pf-ring-end, #ff6b00) 100%)'
+                : undefined,
+              backgroundColor: isGlass ? undefined : 'var(--pf-accent)',
+            }}
+          />
+        </div>
+      </PixelCard>
 
       <div className="grid grid-cols-1 gap-4 min-[760px]:grid-cols-2">
         <PixelCard alt className="flex flex-col justify-between p-4 sm:p-5">
@@ -183,9 +246,9 @@ export const StatsView: React.FC<StatsViewProps> = ({ controller }) => {
         </PixelCard>
       </div>
 
-      <div className="grid flex-1 grid-cols-1 gap-4 min-[760px]:grid-cols-[1.25fr_1fr]">
-        <PixelCard alt className="flex flex-col justify-between p-4 sm:p-5">
-          <h3 className={`mb-3 font-bold leading-snug ${isGlass ? 'text-[17px]' : 'text-[19px]'}`}>
+      <div className="grid grid-cols-1 gap-4 min-[760px]:grid-cols-[1.25fr_1fr]">
+        <PixelCard alt className="flex flex-col gap-3 p-4 sm:p-5">
+          <h3 className={`font-bold leading-snug ${isGlass ? 'text-[17px]' : 'text-[19px]'}`}>
             Фокус по дням (14 дней)
           </h3>
           <div className="flex h-40 min-w-0 items-end gap-1 overflow-x-auto pb-1 sm:gap-1.5">
@@ -207,7 +270,7 @@ export const StatsView: React.FC<StatsViewProps> = ({ controller }) => {
                       borderColor: isGlass ? 'var(--pf-glass-border)' : 'var(--pf-border)',
                       background:
                         isGlass && bar.totalSec > 0
-                          ? 'linear-gradient(180deg, #fbbf24 0%, #ff6b00 100%)'
+                          ? 'linear-gradient(180deg, var(--pf-ring-start, #fbbf24) 0%, var(--pf-ring-end, #ff6b00) 100%)'
                           : undefined,
                       backgroundColor:
                         isGlass && bar.totalSec > 0
@@ -215,10 +278,6 @@ export const StatsView: React.FC<StatsViewProps> = ({ controller }) => {
                           : bar.totalSec > 0
                             ? 'var(--pf-accent)'
                             : 'var(--pf-heatmap-0)',
-                      boxShadow:
-                        isGlass && bar.totalSec > 0
-                          ? '0 0 12px rgba(255, 158, 0, 0.25)'
-                          : undefined,
                     }}
                   />
                   <span className="text-[11px] font-bold leading-none" style={{ color: 'var(--pf-text-muted)' }}>
@@ -230,7 +289,7 @@ export const StatsView: React.FC<StatsViewProps> = ({ controller }) => {
           </div>
         </PixelCard>
 
-        <PixelCard alt className="flex flex-col justify-between p-4 sm:p-5">
+        <PixelCard alt className="flex flex-col gap-3 p-4 sm:p-5">
           <div>
             <h3 className={`mb-3 font-bold leading-snug ${isGlass ? 'text-[17px]' : 'text-[19px]'}`}>
               Разбивка по режимам
@@ -264,7 +323,7 @@ export const StatsView: React.FC<StatsViewProps> = ({ controller }) => {
                         style={{
                           width: `${item.percent}%`,
                           background: isGlass
-                            ? 'linear-gradient(90deg, #ff9e00 0%, #00f0ff 100%)'
+                            ? 'linear-gradient(90deg, var(--pf-ring-start, #ff9e00) 0%, var(--pf-success, #00f0ff) 100%)'
                             : undefined,
                           backgroundColor: isGlass ? undefined : 'var(--pf-secondary)',
                         }}
@@ -277,6 +336,10 @@ export const StatsView: React.FC<StatsViewProps> = ({ controller }) => {
           </div>
         </PixelCard>
       </div>
+
+      <AchievementsGrid achievements={achievements} isGlass={isGlass} />
+
+      <SessionJournalCard recentSessions={recentSessions} isGlass={isGlass} />
     </div>
   );
 };

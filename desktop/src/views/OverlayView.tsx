@@ -124,7 +124,9 @@ export const OverlayView: React.FC<OverlayViewProps> = ({ controller }) => {
               }`}
               style={{
                 borderColor: isGlass ? 'rgba(255, 158, 0, 0.44)' : 'var(--pf-border)',
-                background: `radial-gradient(circle at 50% 60%, ${flamePalette.showcaseTint}, #141934 76%)`,
+                background: `radial-gradient(circle at 50% 60%, ${flamePalette.showcaseTint}, ${
+                  isGlass ? 'var(--pf-glass-portrait-base, #141934)' : '#141934'
+                } 76%)`,
                 boxShadow: isGlass
                   ? `0 0 34px ${flamePalette.glow}, 0 0 18px rgba(255, 77, 109, 0.25)`
                   : undefined,

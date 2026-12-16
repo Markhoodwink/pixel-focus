@@ -11,6 +11,7 @@ import {
   PixelButton,
   SchemeToggleButton,
 } from '../components/PixelUI';
+import { useAmbientAudio } from '../hooks/useAmbientAudio';
 import { usePixelFocus } from '../hooks/usePixelFocus';
 import { useInterfaceStyle } from '../theme/interfaceStyleContext';
 import { formatClock } from '../utils/formatters';
@@ -33,7 +34,10 @@ const TABS: Array<{ id: MainTab; label: string }> = [
 const THEME_LABEL: Record<ThemeId, string> = {
   'new-year': 'Новогодняя',
   'tropical-forest': 'Тропический лес',
+  'midnight-aurora': 'Северное сияние',
 };
+
+const THEME_ORDER: ThemeId[] = ['new-year', 'tropical-forest', 'midnight-aurora'];
 
 const SYNC_STRIP_META: Record<
   SyncConnectionStatus,
@@ -48,6 +52,7 @@ const SYNC_STRIP_META: Record<
 
 export const MainWindowView: React.FC<MainWindowViewProps> = ({ controller }) => {
   const [activeTab, setActiveTab] = useState<MainTab>('focus');
+  const [soundPreview, setSoundPreview] = useState(false);
   const interfaceStyle = useInterfaceStyle();
   const isGlass = interfaceStyle === 'glass';
   const { snapshot, nowMs } = controller;
@@ -61,10 +66,17 @@ export const MainWindowView: React.FC<MainWindowViewProps> = ({ controller }) =>
 
   const isFocusing = activeSession?.status === 'running';
 
+  useAmbientAudio({
+    sound: settings.ambientSound,
+    volume: settings.ambientVolume,
+    isSessionRunning: isFocusing,
+    previewActive: soundPreview,
+  });
+
   if (isGlass) {
     const syncMeta = SYNC_STRIP_META[snapshot.syncStatus];
-    const nextThemeId: ThemeId =
-      settings.themeId === 'new-year' ? 'tropical-forest' : 'new-year';
+    const currentThemeIdx = THEME_ORDER.indexOf(settings.themeId);
+    const nextThemeId = THEME_ORDER[(currentThemeIdx + 1) % THEME_ORDER.length];
 
     return (
       <div className="relative min-h-screen">
@@ -82,6 +94,12 @@ export const MainWindowView: React.FC<MainWindowViewProps> = ({ controller }) =>
             onToggleColorScheme={() => void controller.toggleColorScheme()}
             onSwitchToPixelStyle={() => void controller.updateSettings({ interfaceStyle: 'pixel' })}
             isFocusing={isFocusing}
+            isSoundActive={settings.ambientSound !== 'off'}
+            onToggleSound={() => {
+              const nextSound = settings.ambientSound === 'off' ? 'fireplace' : 'off';
+              if (nextSound === 'off') setSoundPreview(false);
+              void controller.updateSettings({ ambientSound: nextSound });
+            }}
           />
 
           <div className="flex min-w-0 flex-1 flex-col gap-3.5">
@@ -168,7 +186,9 @@ export const MainWindowView: React.FC<MainWindowViewProps> = ({ controller }) =>
                       background:
                         settings.themeId === 'new-year'
                           ? 'linear-gradient(135deg, #38bdf8, #818cf8)'
-                          : 'linear-gradient(135deg, #34d399, #f59e0b)',
+                          : settings.themeId === 'tropical-forest'
+                            ? 'linear-gradient(135deg, #34d399, #f59e0b)'
+                            : 'linear-gradient(135deg, #2dd4bf, #a78bfa)',
                     }}
                     aria-hidden="true"
                   />
@@ -178,7 +198,13 @@ export const MainWindowView: React.FC<MainWindowViewProps> = ({ controller }) =>
             </header>
 
             <main className="flex flex-1 flex-col">
-              {activeTab === 'focus' ? <FocusView controller={controller} /> : null}
+              {activeTab === 'focus' ? (
+                <FocusView
+                  controller={controller}
+                  soundPreview={soundPreview}
+                  onToggleSoundPreview={() => setSoundPreview((prev) => !prev)}
+                />
+              ) : null}
               {activeTab === 'stats' ? <StatsView controller={controller} /> : null}
               {activeTab === 'modes' ? <ModesView controller={controller} /> : null}
               {activeTab === 'settings' ? <SettingsView controller={controller} /> : null}

@@ -19,15 +19,16 @@ interface ThemeProviderProps {
 function getGlassThemeTokens(themeId: ThemeId, colorScheme: ColorScheme): ThemeTokens {
   const isLight = colorScheme === 'light';
   const isForest = themeId === 'tropical-forest';
+  const isAurora = themeId === 'midnight-aurora';
 
   if (isLight) {
     if (isForest) {
       return {
-        bg: '#f6f3ec',
-        bgAlt: 'rgba(255, 252, 245, 0.62)',
-        surface: 'rgba(255, 255, 255, 0.74)',
-        surfaceHover: 'rgba(255, 255, 255, 0.88)',
-        headerBg: 'rgba(255, 252, 245, 0.76)',
+        bg: '#f4f1e8',
+        bgAlt: 'rgba(255, 252, 245, 0.66)',
+        surface: 'rgba(255, 255, 255, 0.76)',
+        surfaceHover: 'rgba(255, 255, 255, 0.90)',
+        headerBg: 'rgba(255, 252, 245, 0.78)',
         bevel: 'rgba(255, 255, 255, 0.95)',
         border: 'rgba(20, 40, 32, 0.11)',
         shadow: 'rgba(20, 40, 32, 0.09)',
@@ -46,6 +47,34 @@ function getGlassThemeTokens(themeId: ThemeId, colorScheme: ColorScheme): ThemeT
         heatmap2: 'rgba(217, 119, 6, 0.44)',
         heatmap3: 'rgba(217, 119, 6, 0.72)',
         heatmap4: '#d97706',
+      };
+    }
+
+    if (isAurora) {
+      return {
+        bg: '#edf4ff',
+        bgAlt: 'rgba(248, 251, 255, 0.68)',
+        surface: 'rgba(255, 255, 255, 0.76)',
+        surfaceHover: 'rgba(255, 255, 255, 0.92)',
+        headerBg: 'rgba(248, 251, 255, 0.80)',
+        bevel: 'rgba(255, 255, 255, 0.96)',
+        border: 'rgba(30, 41, 82, 0.11)',
+        shadow: 'rgba(30, 41, 82, 0.09)',
+        text: '#0f172a',
+        textMuted: '#475569',
+        accent: '#0d9488',
+        accentHover: '#0f766e',
+        accentText: '#ffffff',
+        secondary: 'rgba(109, 40, 217, 0.09)',
+        secondaryText: '#0f172a',
+        success: '#0d9488',
+        warning: '#d97706',
+        danger: '#e11d48',
+        heatmap0: 'rgba(15, 23, 42, 0.07)',
+        heatmap1: 'rgba(13, 148, 136, 0.22)',
+        heatmap2: 'rgba(13, 148, 136, 0.44)',
+        heatmap3: 'rgba(124, 58, 237, 0.65)',
+        heatmap4: '#0d9488',
       };
     }
 
@@ -101,6 +130,34 @@ function getGlassThemeTokens(themeId: ThemeId, colorScheme: ColorScheme): ThemeT
       heatmap2: 'rgba(255, 158, 0, 0.48)',
       heatmap3: 'rgba(255, 107, 0, 0.76)',
       heatmap4: '#ff9e00',
+    };
+  }
+
+  if (isAurora) {
+    return {
+      bg: '#090d1f',
+      bgAlt: 'rgba(14, 20, 48, 0.56)',
+      surface: 'rgba(17, 25, 58, 0.58)',
+      surfaceHover: 'rgba(28, 39, 86, 0.72)',
+      headerBg: 'rgba(10, 15, 36, 0.76)',
+      bevel: 'rgba(167, 139, 250, 0.18)',
+      border: 'rgba(167, 139, 250, 0.16)',
+      shadow: 'rgba(3, 5, 16, 0.52)',
+      text: '#e2f1ff',
+      textMuted: '#9db4d8',
+      accent: '#2dd4bf',
+      accentHover: '#5eead4',
+      accentText: '#090d1f',
+      secondary: 'rgba(167, 139, 250, 0.16)',
+      secondaryText: '#e2f1ff',
+      success: '#2dd4bf',
+      warning: '#f59e0b',
+      danger: '#fb7185',
+      heatmap0: 'rgba(226, 241, 255, 0.07)',
+      heatmap1: 'rgba(45, 212, 191, 0.24)',
+      heatmap2: 'rgba(45, 212, 191, 0.48)',
+      heatmap3: 'rgba(167, 139, 250, 0.74)',
+      heatmap4: '#2dd4bf',
     };
   }
 
@@ -168,6 +225,20 @@ export const ThemeProvider: React.FC<ThemeProviderProps> = ({
     root.style.setProperty('--pf-heatmap-2', tokens.heatmap2);
     root.style.setProperty('--pf-heatmap-3', tokens.heatmap3);
     root.style.setProperty('--pf-heatmap-4', tokens.heatmap4);
+    root.style.colorScheme = colorScheme;
+    if (themeId === 'midnight-aurora') {
+      root.style.setProperty('--pf-ring-start', colorScheme === 'light' ? '#0d9488' : '#2dd4bf');
+      root.style.setProperty('--pf-ring-end', colorScheme === 'light' ? '#7c3aed' : '#a78bfa');
+      root.style.setProperty('--pf-spark-stroke', colorScheme === 'light' ? '#0d9488' : '#2dd4bf');
+    } else if (themeId === 'tropical-forest') {
+      root.style.setProperty('--pf-ring-start', colorScheme === 'light' ? '#d97706' : '#fbbf24');
+      root.style.setProperty('--pf-ring-end', colorScheme === 'light' ? '#059669' : '#ff6b00');
+      root.style.setProperty('--pf-spark-stroke', colorScheme === 'light' ? '#d97706' : '#ff9e00');
+    } else {
+      root.style.setProperty('--pf-ring-start', colorScheme === 'light' ? '#f97316' : '#fbbf24');
+      root.style.setProperty('--pf-ring-end', colorScheme === 'light' ? '#ea580c' : '#ff5500');
+      root.style.setProperty('--pf-spark-stroke', colorScheme === 'light' ? '#ea580c' : '#ff9e00');
+    }
     root.dataset.style = style;
     root.dataset.theme = themeId;
     root.dataset.scheme = colorScheme;

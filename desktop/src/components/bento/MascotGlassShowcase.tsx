@@ -7,6 +7,7 @@ import {
 } from '@pixel-focus/shared';
 import { PixelBadge, PixelButton, PixelCard } from '../PixelUI';
 import { MascotMicroScene, MascotMood } from '../mascot/flameTypes';
+import { SmoothAuroraScene } from '../scenes/SmoothAuroraScene';
 import { SmoothNewYearScene } from '../scenes/SmoothNewYearScene';
 import { SmoothTropicalForestScene } from '../scenes/SmoothTropicalForestScene';
 
@@ -59,11 +60,11 @@ export const MascotGlassShowcase: React.FC<MascotGlassShowcaseProps> = ({
   };
 
   return (
-    <PixelCard active={isFocusing} className="flex flex-col gap-3 p-3.5 sm:p-4">
+    <PixelCard active={isFocusing} className="flex flex-1 flex-col gap-3 p-3.5 sm:p-4">
       {/* Framed Living Glass Terrarium */}
       <div
         className={`relative overflow-hidden rounded-2xl border ${
-          compact ? 'h-[156px]' : 'h-[196px] sm:h-[212px]'
+          compact ? 'h-[156px]' : 'min-h-[196px] flex-1'
         }`}
         style={{
           borderColor: isFocusing ? 'rgba(255, 158, 0, 0.34)' : 'var(--pf-glass-border)',
@@ -73,6 +74,14 @@ export const MascotGlassShowcase: React.FC<MascotGlassShowcaseProps> = ({
       >
         {themeId === 'tropical-forest' ? (
           <SmoothTropicalForestScene
+            colorScheme={colorScheme}
+            isActive={isFocusing}
+            compact={compact}
+            embedded
+            mascot={sceneConfig}
+          />
+        ) : themeId === 'midnight-aurora' ? (
+          <SmoothAuroraScene
             colorScheme={colorScheme}
             isActive={isFocusing}
             compact={compact}
@@ -155,8 +164,9 @@ export const MascotGlassShowcase: React.FC<MascotGlassShowcaseProps> = ({
               className="h-full rounded-full transition-all duration-300"
               style={{
                 width: `${progress.stageProgressPercent}%`,
-                background: 'linear-gradient(90deg, #fbbf24 0%, #ff9e00 55%, #ff6b00 100%)',
-                boxShadow: '0 0 12px rgba(255, 158, 0, 0.45)',
+                background:
+                  'linear-gradient(90deg, var(--pf-ring-start, #fbbf24) 0%, var(--pf-ring-end, #ff6b00) 100%)',
+                boxShadow: '0 0 12px rgba(255, 158, 0, 0.35)',
               }}
             />
           </div>

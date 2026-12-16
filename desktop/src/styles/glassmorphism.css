@@ -3,7 +3,7 @@
 @import '@fontsource/inter/600.css';
 @import '@fontsource/inter/700.css';
 
-/* Flagship Bento Glassmorphism — v0.4.1 (Dark + Light Frosted Parity) */
+/* Flagship Bento Glassmorphism — v0.5.0 (Deep Dark + Crisp Light + Aurora Parity) */
 [data-style='glass'] {
   --pf-glass-panel-bg: linear-gradient(
       155deg,
@@ -48,6 +48,7 @@
   --pf-glass-chip-active-text: #fff2cc;
   --pf-glass-overlay-bg: rgba(6, 10, 24, 0.74);
   --pf-glass-speech-bg: rgba(10, 16, 38, 0.86);
+  --pf-glass-portrait-base: #141934;
 }
 
 [data-style='glass'][data-theme='tropical-forest'] {
@@ -75,6 +76,42 @@
     rgba(6, 18, 22, 0.92) 82%
   );
   --pf-glass-modal-bg: rgba(9, 26, 31, 0.90);
+}
+
+[data-style='glass'][data-theme='midnight-aurora'] {
+  --pf-glass-panel-bg: linear-gradient(
+      155deg,
+      rgba(167, 139, 250, 0.10) 0%,
+      rgba(45, 212, 191, 0.03) 100%
+    ),
+    rgba(15, 22, 54, 0.60);
+  --pf-glass-panel-active-bg: linear-gradient(
+      155deg,
+      rgba(45, 212, 191, 0.14) 0%,
+      rgba(167, 139, 250, 0.06) 100%
+    ),
+    rgba(19, 27, 64, 0.66);
+  --pf-glass-border: rgba(167, 139, 250, 0.16);
+  --pf-glass-border-hover: rgba(45, 212, 191, 0.30);
+  --pf-glass-rail-bg: linear-gradient(
+      180deg,
+      rgba(167, 139, 250, 0.12) 0%,
+      rgba(45, 212, 191, 0.04) 100%
+    ),
+    rgba(11, 16, 40, 0.68);
+  --pf-glass-ring-inner: radial-gradient(
+    circle at 50% 28%,
+    rgba(28, 38, 86, 0.82) 0%,
+    rgba(9, 13, 31, 0.94) 82%
+  );
+  --pf-glass-modal-bg: rgba(15, 22, 52, 0.92);
+  --pf-glass-chip-active-bg: linear-gradient(
+    135deg,
+    rgba(45, 212, 191, 0.24),
+    rgba(167, 139, 250, 0.18)
+  );
+  --pf-glass-chip-active-border: rgba(45, 212, 191, 0.56);
+  --pf-glass-chip-active-text: #e2f1ff;
 }
 
 [data-style='glass'][data-scheme='light'] {
@@ -118,6 +155,68 @@
   --pf-glass-chip-active-text: #9a3412;
   --pf-glass-overlay-bg: rgba(226, 234, 244, 0.72);
   --pf-glass-speech-bg: rgba(255, 255, 255, 0.92);
+  --pf-glass-portrait-base: rgba(226, 236, 248, 0.92);
+}
+
+[data-style='glass'][data-theme='tropical-forest'][data-scheme='light'] {
+  --pf-glass-panel-bg: linear-gradient(
+    155deg,
+    rgba(255, 253, 245, 0.88) 0%,
+    rgba(247, 243, 230, 0.68) 100%
+  );
+  --pf-glass-panel-active-bg: linear-gradient(
+    155deg,
+    rgba(255, 251, 238, 0.94) 0%,
+    rgba(254, 240, 212, 0.76) 100%
+  );
+  --pf-glass-border: rgba(20, 45, 34, 0.12);
+  --pf-glass-border-hover: rgba(20, 45, 34, 0.22);
+  --pf-glass-rail-bg: linear-gradient(
+    180deg,
+    rgba(255, 253, 246, 0.86) 0%,
+    rgba(244, 240, 226, 0.68) 100%
+  );
+  --pf-glass-ring-inner: radial-gradient(
+    circle at 50% 28%,
+    rgba(255, 254, 249, 0.96) 0%,
+    rgba(242, 238, 224, 0.92) 85%
+  );
+  --pf-glass-modal-bg: rgba(255, 253, 247, 0.94);
+  --pf-glass-portrait-base: rgba(232, 240, 232, 0.92);
+}
+
+[data-style='glass'][data-theme='midnight-aurora'][data-scheme='light'] {
+  --pf-glass-panel-bg: linear-gradient(
+    155deg,
+    rgba(255, 255, 255, 0.88) 0%,
+    rgba(238, 245, 255, 0.66) 100%
+  );
+  --pf-glass-panel-active-bg: linear-gradient(
+    155deg,
+    rgba(240, 253, 250, 0.94) 0%,
+    rgba(237, 233, 254, 0.78) 100%
+  );
+  --pf-glass-border: rgba(30, 41, 82, 0.11);
+  --pf-glass-border-hover: rgba(13, 148, 136, 0.34);
+  --pf-glass-rail-bg: linear-gradient(
+    180deg,
+    rgba(255, 255, 255, 0.86) 0%,
+    rgba(238, 245, 255, 0.68) 100%
+  );
+  --pf-glass-ring-inner: radial-gradient(
+    circle at 50% 28%,
+    rgba(255, 255, 255, 0.96) 0%,
+    rgba(236, 244, 255, 0.92) 85%
+  );
+  --pf-glass-modal-bg: rgba(248, 251, 255, 0.94);
+  --pf-glass-chip-active-bg: linear-gradient(
+    135deg,
+    rgba(13, 148, 136, 0.16),
+    rgba(124, 58, 237, 0.14)
+  );
+  --pf-glass-chip-active-border: rgba(13, 148, 136, 0.42);
+  --pf-glass-chip-active-text: #0f766e;
+  --pf-glass-portrait-base: rgba(226, 236, 252, 0.92);
 }
 
 [data-style='glass'] body {
@@ -143,6 +242,14 @@
 
 [data-style='glass'][data-theme='tropical-forest'][data-scheme='light'] body {
   background-image: linear-gradient(160deg, #f3efe4 0%, #f6f3ec 55%, #e8f2ec 100%);
+}
+
+[data-style='glass'][data-theme='midnight-aurora'] body {
+  background-image: linear-gradient(165deg, #060919 0%, #090d1f 55%, #111636 100%);
+}
+
+[data-style='glass'][data-theme='midnight-aurora'][data-scheme='light'] body {
+  background-image: linear-gradient(160deg, #e9f2ff 0%, #eef5ff 55%, #f1ecff 100%);
 }
 
 /* Zero-CPU ambient luminous mesh behind the app shell */
@@ -205,6 +312,46 @@
     radial-gradient(46% 50% at 82% 20%, rgba(153, 246, 228, 0.42) 0%, transparent 72%),
     radial-gradient(44% 48% at 48% 48%, rgba(253, 186, 116, 0.38) 0%, transparent 70%),
     radial-gradient(40% 44% at 84% 86%, rgba(254, 240, 138, 0.30) 0%, transparent 72%);
+}
+
+[data-theme='tropical-forest'][data-scheme='light'] .pf-ambient-mesh-active {
+  background-image:
+    radial-gradient(48% 52% at 18% 24%, rgba(167, 243, 208, 0.46) 0%, transparent 72%),
+    radial-gradient(46% 50% at 82% 20%, rgba(153, 246, 228, 0.40) 0%, transparent 72%),
+    radial-gradient(50% 54% at 48% 46%, rgba(245, 158, 11, 0.44) 0%, transparent 72%),
+    radial-gradient(40% 44% at 84% 86%, rgba(253, 224, 71, 0.28) 0%, transparent 72%);
+}
+
+[data-theme='midnight-aurora'] .pf-ambient-mesh {
+  background-image:
+    radial-gradient(48% 54% at 20% 28%, rgba(45, 212, 191, 0.26) 0%, transparent 72%),
+    radial-gradient(46% 50% at 80% 22%, rgba(167, 139, 250, 0.30) 0%, transparent 72%),
+    radial-gradient(42% 46% at 52% 48%, rgba(245, 158, 11, 0.14) 0%, transparent 70%),
+    radial-gradient(40% 44% at 82% 84%, rgba(56, 189, 248, 0.16) 0%, transparent 72%);
+}
+
+[data-theme='midnight-aurora'] .pf-ambient-mesh-active {
+  background-image:
+    radial-gradient(48% 54% at 20% 28%, rgba(45, 212, 191, 0.34) 0%, transparent 72%),
+    radial-gradient(46% 50% at 80% 22%, rgba(167, 139, 250, 0.32) 0%, transparent 72%),
+    radial-gradient(50% 54% at 48% 46%, rgba(245, 158, 11, 0.26) 0%, transparent 72%),
+    radial-gradient(40% 44% at 82% 84%, rgba(45, 212, 191, 0.20) 0%, transparent 72%);
+}
+
+[data-theme='midnight-aurora'][data-scheme='light'] .pf-ambient-mesh {
+  background-image:
+    radial-gradient(48% 52% at 18% 24%, rgba(94, 234, 212, 0.36) 0%, transparent 72%),
+    radial-gradient(46% 50% at 82% 20%, rgba(196, 181, 253, 0.44) 0%, transparent 72%),
+    radial-gradient(44% 48% at 48% 48%, rgba(253, 224, 71, 0.22) 0%, transparent 70%),
+    radial-gradient(40% 44% at 84% 86%, rgba(147, 197, 253, 0.34) 0%, transparent 72%);
+}
+
+[data-theme='midnight-aurora'][data-scheme='light'] .pf-ambient-mesh-active {
+  background-image:
+    radial-gradient(48% 52% at 18% 24%, rgba(45, 212, 191, 0.40) 0%, transparent 72%),
+    radial-gradient(46% 50% at 82% 20%, rgba(167, 139, 250, 0.42) 0%, transparent 72%),
+    radial-gradient(50% 54% at 48% 46%, rgba(251, 191, 36, 0.34) 0%, transparent 72%),
+    radial-gradient(40% 44% at 84% 86%, rgba(125, 211, 252, 0.36) 0%, transparent 72%);
 }
 
 /* Ultra-subtle frosted noise texture */

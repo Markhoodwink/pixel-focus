@@ -68,8 +68,8 @@ export const ActivitySparklineCard: React.FC<ActivitySparklineCardProps> = ({
       <svg viewBox={`0 0 ${w} ${h}`} className="h-[54px] w-full overflow-visible" aria-hidden="true">
         <defs>
           <linearGradient id={areaGradId} x1="0" y1="0" x2="0" y2="1">
-            <stop offset="0%" stopColor="#ff9e00" stopOpacity="0.42" />
-            <stop offset="100%" stopColor="#ff6b00" stopOpacity="0.02" />
+            <stop offset="0%" stopColor="var(--pf-spark-stroke, #ff9e00)" stopOpacity="0.40" />
+            <stop offset="100%" stopColor="var(--pf-ring-end, #ff6b00)" stopOpacity="0.02" />
           </linearGradient>
         </defs>
 
@@ -83,7 +83,7 @@ export const ActivitySparklineCard: React.FC<ActivitySparklineCardProps> = ({
           <path
             d={linePath}
             fill="none"
-            stroke={hasData ? '#ff9e00' : 'var(--pf-glass-tick-major)'}
+            stroke={hasData ? 'var(--pf-spark-stroke, #ff9e00)' : 'var(--pf-glass-tick-major)'}
             strokeWidth="2.2"
             strokeLinecap="round"
             strokeLinejoin="round"
@@ -102,7 +102,7 @@ export const ActivitySparklineCard: React.FC<ActivitySparklineCardProps> = ({
               cx={lastPoint.x}
               cy={lastPoint.y}
               r="3"
-              fill={hasData ? '#ff9e00' : 'var(--pf-text-muted)'}
+              fill={hasData ? 'var(--pf-spark-stroke, #ff9e00)' : 'var(--pf-text-muted)'}
             />
           </>
         ) : null}

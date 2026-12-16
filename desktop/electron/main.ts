@@ -170,7 +170,9 @@ function syncTickInterval(): void {
 }
 
 function syncRuntimeEffects(): void {
-  distractionController.syncRuntimeState(store.getState());
+  const state = store.getState();
+  windowManager.setColorScheme(state.settings.colorScheme);
+  distractionController.syncRuntimeState(state);
   syncTickInterval();
   updateTrayPresentation();
   rebuildTrayMenu();

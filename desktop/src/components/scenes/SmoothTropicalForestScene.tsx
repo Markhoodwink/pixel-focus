@@ -145,21 +145,21 @@ export const SmoothTropicalForestScene: React.FC<SceneProps> = ({
       ctx.scale(dpr, dpr);
 
       const isDeepDark = colorScheme === 'dark';
-      const bottomMargin = Math.max(compact ? 22 : 40, height * 0.19);
-      const topHeadroom = Math.max(compact ? 26 : 52, height * 0.25);
+      const bottomMargin = Math.max(compact ? 18 : 38, height * 0.19);
+      const topHeadroom = Math.max(compact ? 24 : 58, height * 0.27);
       const mascotSize = Math.min(
-        compact ? 62 : 106,
-        Math.max(40, (height - bottomMargin - topHeadroom) / 0.92),
+        compact ? 54 : 96,
+        Math.max(36, (height - bottomMargin - topHeadroom) / 1.22),
       );
       const fx = width * 0.5;
       const fy = height - bottomMargin;
-      const groundY = Math.min(height - (compact ? 26 : 48), fy - (compact ? 5 : 10));
+      const groundY = Math.min(height - (compact ? 22 : 44), fy - (compact ? 5 : 10));
 
-      // Nocturnal emerald rainforest sky
+      // Nocturnal emerald rainforest sky (dark) / sunlit misty canopy sky (light)
       const skyGrad = ctx.createLinearGradient(0, 0, 0, height);
-      skyGrad.addColorStop(0, isDeepDark ? '#030810' : '#07141f');
-      skyGrad.addColorStop(0.55, isDeepDark ? '#071822' : '#0b2430');
-      skyGrad.addColorStop(1, isDeepDark ? '#0c262d' : '#13353e');
+      skyGrad.addColorStop(0, isDeepDark ? '#030810' : '#7bc4b6');
+      skyGrad.addColorStop(0.55, isDeepDark ? '#071822' : '#b2dfd2');
+      skyGrad.addColorStop(1, isDeepDark ? '#0c262d' : '#dff2e6');
       ctx.fillStyle = skyGrad;
       ctx.fillRect(0, 0, width, height);
 
@@ -199,27 +199,29 @@ export const SmoothTropicalForestScene: React.FC<SceneProps> = ({
       }
 
       // Misty far & mid forest canopy silhouettes
-      ctx.fillStyle = 'rgba(8, 29, 34, 0.84)';
+      ctx.fillStyle = isDeepDark ? 'rgba(8, 29, 34, 0.84)' : 'rgba(56, 118, 98, 0.42)';
       ctx.beginPath();
       ctx.moveTo(0, groundY);
-      ctx.quadraticCurveTo(width * 0.16, groundY - (compact ? 26 : 46), width * 0.34, groundY - 8);
-      ctx.quadraticCurveTo(width * 0.5, groundY - (compact ? 14 : 24), width * 0.68, groundY - 10);
-      ctx.quadraticCurveTo(width * 0.84, groundY - (compact ? 30 : 50), width, groundY - 6);
+      ctx.quadraticCurveTo(width * 0.16, groundY - (compact ? 22 : 46), width * 0.34, groundY - 8);
+      ctx.quadraticCurveTo(width * 0.5, groundY - (compact ? 12 : 24), width * 0.68, groundY - 10);
+      ctx.quadraticCurveTo(width * 0.84, groundY - (compact ? 24 : 50), width, groundY - 6);
       ctx.lineTo(width, height);
       ctx.lineTo(0, height);
       ctx.closePath();
       ctx.fill();
 
-      // Framing tropical palms
+      // Framing tropical palms (proportional height so compact fronds never clip)
       const sway = Math.sin(phase * 0.9) * (isActive ? 4.2 : 2.1);
       if (compact) {
-        drawSmoothPalm(ctx, width * 0.12, groundY, 50, 10, sway, '#132a2e', '#1a4242', '#265c54');
-        drawSmoothPalm(ctx, width * 0.88, groundY, 54, -12, -sway, '#132a2e', '#1a4242', '#265c54');
+        const palmH1 = Math.max(26, groundY * 0.62);
+        const palmH2 = Math.max(28, groundY * 0.68);
+        drawSmoothPalm(ctx, width * 0.12, groundY, palmH1, 8, sway, '#1b3d3a', '#23574f', '#2f7265');
+        drawSmoothPalm(ctx, width * 0.88, groundY, palmH2, -9, -sway, '#1b3d3a', '#23574f', '#2f7265');
       } else {
-        drawSmoothPalm(ctx, width * 0.09, groundY, 78, 16, sway, '#132a2e', '#193d3d', '#255a51');
-        drawSmoothPalm(ctx, width * 0.24, groundY, 96, 12, sway * 0.8, '#132a2e', '#1d4845', '#2a665b');
-        drawSmoothPalm(ctx, width * 0.76, groundY, 92, -12, -sway * 0.8, '#132a2e', '#1d4845', '#2a665b');
-        drawSmoothPalm(ctx, width * 0.91, groundY, 76, -16, -sway, '#132a2e', '#193d3d', '#255a51');
+        drawSmoothPalm(ctx, width * 0.09, groundY, 74, 16, sway, '#132a2e', '#193d3d', '#255a51');
+        drawSmoothPalm(ctx, width * 0.24, groundY, 92, 12, sway * 0.8, '#132a2e', '#1d4845', '#2a665b');
+        drawSmoothPalm(ctx, width * 0.76, groundY, 88, -12, -sway * 0.8, '#132a2e', '#1d4845', '#2a665b');
+        drawSmoothPalm(ctx, width * 0.91, groundY, 72, -16, -sway, '#132a2e', '#193d3d', '#255a51');
       }
 
       // Lush mossy jungle clearing

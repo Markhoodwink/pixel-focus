@@ -105,6 +105,15 @@ export class WindowManager {
   private popoverIdleTimer: NodeJS.Timeout | null = null;
   private isQuitting = false;
   private popoverPinned = false;
+  private colorScheme: 'light' | 'dark' = 'light';
+
+  setColorScheme(scheme: 'light' | 'dark'): void {
+    this.colorScheme = scheme;
+  }
+
+  private getWindowBackgroundColor(): string {
+    return this.colorScheme === 'light' ? '#edf4fc' : '#0a0f24';
+  }
 
   setQuitting(quitting: boolean): void {
     this.isQuitting = quitting;
@@ -190,7 +199,7 @@ export class WindowManager {
       height: 680,
       minWidth: 380,
       minHeight: 440,
-      backgroundColor: '#0a0f24',
+      backgroundColor: this.getWindowBackgroundColor(),
       title: 'PixelFocus',
       show: false,
       autoHideMenuBar: true,
@@ -250,7 +259,7 @@ export class WindowManager {
     const win = new BrowserWindow({
       width: POPOVER_WIDTH,
       height: POPOVER_HEIGHT,
-      backgroundColor: '#0a0f24',
+      backgroundColor: this.getWindowBackgroundColor(),
       frame: false,
       resizable: false,
       movable: false,
