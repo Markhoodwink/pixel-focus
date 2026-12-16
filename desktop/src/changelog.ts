@@ -7,6 +7,17 @@ export interface ChangelogEntry {
 
 export const CHANGELOG: ChangelogEntry[] = [
   {
+    version: '0.5.1',
+    date: '2026-12-16',
+    title: 'Надёжный автодеплой на VPS и автоматические релизы GitHub (Android APK + Windows EXE)',
+    items: [
+      'Исправлен конфликт package-lock.json на VPS: перед обновлением сбрасывается дрейф отслеживаемых файлов без затрагивания .env и server/data/runtime/.',
+      'Настроен 4-этапный конвейер GitHub Actions: проверка и деплой сервера, сборка и тестирование Android APK, сборка портативного Windows EXE и публикация GitHub Release.',
+      'К каждому релизу автоматически прикрепляются готовые файлы PixelFocus-v0.5.1-android.apk и PixelFocus-v0.5.1-win-portable.exe с описанием изменений на русском языке.',
+      'Добавлены уведомления в ntfy со ссылкой на опубликованный релиз при успехе и приоритетным оповещением при сбое любого этапа.',
+    ],
+  },
+  {
     version: '0.5.0',
     date: '2026-12-16',
     title: 'Флагманский Bento Glassmorphism, цели дня, 12 достижений, журнал, звуки фокуса, тема «Северное сияние» и полный паритет на Android',

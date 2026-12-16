@@ -154,7 +154,7 @@ describe('PixelFocus Desktop UI', () => {
     expect(screen.getByText('История сессий')).toBeTruthy();
   });
 
-  it('switches to SettingsView, displays v0.5.0, watcher status, light/dark, aurora theme, & style toggles', () => {
+  it('switches to SettingsView, displays v0.5.1, watcher status, light/dark, aurora theme, & style toggles', () => {
     window.location.hash = '#/main';
     render(<App />);
 
@@ -167,7 +167,7 @@ describe('PixelFocus Desktop UI', () => {
     expect(document.documentElement.dataset.scheme).toBe('light');
 
     fireEvent.click(screen.getByRole('button', { name: 'Настройки' }));
-    expect(screen.getByText('v0.5.0')).toBeTruthy();
+    expect(screen.getByText('v0.5.1')).toBeTruthy();
     expect(screen.getByText('Стиль интерфейса')).toBeTruthy();
     expect(screen.getByText('Статус наблюдателя:')).toBeTruthy();
     expect(screen.getByText('Ожидание фокуса')).toBeTruthy();
@@ -176,7 +176,7 @@ describe('PixelFocus Desktop UI', () => {
       screen.getByText(/Режим разработки: автозапуск с Windows активируется автоматически/),
     ).toBeTruthy();
     expect(
-      screen.getByText(/Версия 0\.5\.0 \(2026-12-16\) — Флагманский Bento Glassmorphism/),
+      screen.getByText(/Версия 0\.5\.1 \(2026-12-16\) — Надёжный автодеплой на VPS/),
     ).toBeTruthy();
 
     fireEvent.click(screen.getByRole('button', { name: /Северное сияние/i }));

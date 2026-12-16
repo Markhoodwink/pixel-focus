@@ -1,4 +1,4 @@
-name: CI & Deploy PixelFocus
+name: CI, Deploy & Release PixelFocus
 
 on:
   push:
@@ -6,9 +6,118 @@ on:
       - main
   workflow_dispatch:
 
+permissions:
+  contents: write
+
 jobs:
   verify-and-deploy:
     runs-on: ubuntu-latest
+    outputs:
+      version: ${{ steps.meta.outputs.version }}
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Setup Node.js 22
+        uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+          cache: 'npm'
+
+      - name: Extract app version
+        id: meta
+        run: |
+          VERSION=$(node -p "require('./package.json').version")
+          echo "version=${VERSION}" >> "$GITHUB_OUTPUT"
+          echo "Detected PixelFocus version: ${VERSION}"
+
+      - name: Install dependencies
+        run: npm ci
+
+      - name: Run tests
+        run: npm test
+
+      - name: Typecheck workspaces
+        run: npm run typecheck
+
+      - name: Lint workspaces
+        run: npm run lint
+
+      - name: Build all workspaces
+        run: npm run build
+
+      - name: Deploy to VPS via SSH
+        uses: appleboy/ssh-action@v1.2.0
+        with:
+          host: ${{ secrets.VPS_HOST }}
+          username: ${{ secrets.VPS_USER }}
+          key: ${{ secrets.VPS_SSH_KEY }}
+          script: |
+            set -euo pipefail
+            if [ -d /var/www/pixel-focus/.git ]; then
+              git -C /var/www/pixel-focus reset --hard HEAD
+            fi
+            if [ -w /usr/local/bin/update-focus ] && ! grep -q "git reset --hard HEAD" /usr/local/bin/update-focus; then
+              sed -i '/git pull/i git reset --hard HEAD' /usr/local/bin/update-focus || true
+            fi
+            /usr/local/bin/update-focus
+
+      - name: Verify VPS health endpoint
+        run: |
+          sleep 3
+          for i in 1 2 3 4 5; do
+            if curl -fsS https://focus.mark-kun.ru/api/health | grep -q '"ok":true'; then
+              echo "Health check passed"
+              exit 0
+            fi
+            sleep 3
+          done
+          echo "Health check failed"
+          exit 1
+
+  build-android:
+    needs: verify-and-deploy
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Setup JDK 17
+        uses: actions/setup-java@v4
+        with:
+          distribution: 'temurin'
+          java-version: '17'
+
+      - name: Setup Gradle
+        uses: gradle/actions/setup-gradle@v4
+
+      - name: Grant execute permission for gradlew
+        working-directory: android
+        run: chmod +x gradlew
+
+      - name: Test and build Android Debug APK
+        working-directory: android
+        run: ./gradlew testDebugUnitTest assembleDebug --no-daemon
+
+      - name: Prepare Android release APK
+        env:
+          APP_VERSION: ${{ needs.verify-and-deploy.outputs.version }}
+        run: |
+          mkdir -p dist-release
+          cp android/app/build/outputs/apk/debug/app-debug.apk "dist-release/PixelFocus-v${APP_VERSION}-android.apk"
+
+      - name: Upload Android APK artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: android-release-apk
+          path: dist-release/PixelFocus-v${{ needs.verify-and-deploy.outputs.version }}-android.apk
+          if-no-files-found: error
+
+  build-windows:
+    needs: verify-and-deploy
+    runs-on: windows-latest
 
     steps:
       - name: Checkout repository
@@ -23,46 +132,118 @@ jobs:
       - name: Install dependencies
         run: npm ci
 
-      - name: Run tests
-        run: npm test
+      - name: Build all workspaces
+        run: npm run build
 
-      - name: Typecheck workspaces
-        run: npm run typecheck
+      - name: Package Windows portable EXE
+        run: npm run dist:win -w desktop
 
-      - name: Lint workspaces
-        run: npm run lint
-
-      - name: Build shared and server
+      - name: Prepare Windows portable release EXE
+        env:
+          APP_VERSION: ${{ needs.verify-and-deploy.outputs.version }}
         run: |
-          npm run build --workspace=@pixel-focus/shared
-          npm run build --workspace=@pixel-focus/server
+          $exe = Get-ChildItem -Path "desktop\release\*.exe" | Select-Object -First 1
+          if (-not $exe) {
+            Write-Error "Не найден собранный файл .exe в desktop\release"
+            exit 1
+          }
+          New-Item -ItemType Directory -Force -Path "dist-release" | Out-Null
+          Copy-Item -Path $exe.FullName -Destination "dist-release\PixelFocus-v$env:APP_VERSION-win-portable.exe" -Force
 
-      - name: Deploy to VPS via SSH
-        uses: appleboy/ssh-action@v1.2.0
+      - name: Upload Windows portable EXE artifact
+        uses: actions/upload-artifact@v4
         with:
-          host: ${{ secrets.VPS_HOST }}
-          username: ${{ secrets.VPS_USER }}
-          key: ${{ secrets.VPS_SSH_KEY }}
-          script: /usr/local/bin/update-focus
+          name: windows-release-exe
+          path: dist-release/PixelFocus-v${{ needs.verify-and-deploy.outputs.version }}-win-portable.exe
+          if-no-files-found: error
 
-      - name: Verify VPS health endpoint
+  publish-release:
+    needs: [verify-and-deploy, build-android, build-windows]
+    if: always()
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout repository
+        if: ${{ needs.verify-and-deploy.result == 'success' && needs.build-android.result == 'success' && needs.build-windows.result == 'success' }}
+        uses: actions/checkout@v4
+
+      - name: Download release artifacts
+        if: ${{ success() && needs.verify-and-deploy.result == 'success' && needs.build-android.result == 'success' && needs.build-windows.result == 'success' }}
+        uses: actions/download-artifact@v4
+        with:
+          path: release-assets
+          merge-multiple: true
+
+      - name: Extract Russian release notes from changelog
+        if: ${{ success() && needs.verify-and-deploy.result == 'success' && needs.build-android.result == 'success' && needs.build-windows.result == 'success' }}
+        env:
+          APP_VERSION: ${{ needs.verify-and-deploy.outputs.version }}
         run: |
-          for i in 1 2 3 4 5; do
-            if curl -fsS https://focus.mark-kun.ru/api/health | grep -q '"ok":true'; then
-              echo "Health check passed"
-              exit 0
-            fi
-            sleep 3
-          done
-          echo "Health check failed"
+          node <<'EOF'
+          const fs = require('fs');
+          const version = process.env.APP_VERSION;
+          const src = fs.readFileSync('desktop/src/changelog.ts', 'utf8');
+          const escaped = version.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+          const blockRe = new RegExp(`\\{[^{}]*?version:\\s*'${escaped}'[\\s\\S]*?items:\\s*\\[([\\s\\S]*?)\\]`, 'm');
+          const match = src.match(blockRe);
+          let md = `## PixelFocus v${version}\n\n`;
+          if (match) {
+            const titleMatch = match[0].match(/title:\s*'([^']+)'/);
+            if (titleMatch) {
+              md += `**${titleMatch[1]}**\n\n`;
+            }
+            const itemMatches = [...match[1].matchAll(/'([^']+)'/g)];
+            if (itemMatches.length > 0) {
+              md += '### Что нового\n';
+              for (const m of itemMatches) {
+                md += `- ${m[1]}\n`;
+              }
+              md += '\n';
+            }
+          } else {
+            md += 'Автоматический релиз PixelFocus с обновлённым сервером, Android APK и портативной версией для Windows.\n\n';
+          }
+          md += '### Файлы релиза\n';
+          md += `- **Android:** \`PixelFocus-v${version}-android.apk\`\n`;
+          md += `- **Windows (portable):** \`PixelFocus-v${version}-win-portable.exe\`\n`;
+          fs.writeFileSync('release-notes.md', md, 'utf8');
+          EOF
+          cat release-notes.md
+
+      - name: Publish GitHub Release
+        if: ${{ success() && needs.verify-and-deploy.result == 'success' && needs.build-android.result == 'success' && needs.build-windows.result == 'success' }}
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: v${{ needs.verify-and-deploy.outputs.version }}
+          name: PixelFocus v${{ needs.verify-and-deploy.outputs.version }}
+          body_path: release-notes.md
+          fail_on_unmatched_files: true
+          files: |
+            release-assets/PixelFocus-v${{ needs.verify-and-deploy.outputs.version }}-android.apk
+            release-assets/PixelFocus-v${{ needs.verify-and-deploy.outputs.version }}-win-portable.exe
+
+      - name: Notify release success via ntfy
+        if: ${{ success() && needs.verify-and-deploy.result == 'success' && needs.build-android.result == 'success' && needs.build-windows.result == 'success' }}
+        env:
+          APP_VERSION: ${{ needs.verify-and-deploy.outputs.version }}
+        run: |
+          RELEASE_URL="https://github.com/Markhoodwink/pixel-focus/releases/tag/v${APP_VERSION}"
+          curl -fsS \
+            -H "Title: PixelFocus v${APP_VERSION} опубликован" \
+            -H "Click: ${RELEASE_URL}" \
+            -d "Сервер обновлён, Android APK и Windows EXE прикреплены к релизу: ${RELEASE_URL}" \
+            https://ntfy.sh/agent_work
+
+      - name: Notify pipeline failure via ntfy
+        if: ${{ failure() || needs.verify-and-deploy.result != 'success' || needs.build-android.result != 'success' || needs.build-windows.result != 'success' }}
+        env:
+          VERIFY_RESULT: ${{ needs.verify-and-deploy.result }}
+          ANDROID_RESULT: ${{ needs.build-android.result }}
+          WINDOWS_RESULT: ${{ needs.build-windows.result }}
+        run: |
+          curl -fsS \
+            -H "Title: Ошибка CI/CD PixelFocus" \
+            -H "Priority: high" \
+            -d "Конвейер PixelFocus на ветке main завершился ошибкой (verify-and-deploy: ${VERIFY_RESULT}, build-android: ${ANDROID_RESULT}, build-windows: ${WINDOWS_RESULT})." \
+            https://ntfy.sh/agent_work || true
           exit 1
-
-      - name: Notify success via ntfy
-        if: success()
-        run: |
-          curl -fsS -H "Title: PixelFocus деплой" -d "Деплой PixelFocus на VPS прошёл успешно, https://focus.mark-kun.ru/api/health отвечает." https://ntfy.sh/agent_work
-
-      - name: Notify failure via ntfy
-        if: failure()
-        run: |
-          curl -fsS -H "Title: Ошибка деплоя PixelFocus" -H "Priority: high" -d "Сборка или деплой PixelFocus завершились ошибкой на ветке main." https://ntfy.sh/agent_work

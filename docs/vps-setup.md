@@ -52,20 +52,23 @@ pm2 startup
 
 ## 3. Скрипт автообновления `/usr/local/bin/update-focus`
 
-Создайте скрипт `/usr/local/bin/update-focus`:
+Скрипт перед `git pull --ff-only origin main` выполняет `git reset --hard HEAD`, чтобы безопасно сбросить случайный дрейф отслеживаемых файлов (например, `package-lock.json` после `npm install`) без затрагивания игнорируемых `.env` и `server/data/runtime/`.
+
+Создайте скрипт `/usr/local/bin/update-focus` (укажите фактический путь репозитория на сервере, например `/var/www/pixel-focus` или `/opt/pixel-focus`):
 
 ```bash
 sudo tee /usr/local/bin/update-focus > /dev/null <<'EOF'
 #!/usr/bin/env bash
 set -euo pipefail
 
-cd /opt/pixel-focus
+cd /var/www/pixel-focus
+git reset --hard HEAD
 git pull --ff-only origin main
 npm ci --workspaces --include-workspace-root
 npm run build --workspace=@pixel-focus/shared
 npm run build --workspace=@pixel-focus/server
 
-cd /opt/pixel-focus/server
+cd /var/www/pixel-focus/server
 set -a
 source .env
 set +a
@@ -128,4 +131,8 @@ sudo certbot --nginx -d focus.mark-kun.ru
 - `VPS_USER` — имя пользователя SSH
 - `VPS_SSH_KEY` — приватный SSH-ключ для доступа к VPS
 
-После настройки каждый пуш в ветку `main` автоматически прогонит тесты, обновит сервер через `/usr/local/bin/update-focus`, проверит `https://focus.mark-kun.ru/api/health` и отправит уведомление в `https://ntfy.sh/agent_work`.
+После настройки каждый пуш в ветку `main` автоматически:
+1. Прогонит тесты, проверку типов, линтер и сборку всех воркспейсов.
+2. Сбросит возможный дрейф отслеживаемых файлов на VPS (`git -C /var/www/pixel-focus reset --hard HEAD`), обновит сервер через `/usr/local/bin/update-focus` и проверит `https://focus.mark-kun.ru/api/health`.
+3. Соберёт и протестирует Android APK (`PixelFocus-v<версия>-android.apk`) и портативный Windows EXE (`PixelFocus-v<версия>-win-portable.exe`).
+4. Опубликует GitHub Release с описанием изменений на русском языке и отправит уведомление в `https://ntfy.sh/agent_work` со ссылкой на релиз (или приоритетное оповещение при ошибке).
