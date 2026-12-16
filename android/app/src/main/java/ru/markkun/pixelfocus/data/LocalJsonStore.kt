@@ -36,6 +36,7 @@ class LocalJsonStore(private val baseDir: File) {
         if (!pendingFile.exists()) return emptyList()
         return runCatching {
             AppJson.decodeFromString<List<SyncMutation>>(pendingFile.readText(Charsets.UTF_8))
+                .filterNot { it.type.startsWith("mascot:") }
         }.getOrElse {
             emptyList()
         }

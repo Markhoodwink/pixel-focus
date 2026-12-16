@@ -267,7 +267,6 @@ class PixelFocusRepository(private val appContext: Context) {
     fun updateSettings(
         themeId: String? = null,
         colorScheme: String? = null,
-        interfaceStyle: String? = null,
         dailyGoalMinutes: Int? = null,
         ambientSound: String? = null,
         ambientVolume: Double? = null,
@@ -284,7 +283,6 @@ class PixelFocusRepository(private val appContext: Context) {
                 updatedAt = now,
                 themeId = themeId,
                 colorScheme = colorScheme,
-                interfaceStyle = interfaceStyle,
                 dailyGoalMinutes = dailyGoalMinutes,
                 ambientSound = ambientSound,
                 ambientVolume = ambientVolume,
@@ -298,44 +296,6 @@ class PixelFocusRepository(private val appContext: Context) {
     fun toggleColorScheme() {
         val next = if (_state.value.settings.colorScheme == "dark") "light" else "dark"
         updateSettings(colorScheme = next)
-    }
-
-    fun renameMascot(name: String) {
-        val now = Instant.now().toString()
-        dispatchMutation(
-            SyncMutationFactory.mascotRename(
-                id = UUID.randomUUID().toString(),
-                timestamp = now,
-                clientId = _localConfig.value.clientId,
-                name = name,
-            ),
-        )
-    }
-
-    fun customizeMascot(flameColor: String? = null, accessory: String? = null) {
-        val now = Instant.now().toString()
-        dispatchMutation(
-            SyncMutationFactory.mascotCustomize(
-                id = UUID.randomUUID().toString(),
-                timestamp = now,
-                clientId = _localConfig.value.clientId,
-                flameColor = flameColor,
-                accessory = accessory,
-            ),
-        )
-    }
-
-    fun feedMascot() {
-        if (_state.value.mascot.treats < 1) return
-        val now = Instant.now().toString()
-        dispatchMutation(
-            SyncMutationFactory.mascotFeed(
-                id = UUID.randomUUID().toString(),
-                timestamp = now,
-                clientId = _localConfig.value.clientId,
-                fedAt = now,
-            ),
-        )
     }
 
     fun updateSyncCredentials(serverUrl: String, syncToken: String) {

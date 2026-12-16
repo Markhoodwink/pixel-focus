@@ -18,8 +18,6 @@ import ru.markkun.pixelfocus.data.DailyGoalProgress
 import ru.markkun.pixelfocus.data.FocusMode
 import ru.markkun.pixelfocus.data.FocusStatsSummary
 import ru.markkun.pixelfocus.data.LocalAndroidConfig
-import ru.markkun.pixelfocus.data.MascotProgressSummary
-import ru.markkun.pixelfocus.data.MascotProgression
 import ru.markkun.pixelfocus.data.PublicSyncState
 import ru.markkun.pixelfocus.data.RecentSessionItem
 import ru.markkun.pixelfocus.data.StateReducer
@@ -36,7 +34,6 @@ data class MainUiState(
     val dailyGoal: DailyGoalProgress = StatsCalculator.computeDailyGoalProgress(0, 120),
     val recentSessions: List<RecentSessionItem> = emptyList(),
     val achievements: List<AchievementBadge> = emptyList(),
-    val mascotProgress: MascotProgressSummary = MascotProgression.computeMascotProgress(PublicSyncState()),
 )
 
 class MainViewModel(application: Application) : AndroidViewModel(application) {
@@ -70,10 +67,8 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
             achievements = Achievements.computeAchievements(
                 sessions = syncState.sessions,
                 stats = stats,
-                mascot = syncState.mascot,
                 dailyGoalMinutes = syncState.settings.dailyGoalMinutes,
             ),
-            mascotProgress = MascotProgression.computeMascotProgress(syncState, nowMs),
         )
     }.stateIn(
         scope = viewModelScope,
@@ -92,10 +87,8 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
                 achievements = Achievements.computeAchievements(
                     sessions = s.sessions,
                     stats = st,
-                    mascot = s.mascot,
                     dailyGoalMinutes = s.settings.dailyGoalMinutes,
                 ),
-                mascotProgress = MascotProgression.computeMascotProgress(s),
             )
         },
     )
@@ -142,16 +135,7 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
 
     fun toggleColorScheme() = repository.toggleColorScheme()
 
-    fun renameMascot(name: String) = repository.renameMascot(name)
-
-    fun customizeMascot(flameColor: String? = null, accessory: String? = null) =
-        repository.customizeMascot(flameColor = flameColor, accessory = accessory)
-
-    fun feedMascot() = repository.feedMascot()
-
     fun setTheme(themeId: String) = repository.updateSettings(themeId = themeId)
-
-    fun setInterfaceStyle(style: String) = repository.updateSettings(interfaceStyle = style)
 
     fun setDailyGoalMinutes(minutes: Int) = repository.updateSettings(dailyGoalMinutes = minutes)
 

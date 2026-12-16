@@ -18,7 +18,6 @@ object Achievements {
     fun computeAchievements(
         sessions: List<FocusSession>,
         stats: FocusStatsSummary,
-        mascot: MascotState,
         dailyGoalMinutes: Int = DEFAULT_DAILY_GOAL_MINUTES,
         zoneId: ZoneId = ZoneId.systemDefault(),
     ): List<AchievementBadge> {
@@ -67,15 +66,14 @@ object Achievements {
         val totalSessions = stats.totalCompletedSessions
         val resisted = stats.discipline.resistedCount
         val bestStreak = stats.bestStreakDays
-        val totalFeeds = maxOf(0, mascot.totalFeeds)
         val totalMinutes = stats.allTimeSec / 60
 
         return listOf(
             AchievementBadge(
                 id = "first_spark",
-                title = "Первая искра",
+                title = "Первый фокус",
                 description = "Завершите первую сессию фокуса от 1 минуты",
-                icon = "flame",
+                icon = "target",
                 unlocked = totalSessions >= 1,
                 progressCurrent = minOf(1, totalSessions),
                 progressTarget = 1,
@@ -118,7 +116,7 @@ object Achievements {
             ),
             AchievementBadge(
                 id = "streak_3",
-                title = "Разгораемся",
+                title = "Серия 3 дня",
                 description = "Удерживайте серию фокуса 3 дня подряд",
                 icon = "flame",
                 unlocked = bestStreak >= 3,
@@ -127,7 +125,7 @@ object Achievements {
             ),
             AchievementBadge(
                 id = "streak_7",
-                title = "Неделя огня",
+                title = "Неделя фокуса",
                 description = "Удерживайте серию фокуса 7 дней подряд",
                 icon = "star",
                 unlocked = bestStreak >= 7,
@@ -135,12 +133,12 @@ object Achievements {
                 progressTarget = 7,
             ),
             AchievementBadge(
-                id = "chef",
-                title = "Шеф-повар",
-                description = "Покормите Искорку зефирками 5 раз",
-                icon = "flask",
-                unlocked = totalFeeds >= 5,
-                progressCurrent = minOf(5, totalFeeds),
+                id = "five_sessions",
+                title = "В ритме",
+                description = "Завершите 5 фокус-сессий длительностью от 1 минуты",
+                icon = "book",
+                unlocked = totalSessions >= 5,
+                progressCurrent = minOf(5, totalSessions),
                 progressTarget = 5,
             ),
             AchievementBadge(

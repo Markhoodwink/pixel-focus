@@ -40,13 +40,11 @@ fun GlassCircularTimer(
     isPaused: Boolean,
     subtitle: String,
     modeLabel: String? = null,
-    heatTierLabel: String? = null,
     modifier: Modifier = Modifier,
 ) {
     val g = LocalGlassColors.current
     val clamped = progress.coerceIn(0f, 1f)
     val statusText = when {
-        isRunning && !heatTierLabel.isNullOrBlank() -> "В потоке · $heatTierLabel"
         isRunning -> "В потоке"
         isPaused -> "На паузе"
         else -> "Готов к фокусу"

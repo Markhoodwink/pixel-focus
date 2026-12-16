@@ -1,8 +1,8 @@
 {
   "name": "pixel-focus",
-  "version": "0.5.2",
+  "version": "0.6.0",
   "private": true,
-  "description": "PixelFocus — персональный пиксельный трекер фокуса и сервер синхронизации",
+  "description": "PixelFocus — персональный трекер фокуса и сервер синхронизации",
   "workspaces": [
     "shared",
     "server",

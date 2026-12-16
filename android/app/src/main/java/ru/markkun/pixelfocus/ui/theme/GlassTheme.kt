@@ -1,7 +1,11 @@
 package ru.markkun.pixelfocus.ui.theme
 
+import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Typography
+import androidx.compose.material3.darkColorScheme
+import androidx.compose.material3.lightColorScheme
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.Immutable
 import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.graphics.Color
@@ -19,6 +23,52 @@ val GlassTypography = Typography(
     bodyMedium = TextStyle(fontFamily = GlassFontFamily, fontWeight = FontWeight.Normal, fontSize = 14.sp, fontFeatureSettings = "tnum"),
     bodySmall = TextStyle(fontFamily = GlassFontFamily, fontWeight = FontWeight.Normal, fontSize = 12.sp, fontFeatureSettings = "tnum"),
     labelLarge = TextStyle(fontFamily = GlassFontFamily, fontWeight = FontWeight.SemiBold, fontSize = 14.sp, fontFeatureSettings = "tnum"),
+)
+
+data class ThemeInfo(
+    val id: String,
+    val name: String,
+    val description: String,
+    val swatches: List<Color>,
+)
+
+val THEME_CATALOG = listOf(
+    ThemeInfo(
+        id = "new-year",
+        name = "Зимняя",
+        description = "Прохладная зимняя палитра с глубоким синим и янтарным акцентом",
+        swatches = listOf(
+            Color(0xFFE63946),
+            Color(0xFFF1FAEE),
+            Color(0xFFA8DADC),
+            Color(0xFF457B9D),
+            Color(0xFF1D3557),
+        ),
+    ),
+    ThemeInfo(
+        id = "tropical-forest",
+        name = "Лесная",
+        description = "Спокойная изумрудно-песочная палитра для длительной концентрации",
+        swatches = listOf(
+            Color(0xFF606C38),
+            Color(0xFF283618),
+            Color(0xFFFEFAE0),
+            Color(0xFFDDA15E),
+            Color(0xFFBC6C25),
+        ),
+    ),
+    ThemeInfo(
+        id = "midnight-aurora",
+        name = "Северное сияние",
+        description = "Арктическая палитра с бирюзовыми и фиолетовыми оттенками",
+        swatches = listOf(
+            Color(0xFF090D1F),
+            Color(0xFF2DD4BF),
+            Color(0xFFA78BFA),
+            Color(0xFFE2F1FF),
+            Color(0xFFF59E0B),
+        ),
+    ),
 )
 
 @Immutable
@@ -48,8 +98,6 @@ data class GlassColors(
     val ringTrack: Color,
     val ringInnerTop: Color,
     val ringInnerBottom: Color,
-    val portraitBase: Color,
-    val speechBg: Color,
     val success: Color,
     val warning: Color,
     val danger: Color,
@@ -86,8 +134,6 @@ fun resolveGlassColors(themeId: String, colorScheme: String): GlassColors {
                 ringTrack = Color(0x1AFFFFFF),
                 ringInnerTop = Color(0xD410363A),
                 ringInnerBottom = Color(0xEB061216),
-                portraitBase = Color(0xFF0B1F24),
-                speechBg = Color(0xDE081A20),
                 success = Color(0xFF00F0FF),
                 warning = Color(0xFFFF9E00),
                 danger = Color(0xFFFF4D6D),
@@ -120,8 +166,6 @@ fun resolveGlassColors(themeId: String, colorScheme: String): GlassColors {
                 ringTrack = Color(0x1A0F172A),
                 ringInnerTop = Color(0xF5FFFEF9),
                 ringInnerBottom = Color(0xE8F2EEE0),
-                portraitBase = Color(0xFFE8F0E8),
-                speechBg = Color(0xEBFFFFFF),
                 success = Color(0xFF059669),
                 warning = Color(0xFFD97706),
                 danger = Color(0xFFE11D48),
@@ -156,8 +200,6 @@ fun resolveGlassColors(themeId: String, colorScheme: String): GlassColors {
                 ringTrack = Color(0x1CE2F1FF),
                 ringInnerTop = Color(0xD91C2656),
                 ringInnerBottom = Color(0xF0090D1F),
-                portraitBase = Color(0xFF101738),
-                speechBg = Color(0xE00C122D),
                 success = Color(0xFF2DD4BF),
                 warning = Color(0xFFF59E0B),
                 danger = Color(0xFFFB7185),
@@ -190,8 +232,6 @@ fun resolveGlassColors(themeId: String, colorScheme: String): GlassColors {
                 ringTrack = Color(0x180F172A),
                 ringInnerTop = Color(0xF5FFFFFF),
                 ringInnerBottom = Color(0xE8ECF4FF),
-                portraitBase = Color(0xFFE2ECFC),
-                speechBg = Color(0xEBFFFFFF),
                 success = Color(0xFF0D9488),
                 warning = Color(0xFFD97706),
                 danger = Color(0xFFE11D48),
@@ -226,8 +266,6 @@ fun resolveGlassColors(themeId: String, colorScheme: String): GlassColors {
                 ringTrack = Color(0x18FFFFFF),
                 ringInnerTop = Color(0xCC1E2D60),
                 ringInnerBottom = Color(0xEB090E22),
-                portraitBase = Color(0xFF141934),
-                speechBg = Color(0xDB0A1026),
                 success = Color(0xFF00F0FF),
                 warning = Color(0xFFFF9E00),
                 danger = Color(0xFFFF4D6D),
@@ -260,8 +298,6 @@ fun resolveGlassColors(themeId: String, colorScheme: String): GlassColors {
                 ringTrack = Color(0x180F172A),
                 ringInnerTop = Color(0xF5FFFFFF),
                 ringInnerBottom = Color(0xE6F1F5F9),
-                portraitBase = Color(0xFFE2ECF8),
-                speechBg = Color(0xEBFFFFFF),
                 success = Color(0xFF0D9488),
                 warning = Color(0xFFD97706),
                 danger = Color(0xFFE11D48),
@@ -271,32 +307,46 @@ fun resolveGlassColors(themeId: String, colorScheme: String): GlassColors {
     }
 }
 
-val LocalInterfaceStyle = staticCompositionLocalOf { "glass" }
 val LocalGlassColors = staticCompositionLocalOf { resolveGlassColors("new-year", "light") }
 
 @Composable
-fun appIsGlass(): Boolean = LocalInterfaceStyle.current != "pixel"
+fun PixelFocusTheme(
+    themeId: String,
+    colorScheme: String,
+    content: @Composable () -> Unit,
+) {
+    val glassColors = resolveGlassColors(themeId, colorScheme)
+    val m3Scheme = if (glassColors.isDark) {
+        darkColorScheme(
+            primary = glassColors.accent,
+            onPrimary = glassColors.accentText,
+            secondary = glassColors.secondary,
+            onSecondary = glassColors.text,
+            background = glassColors.bgTop,
+            onBackground = glassColors.text,
+            surface = glassColors.panelTop,
+            onSurface = glassColors.text,
+            error = glassColors.danger,
+        )
+    } else {
+        lightColorScheme(
+            primary = glassColors.accent,
+            onPrimary = glassColors.accentText,
+            secondary = glassColors.secondary,
+            onSecondary = glassColors.text,
+            background = glassColors.bgTop,
+            onBackground = glassColors.text,
+            surface = glassColors.panelTop,
+            onSurface = glassColors.text,
+            error = glassColors.danger,
+        )
+    }
 
-@Composable
-fun appFontFamily(): FontFamily = if (appIsGlass()) GlassFontFamily else PixelifyFontFamily
-
-@Composable
-fun appTextColor(): Color = if (appIsGlass()) LocalGlassColors.current.text else LocalPixelColors.current.text
-
-@Composable
-fun appMutedTextColor(): Color = if (appIsGlass()) LocalGlassColors.current.textMuted else LocalPixelColors.current.textMuted
-
-@Composable
-fun appAccentColor(): Color = if (appIsGlass()) LocalGlassColors.current.accent else LocalPixelColors.current.accent
-
-@Composable
-fun appSuccessColor(): Color = if (appIsGlass()) LocalGlassColors.current.success else LocalPixelColors.current.success
-
-@Composable
-fun appWarningColor(): Color = if (appIsGlass()) LocalGlassColors.current.warning else LocalPixelColors.current.warning
-
-@Composable
-fun appDangerColor(): Color = if (appIsGlass()) LocalGlassColors.current.danger else LocalPixelColors.current.danger
-
-@Composable
-fun appBorderColor(): Color = if (appIsGlass()) LocalGlassColors.current.borderBottom else LocalPixelColors.current.border
+    CompositionLocalProvider(LocalGlassColors provides glassColors) {
+        MaterialTheme(
+            colorScheme = m3Scheme,
+            typography = GlassTypography,
+            content = content,
+        )
+    }
+}

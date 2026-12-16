@@ -52,7 +52,7 @@ export const SessionNotePrompt: React.FC<SessionNotePromptProps> = ({
         value={note}
         onChange={(e) => setNote(e.target.value)}
         placeholder="Что изучили? Например: решил 8 задач по физике"
-        className="pixel-input w-full px-3 py-1.5 text-[13px] font-medium"
+        className="glass-input w-full px-3 py-1.5 text-[13px] font-medium"
         autoFocus
       />
 

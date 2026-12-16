@@ -1,17 +1,15 @@
 import React, { useState } from 'react';
 import { FocusMode } from '@pixel-focus/shared';
+import { FocusIcon } from '../components/Icons';
 import { ModeFormModal } from '../components/ModeFormModal';
-import { PixelIcon } from '../components/PixelIcons';
 import { PixelBadge, PixelButton, PixelCard } from '../components/PixelUI';
 import { usePixelFocus } from '../hooks/usePixelFocus';
-import { useInterfaceStyle } from '../theme/interfaceStyleContext';
 
 interface ModesViewProps {
   controller: ReturnType<typeof usePixelFocus>;
 }
 
 export const ModesView: React.FC<ModesViewProps> = ({ controller }) => {
-  const isGlass = useInterfaceStyle() === 'glass';
   const { modes, activeSession } = controller.snapshot.state;
   const [modalOpen, setModalOpen] = useState(false);
   const [editingMode, setEditingMode] = useState<FocusMode | null>(null);
@@ -28,7 +26,7 @@ export const ModesView: React.FC<ModesViewProps> = ({ controller }) => {
 
   return (
     <div className="space-y-4">
-      <PixelCard className={isGlass ? 'flex flex-wrap items-center justify-between gap-3 p-4 sm:p-5' : 'border-0 bg-transparent p-0 shadow-none'}>
+      <PixelCard className="flex flex-wrap items-center justify-between gap-3 p-4 sm:p-5">
         <div className="min-w-0">
           <h2 className="text-[20px] font-bold leading-snug">Режимы фокуса</h2>
           <p className="text-[14px] leading-relaxed" style={{ color: 'var(--pf-text-muted)' }}>
@@ -67,29 +65,25 @@ export const ModesView: React.FC<ModesViewProps> = ({ controller }) => {
           </PixelButton>
         </PixelCard>
       ) : (
-        <div className={isGlass ? 'grid grid-cols-1 gap-3 min-[760px]:grid-cols-2' : 'space-y-3'}>
+        <div className="grid grid-cols-1 gap-3 min-[760px]:grid-cols-2">
           {modes.map((mode, idx) => {
             const isActiveMode = activeSession?.modeId === mode.id;
             return (
               <PixelCard
                 key={mode.id}
                 alt
-                active={isGlass && isActiveMode}
-                className={`flex flex-wrap items-center justify-between gap-3 p-3.5 sm:p-4 ${
-                  isGlass ? 'bento-card-interactive' : ''
-                }`}
+                active={isActiveMode}
+                className="bento-card-interactive flex flex-wrap items-center justify-between gap-3 p-3.5 sm:p-4"
               >
                 <div className="flex min-w-0 items-center gap-3">
                   <div
-                    className={`flex h-11 w-11 shrink-0 items-center justify-center ${
-                      isGlass ? 'rounded-xl border' : 'border-2'
-                    }`}
+                    className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl border"
                     style={{
-                      borderColor: isGlass ? 'var(--pf-glass-border)' : 'var(--pf-border)',
-                      backgroundColor: isGlass ? 'var(--pf-glass-inset-bg)' : 'var(--pf-surface)',
+                      borderColor: 'var(--pf-glass-border)',
+                      backgroundColor: 'var(--pf-glass-inset-bg)',
                     }}
                   >
-                    <PixelIcon id={mode.icon} size={22} />
+                    <FocusIcon id={mode.icon} size={22} />
                   </div>
                   <div className="min-w-0">
                     <div className="flex flex-wrap items-center gap-2">

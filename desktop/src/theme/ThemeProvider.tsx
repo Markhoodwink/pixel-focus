@@ -1,18 +1,9 @@
 import React, { useEffect } from 'react';
-import {
-  ColorScheme,
-  getThemeTokens,
-  InterfaceStyle,
-  normalizeInterfaceStyle,
-  ThemeId,
-  ThemeTokens,
-} from '@pixel-focus/shared';
-import { InterfaceStyleContext } from './interfaceStyleContext';
+import { ColorScheme, ThemeId, ThemeTokens } from '@pixel-focus/shared';
 
 interface ThemeProviderProps {
   themeId: ThemeId;
   colorScheme: ColorScheme;
-  interfaceStyle?: InterfaceStyle;
   children: React.ReactNode;
 }
 
@@ -191,16 +182,10 @@ function getGlassThemeTokens(themeId: ThemeId, colorScheme: ColorScheme): ThemeT
 export const ThemeProvider: React.FC<ThemeProviderProps> = ({
   themeId,
   colorScheme,
-  interfaceStyle = 'glass',
   children,
 }) => {
-  const style = normalizeInterfaceStyle(interfaceStyle);
-
   useEffect(() => {
-    const tokens =
-      style === 'glass'
-        ? getGlassThemeTokens(themeId, colorScheme)
-        : getThemeTokens(themeId, colorScheme);
+    const tokens = getGlassThemeTokens(themeId, colorScheme);
     const root = document.documentElement;
     root.style.setProperty('--pf-bg', tokens.bg);
     root.style.setProperty('--pf-bg-alt', tokens.bgAlt);
@@ -226,6 +211,7 @@ export const ThemeProvider: React.FC<ThemeProviderProps> = ({
     root.style.setProperty('--pf-heatmap-3', tokens.heatmap3);
     root.style.setProperty('--pf-heatmap-4', tokens.heatmap4);
     root.style.colorScheme = colorScheme;
+
     if (themeId === 'midnight-aurora') {
       root.style.setProperty('--pf-ring-start', colorScheme === 'light' ? '#0d9488' : '#2dd4bf');
       root.style.setProperty('--pf-ring-end', colorScheme === 'light' ? '#7c3aed' : '#a78bfa');
@@ -239,14 +225,10 @@ export const ThemeProvider: React.FC<ThemeProviderProps> = ({
       root.style.setProperty('--pf-ring-end', colorScheme === 'light' ? '#ea580c' : '#ff5500');
       root.style.setProperty('--pf-spark-stroke', colorScheme === 'light' ? '#ea580c' : '#ff9e00');
     }
-    root.dataset.style = style;
+
     root.dataset.theme = themeId;
     root.dataset.scheme = colorScheme;
-  }, [style, themeId, colorScheme]);
+  }, [themeId, colorScheme]);
 
-  return (
-    <InterfaceStyleContext.Provider value={style}>
-      {children}
-    </InterfaceStyleContext.Provider>
-  );
+  return <>{children}</>;
 };

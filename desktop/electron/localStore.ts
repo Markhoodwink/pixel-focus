@@ -7,8 +7,6 @@ import {
   createDefaultLocalConfig,
   createInitialSyncState,
   LocalDesktopConfig,
-  normalizeInterfaceStyle,
-  normalizeMascotState,
   normalizeSyncedSettings,
   PublicSyncState,
   SyncMutation,
@@ -22,6 +20,20 @@ interface PersistedDesktopFile {
   pendingMutations: SyncMutation[];
   localConfig: LocalDesktopConfig;
 }
+
+const VALID_MUTATION_TYPES = new Set<string>([
+  'mode:create',
+  'mode:update',
+  'mode:reorder',
+  'mode:delete',
+  'session:start',
+  'session:pause',
+  'session:resume',
+  'session:finish',
+  'session:cancel',
+  'distraction:log',
+  'settings:update',
+]);
 
 export class LocalDesktopStore {
   private readonly filePath: string;
@@ -49,32 +61,37 @@ export class LocalDesktopStore {
     try {
       const raw = fs.readFileSync(this.filePath, 'utf8');
       const parsed = JSON.parse(raw) as Partial<PersistedDesktopFile>;
+      const parsedState = parsed.state;
       return {
         clientId:
           typeof parsed.clientId === 'string' && parsed.clientId
             ? parsed.clientId
             : defaultData.clientId,
-        state: parsed.state
+        state: parsedState
           ? {
-              ...fallbackState,
-              ...parsed.state,
-              modes: Array.isArray(parsed.state.modes) ? parsed.state.modes : [],
-              sessions: Array.isArray(parsed.state.sessions) ? parsed.state.sessions : [],
-              distractionEvents: Array.isArray(parsed.state.distractionEvents)
-                ? parsed.state.distractionEvents
-                : [],
-              appliedMutationIds: Array.isArray(parsed.state.appliedMutationIds)
-                ? parsed.state.appliedMutationIds
+              activeSession: parsedState.activeSession ?? null,
+              modes: Array.isArray(parsedState.modes) ? parsedState.modes : [],
+              sessions: Array.isArray(parsedState.sessions) ? parsedState.sessions : [],
+              distractionEvents: Array.isArray(parsedState.distractionEvents)
+                ? parsedState.distractionEvents
                 : [],
               settings: normalizeSyncedSettings(
-                parsed.state.settings,
+                parsedState.settings,
                 fallbackState.settings.updatedAt,
               ),
-              mascot: normalizeMascotState(parsed.state.mascot),
+              updatedAt:
+                typeof parsedState.updatedAt === 'string'
+                  ? parsedState.updatedAt
+                  : fallbackState.updatedAt,
+              appliedMutationIds: Array.isArray(parsedState.appliedMutationIds)
+                ? parsedState.appliedMutationIds
+                : [],
             }
           : fallbackState,
         pendingMutations: Array.isArray(parsed.pendingMutations)
-          ? parsed.pendingMutations
+          ? parsed.pendingMutations.filter(
+              (m) => m && typeof m.type === 'string' && VALID_MUTATION_TYPES.has(m.type),
+            )
           : [],
         localConfig: parsed.localConfig
           ? { ...fallbackConfig, ...parsed.localConfig }
@@ -143,10 +160,6 @@ export class LocalDesktopStore {
           {
             ...this.data.state.settings,
             ...remoteState.settings,
-            interfaceStyle:
-              remoteState.settings.interfaceStyle !== undefined
-                ? normalizeInterfaceStyle(remoteState.settings.interfaceStyle)
-                : normalizeInterfaceStyle(this.data.state.settings.interfaceStyle),
             distractionRules: Array.isArray(remoteState.settings.distractionRules)
               ? remoteState.settings.distractionRules.map((rule) => ({ ...rule }))
               : currentRules,
@@ -156,11 +169,17 @@ export class LocalDesktopStore {
       : this.data.state.settings;
 
     const baseSyncState: SyncState = {
-      ...remoteState,
+      activeSession: remoteState.activeSession ?? null,
+      modes: Array.isArray(remoteState.modes) ? remoteState.modes : [],
+      sessions: Array.isArray(remoteState.sessions) ? remoteState.sessions : [],
+      distractionEvents: Array.isArray(remoteState.distractionEvents)
+        ? remoteState.distractionEvents
+        : [],
       settings: remoteSettings,
-      mascot: remoteState.mascot
-        ? normalizeMascotState(remoteState.mascot)
-        : this.data.state.mascot,
+      updatedAt:
+        typeof remoteState.updatedAt === 'string'
+          ? remoteState.updatedAt
+          : this.data.state.updatedAt,
       appliedMutationIds: this.data.state.appliedMutationIds.filter(
         (id) => !pendingIdSet.has(id),
       ),

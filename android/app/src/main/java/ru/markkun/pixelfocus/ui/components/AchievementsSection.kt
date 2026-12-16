@@ -25,21 +25,16 @@ import androidx.compose.ui.unit.sp
 import ru.markkun.pixelfocus.data.AchievementBadge
 import ru.markkun.pixelfocus.ui.theme.GlassFontFamily
 import ru.markkun.pixelfocus.ui.theme.LocalGlassColors
-import ru.markkun.pixelfocus.ui.theme.LocalPixelColors
-import ru.markkun.pixelfocus.ui.theme.PixelifyFontFamily
 
 @Composable
 fun AchievementsSection(
     achievements: List<AchievementBadge>,
     modifier: Modifier = Modifier,
 ) {
-    val isGlass = rememberIsGlassStyle()
     val g = LocalGlassColors.current
-    val c = LocalPixelColors.current
-    val font = if (isGlass) GlassFontFamily else PixelifyFontFamily
     val unlockedCount = achievements.count { it.unlocked }
 
-    PixelCard(alt = true, modifier = modifier) {
+    GlassCard(modifier = modifier) {
         Row(
             modifier = Modifier.fillMaxWidth(),
             horizontalArrangement = Arrangement.SpaceBetween,
@@ -47,14 +42,14 @@ fun AchievementsSection(
         ) {
             Text(
                 text = "Достижения",
-                color = if (isGlass) g.text else c.text,
-                fontFamily = font,
+                color = g.text,
+                fontFamily = GlassFontFamily,
                 fontWeight = FontWeight.Bold,
                 fontSize = 18.sp,
             )
-            PixelBadge(
+            GlassBadge(
                 text = "$unlockedCount из ${achievements.size}",
-                tone = if (unlockedCount > 0) PixelBadgeTone.ACCENT else PixelBadgeTone.NEUTRAL,
+                tone = if (unlockedCount > 0) GlassBadgeTone.ACCENT else GlassBadgeTone.NEUTRAL,
             )
         }
 
@@ -86,33 +81,20 @@ private fun AchievementTile(
     badge: AchievementBadge,
     modifier: Modifier = Modifier,
 ) {
-    val isGlass = rememberIsGlassStyle()
     val g = LocalGlassColors.current
-    val c = LocalPixelColors.current
-    val font = if (isGlass) GlassFontFamily else PixelifyFontFamily
-    val shape = RoundedCornerShape(if (isGlass) 14.dp else 0.dp)
+    val shape = RoundedCornerShape(14.dp)
     val frac = (badge.progressCurrent.toFloat() / maxOf(1, badge.progressTarget).toFloat()).coerceIn(0f, 1f)
 
     Column(
         modifier = modifier
             .clip(shape)
             .background(
-                color = when {
-                    badge.unlocked && isGlass -> g.accent.copy(alpha = 0.16f)
-                    badge.unlocked -> c.headerBg
-                    isGlass -> g.insetBg
-                    else -> c.surface
-                },
+                color = if (badge.unlocked) g.accent.copy(alpha = 0.16f) else g.insetBg,
                 shape = shape,
             )
             .border(
-                width = if (isGlass) 1.dp else 2.dp,
-                color = when {
-                    badge.unlocked && isGlass -> g.accent.copy(alpha = 0.55f)
-                    badge.unlocked -> c.accent
-                    isGlass -> g.borderBottom
-                    else -> c.border
-                },
+                width = 1.dp,
+                color = if (badge.unlocked) g.accent.copy(alpha = 0.55f) else g.borderBottom,
                 shape = shape,
             )
             .padding(10.dp),
@@ -125,24 +107,20 @@ private fun AchievementTile(
             Box(
                 modifier = Modifier
                     .size(26.dp)
-                    .clip(RoundedCornerShape(if (isGlass) 8.dp else 0.dp))
-                    .background(if (isGlass) g.insetBg else c.bgAlt),
+                    .clip(RoundedCornerShape(8.dp))
+                    .background(g.insetBg),
                 contentAlignment = Alignment.Center,
             ) {
-                PixelIcon(
+                FocusIcon(
                     id = badge.icon,
                     sizeDp = 15.dp,
-                    tint = if (badge.unlocked) {
-                        if (isGlass) g.accent else c.accent
-                    } else {
-                        if (isGlass) g.textMuted else c.textMuted
-                    },
+                    tint = if (badge.unlocked) g.accent else g.textMuted,
                 )
             }
             Text(
                 text = badge.title,
-                color = if (isGlass) g.text else c.text,
-                fontFamily = font,
+                color = g.text,
+                fontFamily = GlassFontFamily,
                 fontWeight = FontWeight.Bold,
                 fontSize = 13.sp,
                 maxLines = 1,
@@ -152,8 +130,8 @@ private fun AchievementTile(
 
         Text(
             text = badge.description,
-            color = if (isGlass) g.textMuted else c.textMuted,
-            fontFamily = font,
+            color = g.textMuted,
+            fontFamily = GlassFontFamily,
             fontSize = 11.sp,
             lineHeight = 14.sp,
             maxLines = 2,
@@ -164,15 +142,15 @@ private fun AchievementTile(
             modifier = Modifier
                 .fillMaxWidth()
                 .height(6.dp)
-                .clip(RoundedCornerShape(if (isGlass) 999.dp else 0.dp))
-                .background(if (isGlass) g.ringTrack else c.bgAlt),
+                .clip(RoundedCornerShape(999.dp))
+                .background(g.ringTrack),
         ) {
             if (frac > 0f) {
                 Box(
                     modifier = Modifier
                         .fillMaxWidth(frac)
                         .fillMaxHeight()
-                        .background(if (isGlass) g.accent else c.accent),
+                        .background(g.accent),
                 )
             }
         }
@@ -183,19 +161,15 @@ private fun AchievementTile(
         ) {
             Text(
                 text = if (badge.unlocked) "Открыто" else "Прогресс",
-                color = if (badge.unlocked) {
-                    if (isGlass) g.success else c.success
-                } else {
-                    if (isGlass) g.textMuted else c.textMuted
-                },
-                fontFamily = font,
+                color = if (badge.unlocked) g.success else g.textMuted,
+                fontFamily = GlassFontFamily,
                 fontWeight = FontWeight.SemiBold,
                 fontSize = 10.sp,
             )
             Text(
                 text = "${badge.progressCurrent}/${badge.progressTarget}",
-                color = if (isGlass) g.textMuted else c.textMuted,
-                fontFamily = font,
+                color = g.textMuted,
+                fontFamily = GlassFontFamily,
                 fontWeight = FontWeight.Bold,
                 fontSize = 10.sp,
             )

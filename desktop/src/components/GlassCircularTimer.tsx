@@ -8,7 +8,6 @@ interface GlassCircularTimerProps {
   isCompleted?: boolean;
   subtitle: string;
   modeLabel?: string;
-  heatTierLabel?: string;
   size?: 'lg' | 'sm';
 }
 
@@ -22,7 +21,6 @@ export const GlassCircularTimer: React.FC<GlassCircularTimerProps> = ({
   isCompleted = false,
   subtitle,
   modeLabel,
-  heatTierLabel,
   size = 'lg',
 }) => {
   const uid = useId().replace(/:/g, '');
@@ -47,9 +45,7 @@ export const GlassCircularTimer: React.FC<GlassCircularTimerProps> = ({
   const statusText = isCompleted
     ? 'Завершено'
     : isRunning
-      ? heatTierLabel
-        ? `В потоке · ${heatTierLabel}`
-        : 'В потоке'
+      ? 'В потоке'
       : isPaused
         ? 'На паузе'
         : 'Готов к фокусу';

@@ -40,13 +40,13 @@ import androidx.navigation.compose.composable
 import androidx.navigation.compose.currentBackStackEntryAsState
 import androidx.navigation.compose.rememberNavController
 import ru.markkun.pixelfocus.data.SyncConnectionStatus
+import ru.markkun.pixelfocus.ui.components.FocusIcon
 import ru.markkun.pixelfocus.ui.components.GlassAmbientBackdrop
-import ru.markkun.pixelfocus.ui.components.PixelBadge
-import ru.markkun.pixelfocus.ui.components.PixelBadgeTone
-import ru.markkun.pixelfocus.ui.components.PixelButton
-import ru.markkun.pixelfocus.ui.components.PixelButtonVariant
-import ru.markkun.pixelfocus.ui.components.PixelIcon
-import ru.markkun.pixelfocus.ui.components.SunMoonPixelIcon
+import ru.markkun.pixelfocus.ui.components.GlassBadge
+import ru.markkun.pixelfocus.ui.components.GlassBadgeTone
+import ru.markkun.pixelfocus.ui.components.GlassButton
+import ru.markkun.pixelfocus.ui.components.GlassButtonVariant
+import ru.markkun.pixelfocus.ui.components.SunMoonIcon
 import ru.markkun.pixelfocus.ui.screens.FocusScreen
 import ru.markkun.pixelfocus.ui.screens.ModeEditorDialog
 import ru.markkun.pixelfocus.ui.screens.ModesScreen
@@ -54,10 +54,7 @@ import ru.markkun.pixelfocus.ui.screens.SettingsScreen
 import ru.markkun.pixelfocus.ui.screens.StatsScreen
 import ru.markkun.pixelfocus.ui.theme.GlassFontFamily
 import ru.markkun.pixelfocus.ui.theme.LocalGlassColors
-import ru.markkun.pixelfocus.ui.theme.LocalPixelColors
 import ru.markkun.pixelfocus.ui.theme.PixelFocusTheme
-import ru.markkun.pixelfocus.ui.theme.PixelifyFontFamily
-import ru.markkun.pixelfocus.ui.theme.PressStartFontFamily
 
 private data class NavTab(
     val route: String,
@@ -81,22 +78,18 @@ fun PixelFocusApp(viewModel: MainViewModel = viewModel()) {
     val currentRoute = backStackEntry?.destination?.route ?: "focus"
     var showQuickCreateMode by remember { mutableStateOf(false) }
 
-    val isGlass = settings.interfaceStyle != "pixel"
     val isFocusing = uiState.syncState.activeSession?.status == "running"
 
     PixelFocusTheme(
         themeId = settings.themeId,
         colorScheme = settings.colorScheme,
-        interfaceStyle = settings.interfaceStyle,
     ) {
-        val c = LocalPixelColors.current
         val g = LocalGlassColors.current
         Box(modifier = Modifier.fillMaxSize()) {
-            if (isGlass) {
-                GlassAmbientBackdrop(isSessionActive = isFocusing)
-            }
+            GlassAmbientBackdrop(isSessionActive = isFocusing)
+
             Scaffold(
-                containerColor = if (isGlass) Color.Transparent else c.bg,
+                containerColor = Color.Transparent,
                 topBar = {
                     val shortLabel = when (uiState.syncStatus.status) {
                         SyncConnectionStatus.CONNECTED -> "Live"
@@ -106,191 +99,111 @@ fun PixelFocusApp(viewModel: MainViewModel = viewModel()) {
                         SyncConnectionStatus.DISCONNECTED -> "Офлайн"
                     }
                     val badgeTone = when (uiState.syncStatus.status) {
-                        SyncConnectionStatus.CONNECTED -> PixelBadgeTone.SUCCESS
-                        SyncConnectionStatus.CONNECTING -> PixelBadgeTone.WARNING
-                        SyncConnectionStatus.AUTH_ERROR -> PixelBadgeTone.ACCENT
-                        SyncConnectionStatus.ERROR -> PixelBadgeTone.WARNING
-                        SyncConnectionStatus.DISCONNECTED -> PixelBadgeTone.NEUTRAL
+                        SyncConnectionStatus.CONNECTED -> GlassBadgeTone.SUCCESS
+                        SyncConnectionStatus.CONNECTING -> GlassBadgeTone.WARNING
+                        SyncConnectionStatus.AUTH_ERROR -> GlassBadgeTone.ACCENT
+                        SyncConnectionStatus.ERROR -> GlassBadgeTone.WARNING
+                        SyncConnectionStatus.DISCONNECTED -> GlassBadgeTone.NEUTRAL
                     }
-                    if (isGlass) {
-                        val barShape = RoundedCornerShape(20.dp)
+                    val barShape = RoundedCornerShape(20.dp)
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .statusBarsPadding()
+                            .padding(horizontal = 12.dp, vertical = 6.dp)
+                            .clip(barShape)
+                            .background(Brush.linearGradient(listOf(g.panelTop, g.panelBottom)), barShape)
+                            .border(1.dp, Brush.verticalGradient(listOf(g.borderTop, g.borderBottom)), barShape)
+                            .padding(horizontal = 14.dp, vertical = 10.dp),
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
                         Row(
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .statusBarsPadding()
-                                .padding(horizontal = 12.dp, vertical = 6.dp)
-                                .clip(barShape)
-                                .background(Brush.linearGradient(listOf(g.panelTop, g.panelBottom)), barShape)
-                                .border(1.dp, Brush.verticalGradient(listOf(g.borderTop, g.borderBottom)), barShape)
-                                .padding(horizontal = 14.dp, vertical = 10.dp),
-                            horizontalArrangement = Arrangement.SpaceBetween,
                             verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(8.dp),
                         ) {
-                            Row(
-                                verticalAlignment = Alignment.CenterVertically,
-                                horizontalArrangement = Arrangement.spacedBy(8.dp),
-                            ) {
-                                Box(
-                                    modifier = Modifier
-                                        .size(10.dp)
-                                        .clip(CircleShape)
-                                        .background(Brush.linearGradient(listOf(g.ringStart, g.ringEnd))),
-                                )
-                                Text(
-                                    text = "PixelFocus",
-                                    color = g.text,
-                                    fontFamily = GlassFontFamily,
-                                    fontWeight = FontWeight.Bold,
-                                    fontSize = 16.sp,
-                                )
-                            }
-                            Row(
-                                horizontalArrangement = Arrangement.spacedBy(8.dp),
-                                verticalAlignment = Alignment.CenterVertically,
-                            ) {
-                                PixelBadge(text = shortLabel, tone = badgeTone)
-                                PixelButton(
-                                    onClick = { viewModel.toggleColorScheme() },
-                                    variant = PixelButtonVariant.NEUTRAL,
-                                    minHeight = 36.dp,
-                                ) {
-                                    SunMoonPixelIcon(isDark = g.isDark, sizeDp = 16.dp)
-                                }
-                            }
-                        }
-                    } else {
-                        Row(
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .background(c.headerBg)
-                                .statusBarsPadding()
-                                .border(2.dp, c.border)
-                                .padding(horizontal = 14.dp, vertical = 10.dp),
-                            horizontalArrangement = Arrangement.SpaceBetween,
-                            verticalAlignment = Alignment.CenterVertically,
-                        ) {
+                            Box(
+                                modifier = Modifier
+                                    .size(10.dp)
+                                    .clip(CircleShape)
+                                    .background(Brush.linearGradient(listOf(g.ringStart, g.ringEnd))),
+                            )
                             Text(
                                 text = "PixelFocus",
-                                color = c.text,
-                                fontFamily = PressStartFontFamily,
-                                fontSize = 14.sp,
+                                color = g.text,
+                                fontFamily = GlassFontFamily,
+                                fontWeight = FontWeight.Bold,
+                                fontSize = 16.sp,
                             )
-                            Row(
-                                horizontalArrangement = Arrangement.spacedBy(8.dp),
-                                verticalAlignment = Alignment.CenterVertically,
+                        }
+                        Row(
+                            horizontalArrangement = Arrangement.spacedBy(8.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                        ) {
+                            GlassBadge(text = shortLabel, tone = badgeTone)
+                            GlassButton(
+                                onClick = { viewModel.toggleColorScheme() },
+                                variant = GlassButtonVariant.NEUTRAL,
+                                minHeight = 36.dp,
                             ) {
-                                PixelBadge(text = shortLabel, tone = badgeTone)
-                                PixelButton(
-                                    onClick = { viewModel.toggleColorScheme() },
-                                    variant = PixelButtonVariant.NEUTRAL,
-                                ) {
-                                    SunMoonPixelIcon(isDark = c.isDark, sizeDp = 16.dp)
-                                }
+                                SunMoonIcon(isDark = g.isDark, sizeDp = 16.dp)
                             }
                         }
                     }
                 },
                 bottomBar = {
-                    if (isGlass) {
-                        val navShape = RoundedCornerShape(22.dp)
-                        Row(
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .navigationBarsPadding()
-                                .padding(horizontal = 12.dp, vertical = 8.dp)
-                                .clip(navShape)
-                                .background(Brush.linearGradient(listOf(g.panelTop, g.panelBottom)), navShape)
-                                .border(1.dp, Brush.verticalGradient(listOf(g.borderTop, g.borderBottom)), navShape)
-                                .padding(horizontal = 6.dp, vertical = 4.dp),
-                            horizontalArrangement = Arrangement.spacedBy(4.dp),
-                        ) {
-                            for (tab in NAV_TABS) {
-                                val selected = currentRoute == tab.route
-                                val itemShape = RoundedCornerShape(16.dp)
-                                Column(
-                                    modifier = Modifier
-                                        .weight(1f)
-                                        .defaultMinSize(minHeight = 52.dp)
-                                        .clip(itemShape)
-                                        .background(
-                                            if (selected) g.accent.copy(alpha = 0.20f) else Color.Transparent,
-                                            itemShape,
-                                        )
-                                        .clickable {
-                                            if (currentRoute != tab.route) {
-                                                navController.navigate(tab.route) {
-                                                    popUpTo(navController.graph.startDestinationId) {
-                                                        saveState = true
-                                                    }
-                                                    launchSingleTop = true
-                                                    restoreState = true
+                    val navShape = RoundedCornerShape(22.dp)
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .navigationBarsPadding()
+                            .padding(horizontal = 12.dp, vertical = 8.dp)
+                            .clip(navShape)
+                            .background(Brush.linearGradient(listOf(g.panelTop, g.panelBottom)), navShape)
+                            .border(1.dp, Brush.verticalGradient(listOf(g.borderTop, g.borderBottom)), navShape)
+                            .padding(horizontal = 6.dp, vertical = 4.dp),
+                        horizontalArrangement = Arrangement.spacedBy(4.dp),
+                    ) {
+                        for (tab in NAV_TABS) {
+                            val selected = currentRoute == tab.route
+                            val itemShape = RoundedCornerShape(16.dp)
+                            Column(
+                                modifier = Modifier
+                                    .weight(1f)
+                                    .defaultMinSize(minHeight = 52.dp)
+                                    .clip(itemShape)
+                                    .background(
+                                        if (selected) g.accent.copy(alpha = 0.20f) else Color.Transparent,
+                                        itemShape,
+                                    )
+                                    .clickable {
+                                        if (currentRoute != tab.route) {
+                                            navController.navigate(tab.route) {
+                                                popUpTo(navController.graph.startDestinationId) {
+                                                    saveState = true
                                                 }
+                                                launchSingleTop = true
+                                                restoreState = true
                                             }
                                         }
-                                        .padding(vertical = 6.dp),
-                                    horizontalAlignment = Alignment.CenterHorizontally,
-                                    verticalArrangement = Arrangement.Center,
-                                ) {
-                                    PixelIcon(
-                                        id = tab.iconId,
-                                        sizeDp = 18.dp,
-                                        tint = if (selected) g.accent else g.textMuted,
-                                    )
-                                    Spacer(Modifier.height(3.dp))
-                                    Text(
-                                        text = tab.label,
-                                        color = if (selected) g.accent else g.textMuted,
-                                        fontFamily = GlassFontFamily,
-                                        fontWeight = FontWeight.SemiBold,
-                                        fontSize = 11.sp,
-                                    )
-                                }
-                            }
-                        }
-                    } else {
-                        Row(
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .background(c.surface)
-                                .navigationBarsPadding()
-                                .border(2.dp, c.border),
-                        ) {
-                            for (tab in NAV_TABS) {
-                                val selected = currentRoute == tab.route
-                                Column(
-                                    modifier = Modifier
-                                        .weight(1f)
-                                        .defaultMinSize(minHeight = 56.dp)
-                                        .background(if (selected) c.headerBg else c.surface)
-                                        .clickable {
-                                            if (currentRoute != tab.route) {
-                                                navController.navigate(tab.route) {
-                                                    popUpTo(navController.graph.startDestinationId) {
-                                                        saveState = true
-                                                    }
-                                                    launchSingleTop = true
-                                                    restoreState = true
-                                                }
-                                            }
-                                        }
-                                        .padding(vertical = 8.dp),
-                                    horizontalAlignment = Alignment.CenterHorizontally,
-                                    verticalArrangement = Arrangement.Center,
-                                ) {
-                                    PixelIcon(
-                                        id = tab.iconId,
-                                        sizeDp = 18.dp,
-                                        tint = if (selected) c.accent else c.text,
-                                    )
-                                    Spacer(Modifier.height(3.dp))
-                                    Text(
-                                        text = tab.label,
-                                        color = if (selected) c.accent else c.text,
-                                        fontFamily = PixelifyFontFamily,
-                                        fontWeight = FontWeight.Bold,
-                                        fontSize = 12.sp,
-                                    )
-                                }
+                                    }
+                                    .padding(vertical = 6.dp),
+                                horizontalAlignment = Alignment.CenterHorizontally,
+                                verticalArrangement = Arrangement.Center,
+                            ) {
+                                FocusIcon(
+                                    id = tab.iconId,
+                                    sizeDp = 18.dp,
+                                    tint = if (selected) g.accent else g.textMuted,
+                                )
+                                Spacer(Modifier.height(3.dp))
+                                Text(
+                                    text = tab.label,
+                                    color = if (selected) g.accent else g.textMuted,
+                                    fontFamily = GlassFontFamily,
+                                    fontWeight = FontWeight.SemiBold,
+                                    fontSize = 11.sp,
+                                )
                             }
                         }
                     }
@@ -312,9 +225,6 @@ fun PixelFocusApp(viewModel: MainViewModel = viewModel()) {
                             onFinishEarly = viewModel::finishSessionEarly,
                             onCancelSession = viewModel::cancelSession,
                             onOpenCreateMode = { showQuickCreateMode = true },
-                            onRenameMascot = viewModel::renameMascot,
-                            onCustomizeMascot = viewModel::customizeMascot,
-                            onFeedMascot = viewModel::feedMascot,
                             onSelectAmbientSound = viewModel::setAmbientSound,
                             onChangeAmbientVolume = viewModel::setAmbientVolume,
                             onGoToStats = {
@@ -342,7 +252,6 @@ fun PixelFocusApp(viewModel: MainViewModel = viewModel()) {
                             uiState = uiState,
                             onSelectTheme = viewModel::setTheme,
                             onToggleColorScheme = viewModel::toggleColorScheme,
-                            onSelectInterfaceStyle = viewModel::setInterfaceStyle,
                             onSetDailyGoalMinutes = viewModel::setDailyGoalMinutes,
                             onSelectAmbientSound = viewModel::setAmbientSound,
                             onChangeAmbientVolume = viewModel::setAmbientVolume,

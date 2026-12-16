@@ -19,38 +19,33 @@ import androidx.compose.ui.window.Dialog
 import ru.markkun.pixelfocus.data.MAX_SESSION_NOTE_LENGTH
 import ru.markkun.pixelfocus.ui.theme.GlassFontFamily
 import ru.markkun.pixelfocus.ui.theme.LocalGlassColors
-import ru.markkun.pixelfocus.ui.theme.LocalPixelColors
-import ru.markkun.pixelfocus.ui.theme.PixelifyFontFamily
 
 @Composable
 fun SessionNoteDialog(
     onDismiss: () -> Unit,
     onConfirm: (note: String?) -> Unit,
 ) {
-    val isGlass = rememberIsGlassStyle()
     val g = LocalGlassColors.current
-    val c = LocalPixelColors.current
-    val font = if (isGlass) GlassFontFamily else PixelifyFontFamily
     var noteDraft by remember { mutableStateOf("") }
 
     Dialog(onDismissRequest = onDismiss) {
-        PixelCard(modifier = Modifier.fillMaxWidth()) {
+        GlassCard(modifier = Modifier.fillMaxWidth()) {
             Text(
                 text = "Заметка к сессии",
-                color = if (isGlass) g.text else c.text,
-                fontFamily = font,
+                color = g.text,
+                fontFamily = GlassFontFamily,
                 fontWeight = FontWeight.Bold,
                 fontSize = 18.sp,
             )
             Spacer(Modifier.height(4.dp))
             Text(
                 text = "Необязательно — запишите, что удалось изучить или сделать.",
-                color = if (isGlass) g.textMuted else c.textMuted,
-                fontFamily = font,
+                color = g.textMuted,
+                fontFamily = GlassFontFamily,
                 fontSize = 13.sp,
             )
             Spacer(Modifier.height(10.dp))
-            PixelTextField(
+            GlassTextField(
                 value = noteDraft,
                 onValueChange = { noteDraft = it.take(MAX_SESSION_NOTE_LENGTH) },
                 placeholder = "Например: решил 8 задач по физике",
@@ -60,19 +55,19 @@ fun SessionNoteDialog(
                 modifier = Modifier.fillMaxWidth(),
                 horizontalArrangement = Arrangement.spacedBy(8.dp),
             ) {
-                PixelButton(
+                GlassButton(
                     onClick = { onConfirm(null) },
-                    variant = PixelButtonVariant.NEUTRAL,
+                    variant = GlassButtonVariant.NEUTRAL,
                     modifier = Modifier.weight(1f),
                 ) {
-                    Text("Пропустить", fontFamily = font, fontWeight = FontWeight.Bold, fontSize = 14.sp)
+                    Text("Пропустить", fontFamily = GlassFontFamily, fontWeight = FontWeight.Bold, fontSize = 14.sp)
                 }
-                PixelButton(
+                GlassButton(
                     onClick = { onConfirm(noteDraft.trim().ifEmpty { null }) },
-                    variant = PixelButtonVariant.PRIMARY,
+                    variant = GlassButtonVariant.PRIMARY,
                     modifier = Modifier.weight(1f),
                 ) {
-                    Text("Сохранить", fontFamily = font, fontWeight = FontWeight.Bold, fontSize = 14.sp)
+                    Text("Сохранить", fontFamily = GlassFontFamily, fontWeight = FontWeight.Bold, fontSize = 14.sp)
                 }
             }
         }

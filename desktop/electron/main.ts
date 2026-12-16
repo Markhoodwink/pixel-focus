@@ -141,16 +141,16 @@ function updateTrayPresentation(): void {
   if (!tray) return;
   const state = store.getState();
   const active = state.activeSession;
-  const flameColor = state.mascot.flameColor;
+  const themeId = state.settings.themeId;
   const nextState: TrayVisualState = !active
     ? 'idle'
     : active.status === 'running'
       ? 'running'
       : 'paused';
 
-  const trayKey = `${nextState}:${flameColor}`;
+  const trayKey = `${nextState}:${themeId}`;
   if (trayKey !== lastTrayKey) {
-    tray.setImage(getTrayIcon(nextState, flameColor));
+    tray.setImage(getTrayIcon(nextState, themeId));
     lastTrayKey = trayKey;
   }
   tray.setToolTip(formatTrayTooltip(active));
@@ -315,7 +315,7 @@ if (!gotSingleInstanceLock) {
       () => broadcastSnapshotOnly(),
     );
 
-    tray = new Tray(getTrayIcon('idle', store.getState().mascot.flameColor));
+    tray = new Tray(getTrayIcon('idle', store.getState().settings.themeId));
     tray.on('click', () => {
       if (tray) windowManager.togglePopover(tray);
     });

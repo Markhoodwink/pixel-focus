@@ -5,11 +5,9 @@ import {
   createInitialSyncState,
   DistractionAction,
   DistractionRule,
+  FocusIconId,
   FocusMode,
   LocalDesktopConfig,
-  MascotAccessory,
-  MascotFlameColor,
-  PixelIconId,
   SyncedSettings,
   SyncMutation,
   TimerKind,
@@ -147,7 +145,7 @@ export function usePixelFocus() {
   const createMode = useCallback(
     async (input: {
       name: string;
-      icon: PixelIconId;
+      icon: FocusIconId;
       defaultTimerKind: TimerKind;
       defaultDurationMinutes: number;
     }) => {
@@ -172,7 +170,7 @@ export function usePixelFocus() {
     async (input: {
       id: string;
       name: string;
-      icon: PixelIconId;
+      icon: FocusIconId;
       defaultTimerKind: TimerKind;
       defaultDurationMinutes: number;
     }) => {
@@ -335,24 +333,6 @@ export function usePixelFocus() {
     [updateSettings],
   );
 
-  const renameMascot = useCallback(
-    async (name: string) => {
-      await dispatchMutation('mascot:rename', { name });
-    },
-    [dispatchMutation],
-  );
-
-  const customizeMascot = useCallback(
-    async (patch: { flameColor?: MascotFlameColor; accessory?: MascotAccessory }) => {
-      await dispatchMutation('mascot:customize', patch);
-    },
-    [dispatchMutation],
-  );
-
-  const feedMascot = useCallback(async () => {
-    await dispatchMutation('mascot:feed', { fedAt: new Date().toISOString() });
-  }, [dispatchMutation]);
-
   return {
     snapshot,
     nowMs,
@@ -372,8 +352,5 @@ export function usePixelFocus() {
     windowAction,
     resolveDistraction,
     updateDistractionRules,
-    renameMascot,
-    customizeMascot,
-    feedMascot,
   };
 }

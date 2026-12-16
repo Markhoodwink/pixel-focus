@@ -1,12 +1,11 @@
 import React from 'react';
 import { RecentSessionItem } from '@pixel-focus/shared';
 import { formatShortDurationRu } from '../../utils/formatters';
-import { PixelIcon } from '../PixelIcons';
+import { FocusIcon } from '../Icons';
 import { PixelBadge, PixelCard } from '../PixelUI';
 
 interface SessionJournalCardProps {
   recentSessions: RecentSessionItem[];
-  isGlass: boolean;
 }
 
 function formatEndedAtRu(iso: string): string {
@@ -24,14 +23,11 @@ function formatEndedAtRu(iso: string): string {
 
 export const SessionJournalCard: React.FC<SessionJournalCardProps> = ({
   recentSessions,
-  isGlass,
 }) => {
   return (
     <PixelCard alt className="p-4 sm:p-5">
       <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
-        <h3 className={isGlass ? 'text-[17px] font-bold leading-snug' : 'text-[19px] font-bold leading-snug'}>
-          История сессий
-        </h3>
+        <h3 className="text-[17px] font-bold leading-snug">История сессий</h3>
         <PixelBadge tone="neutral">Последние {recentSessions.length}</PixelBadge>
       </div>
 
@@ -44,17 +40,15 @@ export const SessionJournalCard: React.FC<SessionJournalCardProps> = ({
           {recentSessions.map((item) => (
             <div
               key={item.id}
-              className={`flex flex-col gap-1.5 px-3 py-2.5 ${
-                isGlass ? 'rounded-2xl border' : 'border-2'
-              }`}
+              className="flex flex-col gap-1.5 rounded-2xl border px-3 py-2.5"
               style={{
-                borderColor: isGlass ? 'var(--pf-glass-border)' : 'var(--pf-border)',
-                backgroundColor: isGlass ? 'var(--pf-glass-inset-bg)' : 'var(--pf-surface)',
+                borderColor: 'var(--pf-glass-border)',
+                backgroundColor: 'var(--pf-glass-inset-bg)',
               }}
             >
               <div className="flex flex-wrap items-center justify-between gap-2">
                 <div className="flex min-w-0 items-center gap-2">
-                  <PixelIcon id={item.modeIcon} size={16} />
+                  <FocusIcon id={item.modeIcon} size={16} />
                   <span className="truncate text-[14px] font-bold">{item.modeName}</span>
                   <PixelBadge tone={item.isClean ? 'success' : 'warning'}>
                     {item.isClean ? 'Чисто' : 'Срыв'}

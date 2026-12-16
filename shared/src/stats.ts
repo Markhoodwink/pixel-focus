@@ -4,7 +4,7 @@ import {
   DistractionEvent,
   FocusMode,
   FocusSession,
-  PixelIconId,
+  FocusIconId,
 } from './types.js';
 
 export interface HeatmapDay {
@@ -22,7 +22,7 @@ export interface DailyBarPoint {
 export interface ModeBreakdownItem {
   modeId: string;
   modeName: string;
-  modeIcon: PixelIconId;
+  modeIcon: FocusIconId;
   totalSec: number;
   sessionCount: number;
   percent: number;
@@ -62,7 +62,7 @@ export interface RecentSessionItem {
   id: string;
   modeId: string;
   modeName: string;
-  modeIcon: PixelIconId;
+  modeIcon: FocusIconId;
   elapsedSec: number;
   status: CompletedSessionStatus;
   isClean: boolean;
@@ -171,7 +171,7 @@ export function computeFocusStats(
   const dayTotals = new Map<string, number>();
   const modeTotals = new Map<
     string,
-    { modeId: string; modeName: string; modeIcon: PixelIconId; totalSec: number; count: number }
+    { modeId: string; modeName: string; modeIcon: FocusIconId; totalSec: number; count: number }
   >();
   const modeById = new Map(modes.map((m) => [m.id, m]));
 

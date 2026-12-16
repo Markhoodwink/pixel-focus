@@ -13,9 +13,8 @@ import kotlinx.serialization.json.buildJsonObject
 import kotlinx.serialization.json.encodeToJsonElement
 import kotlinx.serialization.json.put
 
-const val APP_VERSION = "0.5.2"
+const val APP_VERSION = "0.6.0"
 const val DEFAULT_SERVER_URL = "https://focus.mark-kun.ru"
-const val DEFAULT_MASCOT_NAME = "Искорка"
 const val DEFAULT_DAILY_GOAL_MINUTES = 120
 const val MIN_DAILY_GOAL_MINUTES = 15
 const val MAX_DAILY_GOAL_MINUTES = 720
@@ -100,7 +99,6 @@ data class DistractionEvent(
 data class SyncedSettings(
     val themeId: String = "new-year",
     val colorScheme: String = "light",
-    val interfaceStyle: String = "glass",
     val dailyGoalMinutes: Int = DEFAULT_DAILY_GOAL_MINUTES,
     val ambientSound: String = DEFAULT_AMBIENT_SOUND,
     val ambientVolume: Double = DEFAULT_AMBIENT_VOLUME,
@@ -111,30 +109,14 @@ data class SyncedSettings(
     val updatedAt: String = Instant.now().toString(),
 )
 
-@Serializable
-data class MascotState(
-    val name: String = DEFAULT_MASCOT_NAME,
-    val flameColor: String = "classic",
-    val accessory: String = "none",
-    val treats: Int = 0,
-    val totalFeeds: Int = 0,
-    val lastFedAt: String? = null,
-    val totalXp: Int = 0,
-)
-
 private val VALID_THEMES = setOf("new-year", "tropical-forest", "midnight-aurora")
 private val VALID_AMBIENT_SOUNDS = setOf("off", "fireplace", "rain", "wind", "brown_noise")
-private val VALID_FLAME_COLORS = setOf("classic", "ice", "emerald", "neon", "solar")
-private val VALID_ACCESSORIES = setOf("none", "glasses", "headphones", "scarf", "crown", "helmet")
 
 fun normalizeThemeId(value: String?): String =
     if (value != null && value in VALID_THEMES) value else "new-year"
 
 fun normalizeColorScheme(value: String?): String =
     if (value == "dark") "dark" else "light"
-
-fun normalizeInterfaceStyle(value: String?): String =
-    if (value == "pixel") "pixel" else "glass"
 
 fun normalizeDailyGoalMinutes(value: Int?): Int =
     (value ?: DEFAULT_DAILY_GOAL_MINUTES).coerceIn(MIN_DAILY_GOAL_MINUTES, MAX_DAILY_GOAL_MINUTES)
@@ -158,7 +140,6 @@ fun normalizeSyncedSettings(raw: SyncedSettings?, fallbackUpdatedAt: String = In
     return SyncedSettings(
         themeId = normalizeThemeId(raw.themeId),
         colorScheme = normalizeColorScheme(raw.colorScheme),
-        interfaceStyle = normalizeInterfaceStyle(raw.interfaceStyle),
         dailyGoalMinutes = normalizeDailyGoalMinutes(raw.dailyGoalMinutes),
         ambientSound = normalizeAmbientSound(raw.ambientSound),
         ambientVolume = normalizeAmbientVolume(raw.ambientVolume),
@@ -170,20 +151,6 @@ fun normalizeSyncedSettings(raw: SyncedSettings?, fallbackUpdatedAt: String = In
     )
 }
 
-fun normalizeMascotState(raw: MascotState?): MascotState {
-    if (raw == null) return MascotState()
-    val trimmedName = raw.name.trim().take(24)
-    return MascotState(
-        name = trimmedName.ifEmpty { DEFAULT_MASCOT_NAME },
-        flameColor = if (raw.flameColor in VALID_FLAME_COLORS) raw.flameColor else "classic",
-        accessory = if (raw.accessory in VALID_ACCESSORIES) raw.accessory else "none",
-        treats = maxOf(0, raw.treats),
-        totalFeeds = maxOf(0, raw.totalFeeds),
-        lastFedAt = raw.lastFedAt?.takeIf { it.isNotBlank() },
-        totalXp = maxOf(0, raw.totalXp),
-    )
-}
-
 @Serializable
 data class PublicSyncState(
     val activeSession: ActiveSession? = null,
@@ -191,7 +158,6 @@ data class PublicSyncState(
     val sessions: List<FocusSession> = emptyList(),
     val distractionEvents: List<DistractionEvent> = emptyList(),
     val settings: SyncedSettings = SyncedSettings(),
-    val mascot: MascotState = MascotState(),
     val updatedAt: String = Instant.now().toString(),
 )
 
@@ -202,7 +168,6 @@ data class SyncState(
     val sessions: List<FocusSession> = emptyList(),
     val distractionEvents: List<DistractionEvent> = emptyList(),
     val settings: SyncedSettings = SyncedSettings(),
-    val mascot: MascotState = MascotState(),
     val updatedAt: String = Instant.now().toString(),
     val appliedMutationIds: List<String> = emptyList(),
 )
@@ -213,7 +178,6 @@ fun SyncState.toPublicSyncState(): PublicSyncState = PublicSyncState(
     sessions = sessions,
     distractionEvents = distractionEvents,
     settings = normalizeSyncedSettings(settings, updatedAt),
-    mascot = normalizeMascotState(mascot),
     updatedAt = updatedAt,
 )
 
@@ -223,7 +187,6 @@ fun PublicSyncState.toSyncState(appliedMutationIds: List<String> = emptyList()):
     sessions = sessions,
     distractionEvents = distractionEvents,
     settings = normalizeSyncedSettings(settings, updatedAt),
-    mascot = normalizeMascotState(mascot),
     updatedAt = updatedAt,
     appliedMutationIds = appliedMutationIds,
 )
@@ -278,24 +241,24 @@ data class SyncStatusInfo(
     val error: String? = null,
 )
 
-data class PixelIconOption(
+data class FocusIconOption(
     val id: String,
     val label: String,
 )
 
-val PIXEL_ICON_CATALOG: List<PixelIconOption> = listOf(
-    PixelIconOption("book", "Книга"),
-    PixelIconOption("code", "Код"),
-    PixelIconOption("lightning", "Рывок"),
-    PixelIconOption("flame", "Огонь"),
-    PixelIconOption("gamepad-off", "Без игр"),
-    PixelIconOption("music", "Музыка"),
-    PixelIconOption("chess-knight", "Логика"),
-    PixelIconOption("star", "Звезда"),
-    PixelIconOption("flask", "Наука"),
-    PixelIconOption("pencil", "Заметки"),
-    PixelIconOption("clock", "Тайминг"),
-    PixelIconOption("target", "Цель"),
+val FOCUS_ICON_CATALOG: List<FocusIconOption> = listOf(
+    FocusIconOption("book", "Книга"),
+    FocusIconOption("code", "Код"),
+    FocusIconOption("lightning", "Рывок"),
+    FocusIconOption("flame", "Огонь"),
+    FocusIconOption("gamepad-off", "Без игр"),
+    FocusIconOption("music", "Музыка"),
+    FocusIconOption("chess-knight", "Логика"),
+    FocusIconOption("star", "Звезда"),
+    FocusIconOption("flask", "Наука"),
+    FocusIconOption("pencil", "Заметки"),
+    FocusIconOption("clock", "Тайминг"),
+    FocusIconOption("target", "Цель"),
 )
 
 fun defaultDistractionRules(): List<DistractionRule> = listOf(
@@ -316,7 +279,6 @@ fun createInitialSyncState(nowIso: String = Instant.now().toString()): SyncState
     settings = SyncedSettings(
         themeId = "new-year",
         colorScheme = "light",
-        interfaceStyle = "glass",
         dailyGoalMinutes = DEFAULT_DAILY_GOAL_MINUTES,
         ambientSound = DEFAULT_AMBIENT_SOUND,
         ambientVolume = DEFAULT_AMBIENT_VOLUME,
@@ -326,7 +288,6 @@ fun createInitialSyncState(nowIso: String = Instant.now().toString()): SyncState
         distractionRules = defaultDistractionRules(),
         updatedAt = nowIso,
     ),
-    mascot = MascotState(),
     updatedAt = nowIso,
     appliedMutationIds = emptyList(),
 )
@@ -516,7 +477,6 @@ object SyncMutationFactory {
         updatedAt: String,
         themeId: String? = null,
         colorScheme: String? = null,
-        interfaceStyle: String? = null,
         dailyGoalMinutes: Int? = null,
         ambientSound: String? = null,
         ambientVolume: Double? = null,
@@ -533,7 +493,6 @@ object SyncMutationFactory {
             put("updatedAt", JsonPrimitive(updatedAt))
             if (themeId != null) put("themeId", themeId)
             if (colorScheme != null) put("colorScheme", colorScheme)
-            if (interfaceStyle != null) put("interfaceStyle", interfaceStyle)
             if (dailyGoalMinutes != null) put("dailyGoalMinutes", dailyGoalMinutes)
             if (ambientSound != null) put("ambientSound", ambientSound)
             if (ambientVolume != null) put("ambientVolume", ambientVolume)
@@ -543,53 +502,6 @@ object SyncMutationFactory {
             if (distractionRules != null) {
                 put("distractionRules", AppJson.encodeToJsonElement(distractionRules))
             }
-        },
-    )
-
-    fun mascotRename(
-        id: String,
-        timestamp: String,
-        clientId: String,
-        name: String,
-    ): SyncMutation = SyncMutation(
-        id = id,
-        timestamp = timestamp,
-        clientId = clientId,
-        type = "mascot:rename",
-        payload = buildJsonObject {
-            put("name", name)
-        },
-    )
-
-    fun mascotCustomize(
-        id: String,
-        timestamp: String,
-        clientId: String,
-        flameColor: String? = null,
-        accessory: String? = null,
-    ): SyncMutation = SyncMutation(
-        id = id,
-        timestamp = timestamp,
-        clientId = clientId,
-        type = "mascot:customize",
-        payload = buildJsonObject {
-            if (flameColor != null) put("flameColor", flameColor)
-            if (accessory != null) put("accessory", accessory)
-        },
-    )
-
-    fun mascotFeed(
-        id: String,
-        timestamp: String,
-        clientId: String,
-        fedAt: String,
-    ): SyncMutation = SyncMutation(
-        id = id,
-        timestamp = timestamp,
-        clientId = clientId,
-        type = "mascot:feed",
-        payload = buildJsonObject {
-            put("fedAt", fedAt)
         },
     )
 

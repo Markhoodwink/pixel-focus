@@ -76,7 +76,7 @@ export const FocusKpiStrip: React.FC<FocusKpiStripProps> = ({
             Серия дней
           </span>
           <PixelBadge tone={stats.currentStreakDays > 0 ? 'accent' : 'neutral'}>
-            Огонь
+            {stats.currentStreakDays > 0 ? 'Активна' : 'Старт'}
           </PixelBadge>
         </div>
         <div className="text-[20px] font-bold leading-tight tabular-nums">
@@ -112,7 +112,7 @@ export const FocusKpiStrip: React.FC<FocusKpiStripProps> = ({
       <PixelCard alt className="bento-card-interactive flex flex-col justify-between gap-1.5 p-3.5">
         <div className="flex items-center justify-between gap-1.5">
           <span className="text-[12px] font-semibold" style={{ color: 'var(--pf-text-muted)' }}>
-            Режим работы
+            Режим ПК
           </span>
           <PixelBadge tone={isFocusing ? 'accent' : isPaused ? 'warning' : 'neutral'}>
             {isFocusing ? 'Поток' : isPaused ? 'Пауза' : 'Покой'}

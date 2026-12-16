@@ -178,27 +178,9 @@ object StateReducer {
                     } else {
                         (listOf(completed) + state.sessions).take(MAX_STORED_SESSIONS)
                     }
-                    var mascot = normalizeMascotState(state.mascot)
-                    if (!alreadyRecorded) {
-                        val isClean = !completed.hadBrokenDistraction && completed.status != "broken"
-                        val hasPriorCountable = state.sessions.any { StatsCalculator.isCountableSession(it) }
-                        val treatsEarned = when {
-                            completed.elapsedSec >= 2700 && isClean -> 2
-                            completed.elapsedSec >= 900 -> 1
-                            !hasPriorCountable && completed.elapsedSec >= 60 && isClean -> 1
-                            else -> 0
-                        }
-                        val xpEarned = (completed.elapsedSec / 60) * 2 +
-                            if (isClean && completed.elapsedSec >= 60) 10 else 0
-                        mascot = mascot.copy(
-                            treats = mascot.treats + treatsEarned,
-                            totalXp = mascot.totalXp + xpEarned,
-                        )
-                    }
                     state.copy(
                         activeSession = null,
                         sessions = sessions,
-                        mascot = mascot,
                         updatedAt = nextUpdatedAt,
                         appliedMutationIds = nextIds,
                     ) to true
@@ -261,23 +243,9 @@ object StateReducer {
                 } else {
                     active
                 }
-                var mascot = normalizeMascotState(state.mascot)
-                if (!alreadyExists && evt.action == "resisted") {
-                    var consecutiveResisted = 0
-                    for (item in events) {
-                        if (item.action != "resisted") break
-                        consecutiveResisted += 1
-                    }
-                    val bonusTreat = if (consecutiveResisted > 0 && consecutiveResisted % 5 == 0) 1 else 0
-                    mascot = mascot.copy(
-                        treats = mascot.treats + bonusTreat,
-                        totalXp = mascot.totalXp + 5,
-                    )
-                }
                 state.copy(
                     activeSession = nextActive,
                     distractionEvents = events,
-                    mascot = mascot,
                     updatedAt = nextUpdatedAt,
                     appliedMutationIds = nextIds,
                 ) to true
@@ -291,7 +259,6 @@ object StateReducer {
                 val merged = cur.copy(
                     themeId = p["themeId"]?.jsonPrimitive?.contentOrNull ?: cur.themeId,
                     colorScheme = p["colorScheme"]?.jsonPrimitive?.contentOrNull ?: cur.colorScheme,
-                    interfaceStyle = p["interfaceStyle"]?.jsonPrimitive?.contentOrNull ?: cur.interfaceStyle,
                     dailyGoalMinutes = p["dailyGoalMinutes"]?.jsonPrimitive?.intOrNull ?: cur.dailyGoalMinutes,
                     ambientSound = p["ambientSound"]?.jsonPrimitive?.contentOrNull ?: cur.ambientSound,
                     ambientVolume = p["ambientVolume"]?.jsonPrimitive?.doubleOrNull ?: cur.ambientVolume,
@@ -307,67 +274,7 @@ object StateReducer {
                 state.copy(settings = updated, updatedAt = nextUpdatedAt, appliedMutationIds = nextIds) to true
             }
 
-            "mascot:rename" -> {
-                val currentMascot = normalizeMascotState(state.mascot)
-                val trimmed = p["name"]?.jsonPrimitive?.contentOrNull?.trim()?.take(24) ?: ""
-                val mascot = if (trimmed.isNotEmpty()) currentMascot.copy(name = trimmed) else currentMascot
-                state.copy(
-                    mascot = mascot,
-                    updatedAt = nextUpdatedAt,
-                    appliedMutationIds = nextIds,
-                ) to true
-            }
-
-            "mascot:customize" -> {
-                val currentMascot = normalizeMascotState(state.mascot)
-                val unlocks = MascotProgression.computeMascotUnlocks(state.sessions, state.distractionEvents)
-                val reqColor = p["flameColor"]?.jsonPrimitive?.contentOrNull
-                val reqAccessory = p["accessory"]?.jsonPrimitive?.contentOrNull
-                val nextColor = if (reqColor != null && MascotProgression.isFlameColorUnlocked(reqColor, unlocks)) {
-                    reqColor
-                } else {
-                    currentMascot.flameColor
-                }
-                val nextAccessory = if (reqAccessory != null && MascotProgression.isAccessoryUnlocked(reqAccessory, unlocks)) {
-                    reqAccessory
-                } else {
-                    currentMascot.accessory
-                }
-                state.copy(
-                    mascot = currentMascot.copy(
-                        flameColor = nextColor,
-                        accessory = nextAccessory,
-                    ),
-                    updatedAt = nextUpdatedAt,
-                    appliedMutationIds = nextIds,
-                ) to true
-            }
-
-            "mascot:feed" -> {
-                val currentMascot = normalizeMascotState(state.mascot)
-                if (currentMascot.treats < 1) {
-                    state.copy(
-                        mascot = currentMascot,
-                        updatedAt = nextUpdatedAt,
-                        appliedMutationIds = nextIds,
-                    ) to true
-                } else {
-                    val fedAt = p["fedAt"]?.jsonPrimitive?.contentOrNull?.takeIf { it.isNotBlank() }
-                        ?: mutation.timestamp
-                    state.copy(
-                        mascot = currentMascot.copy(
-                            treats = currentMascot.treats - 1,
-                            totalFeeds = currentMascot.totalFeeds + 1,
-                            lastFedAt = fedAt,
-                            totalXp = currentMascot.totalXp + 15,
-                        ),
-                        updatedAt = nextUpdatedAt,
-                        appliedMutationIds = nextIds,
-                    ) to true
-                }
-            }
-
-            else -> state.copy(updatedAt = nextUpdatedAt, appliedMutationIds = nextIds) to false
+            else -> state to false
         }
     }
 

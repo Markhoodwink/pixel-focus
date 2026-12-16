@@ -9,7 +9,6 @@ import org.junit.Test
 import ru.markkun.pixelfocus.data.Achievements
 import ru.markkun.pixelfocus.data.DistractionEvent
 import ru.markkun.pixelfocus.data.FocusSession
-import ru.markkun.pixelfocus.data.MascotState
 import ru.markkun.pixelfocus.data.StatsCalculator
 
 class AchievementsTest {
@@ -45,12 +44,12 @@ class AchievementsTest {
         val locked = Achievements.computeAchievements(
             sessions = emptyList(),
             stats = emptyStats,
-            mascot = MascotState(),
             dailyGoalMinutes = 120,
             zoneId = ZoneOffset.UTC,
         )
         assertEquals(12, locked.size)
         assertTrue(locked.none { it.unlocked })
+        assertTrue(locked.any { it.id == "five_sessions" && it.progressTarget == 5 })
 
         val sessions = (10..16).map { day ->
             session(
@@ -89,11 +88,12 @@ class AchievementsTest {
         val unlocked = Achievements.computeAchievements(
             sessions = sessions,
             stats = stats,
-            mascot = MascotState(totalFeeds = 5),
             dailyGoalMinutes = 120,
             zoneId = ZoneOffset.UTC,
         )
         assertEquals(12, unlocked.size)
         assertTrue(unlocked.all { it.unlocked })
+        val fiveSessions = unlocked.first { it.id == "five_sessions" }
+        assertTrue(fiveSessions.progressCurrent >= 5)
     }
 }

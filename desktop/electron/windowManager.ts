@@ -3,7 +3,7 @@ import { BrowserWindow, screen, type Tray } from 'electron';
 import type { WindowBounds } from './distractionMatcher.js';
 
 export const POPOVER_WIDTH = 340;
-export const POPOVER_HEIGHT = 460;
+export const POPOVER_HEIGHT = 430;
 export const POPOVER_IDLE_DESTROY_MS = 20_000;
 export const OVERLAY_MIN_WIDTH = 520;
 export const OVERLAY_MIN_HEIGHT = 340;

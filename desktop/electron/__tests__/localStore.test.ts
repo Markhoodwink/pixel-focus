@@ -100,7 +100,7 @@ describe('LocalDesktopStore', () => {
     expect(store.getState().settings.distractionRules).toEqual(initialRules);
   });
 
-  it('hydrates legacy v0.2.2 local file without mascot and reconciles mascot mutations', () => {
+  it('hydrates legacy v0.5.x local file with mascot & interfaceStyle cleanly and preserves modes/sessions', () => {
     const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'pixelfocus-localstore-legacy-'));
     dirs.push(dir);
     const file = path.join(dir, 'pixelfocus-store.json');
@@ -109,7 +109,22 @@ describe('LocalDesktopStore', () => {
       file,
       JSON.stringify({
         clientId: 'win-legacy',
-        pendingMutations: [],
+        pendingMutations: [
+          {
+            id: 'legacy-mascot-mut',
+            timestamp: '2026-12-15T10:00:00.000Z',
+            clientId: 'win-legacy',
+            type: 'mascot:rename',
+            payload: { name: 'Светляк' },
+          },
+          {
+            id: 'valid-settings-mut',
+            timestamp: '2026-12-15T10:01:00.000Z',
+            clientId: 'win-legacy',
+            type: 'settings:update',
+            payload: { dailyGoalMinutes: 150, updatedAt: '2026-12-15T10:01:00.000Z' },
+          },
+        ],
         localConfig: {
           serverUrl: 'https://focus.mark-kun.ru',
           syncToken: '',
@@ -118,17 +133,58 @@ describe('LocalDesktopStore', () => {
         },
         state: {
           activeSession: null,
-          modes: [],
-          sessions: [],
+          modes: [
+            {
+              id: 'm-legacy',
+              name: 'Физика',
+              icon: 'flask',
+              defaultTimerKind: 'timer',
+              defaultDurationMinutes: 45,
+              order: 0,
+              createdAt: '2026-12-14T10:00:00.000Z',
+              updatedAt: '2026-12-14T10:00:00.000Z',
+            },
+          ],
+          sessions: [
+            {
+              id: 's-legacy',
+              modeId: 'm-legacy',
+              modeName: 'Физика',
+              modeIcon: 'flask',
+              timerKind: 'timer',
+              targetDurationSec: 2700,
+              elapsedSec: 2700,
+              status: 'completed',
+              startedAt: '2026-12-14T10:00:00.000Z',
+              endedAt: '2026-12-14T10:45:00.000Z',
+              resistedDistractions: 0,
+              snoozedDistractions: 0,
+              hadBrokenDistraction: false,
+              note: 'Оптика',
+            },
+          ],
           distractionEvents: [],
           settings: {
             themeId: 'new-year',
             colorScheme: 'light',
+            interfaceStyle: 'pixel',
+            dailyGoalMinutes: 120,
+            ambientSound: 'off',
+            ambientVolume: 0.35,
             antiDistractionEnabled: true,
             snoozeMinutes: 5,
             minimizeOnReturn: true,
             distractionRules: [],
             updatedAt: '2026-12-14T10:00:00.000Z',
+          },
+          mascot: {
+            name: 'Искорка',
+            flameColor: 'classic',
+            accessory: 'none',
+            treats: 3,
+            totalFeeds: 1,
+            lastFedAt: null,
+            totalXp: 50,
           },
           updatedAt: '2026-12-14T10:00:00.000Z',
           appliedMutationIds: [],
@@ -138,48 +194,23 @@ describe('LocalDesktopStore', () => {
     );
 
     const store = new LocalDesktopStore(file);
-    expect(store.getState().mascot.name).toBe('Искорка');
-    expect(store.getState().mascot.flameColor).toBe('classic');
-    expect(store.getState().settings.interfaceStyle).toBe('glass');
-    expect(store.getState().settings.dailyGoalMinutes).toBe(120);
-    expect(store.getState().settings.ambientSound).toBe('off');
-    expect(store.getState().settings.ambientVolume).toBe(0.35);
+    const state = store.getState() as unknown as Record<string, unknown>;
+    expect('mascot' in state).toBe(false);
+    expect('interfaceStyle' in (store.getState().settings as unknown as Record<string, unknown>)).toBe(false);
+    expect(store.getState().modes).toHaveLength(1);
+    expect(store.getState().modes[0].name).toBe('Физика');
+    expect(store.getState().sessions).toHaveLength(1);
+    expect(store.getState().sessions[0].note).toBe('Оптика');
+    // Legacy mascot:* mutation filtered out, valid pending mutation kept
+    expect(store.getPendingMutations().map((m) => m.id)).toEqual(['valid-settings-mut']);
 
-    store.enqueueAndApplyMutation({
-      id: 'style-local-pixel',
-      timestamp: '2026-12-15T09:59:00.000Z',
-      clientId: 'win-legacy',
-      type: 'settings:update',
-      payload: { interfaceStyle: 'pixel', updatedAt: '2026-12-15T09:59:00.000Z' },
-    });
-    expect(store.getState().settings.interfaceStyle).toBe('pixel');
-
-    // Remote state lacking interfaceStyle preserves local interfaceStyle
-    const remoteWithoutStyle = {
-      ...store.getState(),
-      settings: {
-        ...store.getState().settings,
-        interfaceStyle: undefined as unknown as 'glass',
-      },
+    // Reconcile triggers save and strips mascot from file
+    store.reconcileRemoteState(store.getState(), ['valid-settings-mut']);
+    const persisted = JSON.parse(fs.readFileSync(file, 'utf8')) as {
+      state: Record<string, unknown> & { settings: Record<string, unknown> };
     };
-    store.reconcileRemoteState(remoteWithoutStyle, ['style-local-pixel']);
-    expect(store.getState().settings.interfaceStyle).toBe('pixel');
-
-    store.enqueueAndApplyMutation({
-      id: 'ren-local',
-      timestamp: '2026-12-15T10:00:00.000Z',
-      clientId: 'win-legacy',
-      type: 'mascot:rename',
-      payload: { name: 'Светляк' },
-    });
-
-    const reloaded = new LocalDesktopStore(file);
-    expect(reloaded.getState().mascot.name).toBe('Светляк');
-
-    // Remote state lacking mascot keeps current mascot safely
-    const legacyRemote = { ...reloaded.getState() };
-    delete (legacyRemote as Partial<typeof legacyRemote>).mascot;
-    reloaded.reconcileRemoteState(legacyRemote, ['ren-local']);
-    expect(reloaded.getState().mascot.name).toBe('Светляк');
+    expect('mascot' in persisted.state).toBe(false);
+    expect('interfaceStyle' in persisted.state.settings).toBe(false);
+    expect(persisted.state.modes).toHaveLength(1);
   });
 });

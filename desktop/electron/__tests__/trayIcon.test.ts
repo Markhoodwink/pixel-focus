@@ -8,28 +8,28 @@ vi.mock('electron', () => ({
 
 import { formatTrayTooltip, getTrayIcon, renderTrayIconRgba } from '../trayIcon.js';
 
-describe('trayIcon pixel flame & tooltip', () => {
-  it('renders distinct 16x16 RGBA sprites for idle, running, paused, and mascot flame colors', () => {
-    const idleClassic = renderTrayIconRgba('idle', 'classic');
-    const runningClassic = renderTrayIconRgba('running', 'classic');
-    const runningIce = renderTrayIconRgba('running', 'ice');
-    const runningNeon = renderTrayIconRgba('running', 'neon');
-    const pausedClassic = renderTrayIconRgba('paused', 'classic');
+describe('trayIcon minimalist focus ring & tooltip', () => {
+  it('renders distinct anti-aliased 16x16 RGBA rings for idle, running, paused, and themes', () => {
+    const idle = renderTrayIconRgba('idle', 'new-year');
+    const runningWinter = renderTrayIconRgba('running', 'new-year');
+    const runningAurora = renderTrayIconRgba('running', 'midnight-aurora');
+    const paused = renderTrayIconRgba('paused', 'new-year');
 
-    expect(idleClassic).toHaveLength(16 * 16 * 4);
-    expect(runningClassic).toHaveLength(16 * 16 * 4);
-    expect(Buffer.from(idleClassic).equals(Buffer.from(runningClassic))).toBe(false);
-    expect(Buffer.from(runningClassic).equals(Buffer.from(runningIce))).toBe(false);
-    expect(Buffer.from(runningClassic).equals(Buffer.from(runningNeon))).toBe(false);
-    expect(Buffer.from(idleClassic).equals(Buffer.from(pausedClassic))).toBe(false);
+    expect(idle).toHaveLength(16 * 16 * 4);
+    expect(runningWinter).toHaveLength(16 * 16 * 4);
+    expect(Buffer.from(idle).equals(Buffer.from(runningWinter))).toBe(false);
+    expect(Buffer.from(runningWinter).equals(Buffer.from(runningAurora))).toBe(false);
+    expect(Buffer.from(idle).equals(Buffer.from(paused))).toBe(false);
 
-    // Non-empty alpha pixels exist
-    const alphaCount = Array.from(runningClassic).filter((_, idx) => idx % 4 === 3 && runningClassic[idx] === 255).length;
-    expect(alphaCount).toBeGreaterThan(40);
+    // Non-empty visible pixels exist
+    const alphaCount = Array.from(runningWinter).filter(
+      (_, idx) => idx % 4 === 3 && runningWinter[idx] > 128,
+    ).length;
+    expect(alphaCount).toBeGreaterThan(24);
 
-    // Caching returns same instance for identical state + flameColor
-    const img1 = getTrayIcon('running', 'emerald');
-    const img2 = getTrayIcon('running', 'emerald');
+    // Caching returns same instance for identical state + themeId
+    const img1 = getTrayIcon('running', 'tropical-forest');
+    const img2 = getTrayIcon('running', 'tropical-forest');
     expect(img1).toBe(img2);
   });
 

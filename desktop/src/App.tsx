@@ -1,5 +1,4 @@
 import React, { useEffect, useState } from 'react';
-import { normalizeInterfaceStyle } from '@pixel-focus/shared';
 import { usePixelFocus } from './hooks/usePixelFocus';
 import { ThemeProvider } from './theme/ThemeProvider';
 import { MainWindowView } from './views/MainWindowView';
@@ -17,8 +16,7 @@ export const App: React.FC = () => {
     resolveRoute(window.location.hash),
   );
   const controller = usePixelFocus();
-  const { themeId, colorScheme, interfaceStyle } = controller.snapshot.state.settings;
-  const resolvedStyle = normalizeInterfaceStyle(interfaceStyle);
+  const { themeId, colorScheme } = controller.snapshot.state.settings;
 
   useEffect(() => {
     const onHashChange = () => setRoute(resolveRoute(window.location.hash));
@@ -33,11 +31,7 @@ export const App: React.FC = () => {
   }, [route]);
 
   return (
-    <ThemeProvider
-      themeId={themeId}
-      colorScheme={colorScheme}
-      interfaceStyle={resolvedStyle}
-    >
+    <ThemeProvider themeId={themeId} colorScheme={colorScheme}>
       {route === 'popover' ? <PopoverView controller={controller} /> : null}
       {route === 'overlay' ? <OverlayView controller={controller} /> : null}
       {route === 'main' ? <MainWindowView controller={controller} /> : null}

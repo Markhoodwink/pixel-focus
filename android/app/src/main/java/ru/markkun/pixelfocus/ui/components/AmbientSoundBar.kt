@@ -26,8 +26,6 @@ import kotlin.math.roundToInt
 import ru.markkun.pixelfocus.service.AmbientAudioPlayer
 import ru.markkun.pixelfocus.ui.theme.GlassFontFamily
 import ru.markkun.pixelfocus.ui.theme.LocalGlassColors
-import ru.markkun.pixelfocus.ui.theme.LocalPixelColors
-import ru.markkun.pixelfocus.ui.theme.PixelifyFontFamily
 
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
@@ -38,18 +36,15 @@ fun AmbientSoundBar(
     onChangeVolume: (Double) -> Unit,
     modifier: Modifier = Modifier,
 ) {
-    val isGlass = rememberIsGlassStyle()
     val g = LocalGlassColors.current
-    val c = LocalPixelColors.current
-    val font = if (isGlass) GlassFontFamily else PixelifyFontFamily
-    val shape = RoundedCornerShape(if (isGlass) 16.dp else 0.dp)
+    val shape = RoundedCornerShape(16.dp)
 
     Column(
         modifier = modifier
             .fillMaxWidth()
             .clip(shape)
-            .background(if (isGlass) g.insetBg else c.bgAlt, shape)
-            .border(if (isGlass) 1.dp else 2.dp, if (isGlass) g.borderBottom else c.border, shape)
+            .background(g.insetBg, shape)
+            .border(1.dp, g.borderBottom, shape)
             .padding(horizontal = 12.dp, vertical = 10.dp),
         verticalArrangement = Arrangement.spacedBy(6.dp),
     ) {
@@ -60,19 +55,15 @@ fun AmbientSoundBar(
         ) {
             Text(
                 text = "Фоновый звук",
-                color = if (isGlass) g.textMuted else c.textMuted,
-                fontFamily = font,
+                color = g.textMuted,
+                fontFamily = GlassFontFamily,
                 fontWeight = FontWeight.SemiBold,
                 fontSize = 12.sp,
             )
             Text(
                 text = if (sound == "off") "Выкл" else "${(volume * 100).roundToInt()}%",
-                color = if (sound == "off") {
-                    if (isGlass) g.textMuted else c.textMuted
-                } else {
-                    if (isGlass) g.accent else c.accent
-                },
-                fontFamily = font,
+                color = if (sound == "off") g.textMuted else g.accent,
+                fontFamily = GlassFontFamily,
                 fontWeight = FontWeight.Bold,
                 fontSize = 12.sp,
             )
@@ -85,27 +76,17 @@ fun AmbientSoundBar(
             val options = listOf("off" to "Выкл") + AmbientAudioPlayer.SOUND_OPTIONS
             for ((id, label) in options) {
                 val selected = sound == id
-                val chipShape = RoundedCornerShape(if (isGlass) 10.dp else 0.dp)
+                val chipShape = RoundedCornerShape(10.dp)
                 Box(
                     modifier = Modifier
                         .clip(chipShape)
                         .background(
-                            color = when {
-                                selected && isGlass -> g.accent.copy(alpha = 0.22f)
-                                selected -> c.headerBg
-                                isGlass -> g.panelTop.copy(alpha = 0.6f)
-                                else -> c.surface
-                            },
+                            color = if (selected) g.accent.copy(alpha = 0.22f) else g.panelTop.copy(alpha = 0.6f),
                             shape = chipShape,
                         )
                         .border(
-                            width = if (isGlass) 1.dp else 2.dp,
-                            color = when {
-                                selected && isGlass -> g.accent
-                                selected -> c.accent
-                                isGlass -> g.borderBottom
-                                else -> c.border
-                            },
+                            width = 1.dp,
+                            color = if (selected) g.accent else g.borderBottom,
                             shape = chipShape,
                         )
                         .clickable { onSelectSound(id) }
@@ -113,12 +94,8 @@ fun AmbientSoundBar(
                 ) {
                     Text(
                         text = label,
-                        color = if (selected) {
-                            if (isGlass) g.text else c.text
-                        } else {
-                            if (isGlass) g.textMuted else c.textMuted
-                        },
-                        fontFamily = font,
+                        color = if (selected) g.text else g.textMuted,
+                        fontFamily = GlassFontFamily,
                         fontWeight = FontWeight.SemiBold,
                         fontSize = 12.sp,
                     )
@@ -131,9 +108,9 @@ fun AmbientSoundBar(
                 value = volume.toFloat().coerceIn(0f, 1f),
                 onValueChange = { onChangeVolume(it.toDouble()) },
                 colors = SliderDefaults.colors(
-                    thumbColor = if (isGlass) g.accent else c.accent,
-                    activeTrackColor = if (isGlass) g.accent else c.accent,
-                    inactiveTrackColor = if (isGlass) g.ringTrack else c.surface,
+                    thumbColor = g.accent,
+                    activeTrackColor = g.accent,
+                    inactiveTrackColor = g.ringTrack,
                 ),
             )
         }

@@ -81,7 +81,7 @@ describe('PixelFocus sync server integration', () => {
       connectedClients: number;
     };
     expect(health.ok).toBe(true);
-    expect(APP_VERSION).toBe('0.5.2');
+    expect(APP_VERSION).toBe('0.6.0');
     expect(health.version).toBe(APP_VERSION);
 
     // 2. Protected state endpoint rejects missing or wrong token
@@ -239,7 +239,7 @@ describe('PixelFocus sync server integration', () => {
     ws.close();
   });
 
-  it('hydrates legacy v0.2.2 store.json without mascot and syncs mascot mutations persistently', async () => {
+  it('hydrates legacy v0.5.x store.json with mascot & interfaceStyle cleanly without losing user data', async () => {
     const storeFile = makeTempStorePath();
     cleanupDirs.push(path.resolve(path.dirname(storeFile), '../..'));
     fs.mkdirSync(path.dirname(storeFile), { recursive: true });
@@ -248,20 +248,72 @@ describe('PixelFocus sync server integration', () => {
       JSON.stringify(
         {
           activeSession: null,
-          modes: [],
-          sessions: [],
-          distractionEvents: [],
+          modes: [
+            {
+              id: 'm-legacy',
+              name: 'Физика',
+              icon: 'flask',
+              defaultTimerKind: 'timer',
+              defaultDurationMinutes: 45,
+              order: 0,
+              createdAt: '2026-12-14T10:00:00.000Z',
+              updatedAt: '2026-12-14T10:00:00.000Z',
+            },
+          ],
+          sessions: [
+            {
+              id: 's-legacy',
+              modeId: 'm-legacy',
+              modeName: 'Физика',
+              modeIcon: 'flask',
+              timerKind: 'timer',
+              targetDurationSec: 2700,
+              elapsedSec: 2700,
+              status: 'completed',
+              startedAt: '2026-12-14T10:00:00.000Z',
+              endedAt: '2026-12-14T10:45:00.000Z',
+              resistedDistractions: 1,
+              snoozedDistractions: 0,
+              hadBrokenDistraction: false,
+              note: 'Задачи по оптике',
+            },
+          ],
+          distractionEvents: [
+            {
+              id: 'ev-legacy',
+              sessionId: 's-legacy',
+              ruleId: 'rule-telegram',
+              ruleLabel: 'Telegram',
+              processName: 'Telegram.exe',
+              windowTitle: 'Telegram',
+              action: 'resisted',
+              occurredAt: '2026-12-14T10:15:00.000Z',
+            },
+          ],
           settings: {
             themeId: 'new-year',
             colorScheme: 'light',
+            interfaceStyle: 'pixel',
+            dailyGoalMinutes: 150,
+            ambientSound: 'rain',
+            ambientVolume: 0.4,
             antiDistractionEnabled: true,
             snoozeMinutes: 5,
             minimizeOnReturn: true,
             distractionRules: [],
             updatedAt: '2026-12-14T10:00:00.000Z',
           },
-          updatedAt: '2026-12-14T10:00:00.000Z',
-          appliedMutationIds: [],
+          mascot: {
+            name: 'Искорка',
+            flameColor: 'neon',
+            accessory: 'crown',
+            treats: 4,
+            totalFeeds: 2,
+            lastFedAt: '2026-12-14T10:46:00.000Z',
+            totalXp: 120,
+          },
+          updatedAt: '2026-12-14T10:46:00.000Z',
+          appliedMutationIds: ['old-mut-1'],
         },
         null,
         2,
@@ -281,81 +333,34 @@ describe('PixelFocus sync server integration', () => {
     const baseUrl = `http://127.0.0.1:${bound.port}`;
 
     const initialRes = await fetch(`${baseUrl}/api/state`);
-    const initialState = (await initialRes.json()) as {
-      mascot: { name: string; flameColor: string; treats: number };
-      settings: {
-        interfaceStyle: string;
-        dailyGoalMinutes: number;
-        ambientSound: string;
-        ambientVolume: number;
-      };
+    const initialState = (await initialRes.json()) as Record<string, unknown> & {
+      modes: Array<{ id: string; name: string }>;
+      sessions: Array<{ id: string; note?: string }>;
+      distractionEvents: Array<{ id: string }>;
+      settings: Record<string, unknown>;
     };
-    expect(initialState.mascot.name).toBe('Искорка');
-    expect(initialState.mascot.flameColor).toBe('classic');
-    expect(initialState.mascot.treats).toBe(0);
-    expect(initialState.settings.interfaceStyle).toBe('glass');
-    expect(initialState.settings.dailyGoalMinutes).toBe(120);
-    expect(initialState.settings.ambientSound).toBe('off');
-    expect(initialState.settings.ambientVolume).toBe(0.35);
+    expect('mascot' in initialState).toBe(false);
+    expect('interfaceStyle' in initialState.settings).toBe(false);
+    expect(initialState.modes).toHaveLength(1);
+    expect(initialState.modes[0]?.name).toBe('Физика');
+    expect(initialState.sessions).toHaveLength(1);
+    expect(initialState.sessions[0]?.note).toBe('Задачи по оптике');
+    expect(initialState.distractionEvents).toHaveLength(1);
+    expect(initialState.settings.dailyGoalMinutes).toBe(150);
+    expect(initialState.settings.ambientSound).toBe('rain');
+    expect(initialState.settings.ambientVolume).toBe(0.4);
 
-    const mutations: SyncMutation[] = [
+    // Legacy client sending mascot:feed alongside valid settings:update does not crash
+    const mutations = [
       {
-        id: 'ms-1',
-        timestamp: '2026-12-15T10:00:00.000Z',
-        clientId: 'pc-1',
-        type: 'session:start',
-        payload: {
-          session: {
-            id: 'sess-ms-1',
-            modeId: 'm1',
-            modeName: 'Код',
-            modeIcon: 'code',
-            timerKind: 'timer',
-            targetDurationSec: 900,
-            status: 'running',
-            startedAt: '2026-12-15T10:00:00.000Z',
-            lastResumedAt: '2026-12-15T10:00:00.000Z',
-            accumulatedElapsedSec: 0,
-            resistedDistractions: 0,
-            snoozedDistractions: 0,
-          },
-        },
-      },
-      {
-        id: 'ms-2',
-        timestamp: '2026-12-15T10:15:00.000Z',
-        clientId: 'pc-1',
-        type: 'session:finish',
-        payload: {
-          sessionId: 'sess-ms-1',
-          endedAt: '2026-12-15T10:15:00.000Z',
-          elapsedSec: 900,
-          status: 'completed',
-        },
-      },
-      {
-        id: 'ms-3',
-        timestamp: '2026-12-15T10:16:00.000Z',
-        clientId: 'pc-1',
-        type: 'mascot:rename',
-        payload: { name: 'Феникс' },
-      },
-      {
-        id: 'ms-4',
-        timestamp: '2026-12-15T10:17:00.000Z',
-        clientId: 'pc-1',
-        type: 'mascot:customize',
-        payload: { accessory: 'scarf' },
-      },
-      {
-        id: 'ms-5',
+        id: 'ms-legacy-feed',
         timestamp: '2026-12-15T10:18:00.000Z',
-        clientId: 'pc-1',
+        clientId: 'pc-old',
         type: 'mascot:feed',
         payload: { fedAt: '2026-12-15T10:18:00.000Z' },
       },
       {
-        id: 'ms-6',
+        id: 'ms-settings-1',
         timestamp: '2026-12-15T10:19:00.000Z',
         clientId: 'pc-1',
         type: 'settings:update',
@@ -376,28 +381,22 @@ describe('PixelFocus sync server integration', () => {
     });
     expect(syncRes.status).toBe(200);
     const syncData = (await syncRes.json()) as {
-      state: {
-        settings: {
-          themeId: string;
-          dailyGoalMinutes: number;
-          ambientSound: string;
-          ambientVolume: number;
-        };
-        mascot: {
-          name: string;
-          accessory: string;
-          treats: number;
-          totalFeeds: number;
-        };
+      appliedIds: string[];
+      state: Record<string, unknown> & {
+        settings: Record<string, unknown>;
       };
     };
-    expect(syncData.state.mascot.name).toBe('Феникс');
-    expect(syncData.state.mascot.accessory).toBe('scarf');
-    expect(syncData.state.mascot.treats).toBe(0);
-    expect(syncData.state.mascot.totalFeeds).toBe(1);
+    expect(syncData.appliedIds).toEqual(['ms-settings-1']);
+    expect('mascot' in syncData.state).toBe(false);
     expect(syncData.state.settings.themeId).toBe('midnight-aurora');
     expect(syncData.state.settings.dailyGoalMinutes).toBe(180);
     expect(syncData.state.settings.ambientSound).toBe('fireplace');
     expect(syncData.state.settings.ambientVolume).toBe(0.5);
+
+    const persistedRaw = JSON.parse(fs.readFileSync(storeFile, 'utf8')) as Record<string, unknown> & {
+      settings: Record<string, unknown>;
+    };
+    expect('mascot' in persistedRaw).toBe(false);
+    expect('interfaceStyle' in persistedRaw.settings).toBe(false);
   });
 });

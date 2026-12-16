@@ -10,6 +10,7 @@ import ru.markkun.pixelfocus.data.ActiveSession
 import ru.markkun.pixelfocus.data.DistractionEvent
 import ru.markkun.pixelfocus.data.FocusMode
 import ru.markkun.pixelfocus.data.StateReducer
+import ru.markkun.pixelfocus.data.SyncMutation
 import ru.markkun.pixelfocus.data.SyncMutationFactory
 import ru.markkun.pixelfocus.data.createInitialSyncState
 
@@ -107,97 +108,37 @@ class StateReducerTest {
     }
 
     @Test
-    fun `awards treats and XP, enforces unlocks, and feeds idempotently`() {
-        var state = createInitialSyncState("2026-12-15T10:00:00Z")
+    fun `ignores unknown legacy mascot mutations safely without altering state`() {
+        val state = createInitialSyncState("2026-12-15T10:00:00Z")
 
-        val s1 = ActiveSession(
-            id = "sess-1",
-            modeId = "m1",
-            modeName = "Физика",
-            modeIcon = "flask",
-            timerKind = "timer",
-            targetDurationSec = 300,
-            status = "running",
-            startedAt = "2026-12-15T10:00:00Z",
-            lastResumedAt = "2026-12-15T10:00:00Z",
-            accumulatedElapsedSec = 0,
-            resistedDistractions = 0,
-            snoozedDistractions = 0,
+        val legacyRename = SyncMutation(
+            id = "legacy-ren-1",
+            timestamp = "2026-12-15T12:10:00Z",
+            clientId = "a1",
+            type = "mascot:rename",
+            payload = kotlinx.serialization.json.buildJsonObject {
+                put("name", kotlinx.serialization.json.JsonPrimitive("Уголёк"))
+            },
         )
-        state = StateReducer.applyMutations(
-            state,
-            listOf(
-                SyncMutationFactory.sessionStart("m1", "2026-12-15T10:00:00Z", "a1", s1),
-                SyncMutationFactory.sessionFinish("m2", "2026-12-15T10:02:00Z", "a1", "sess-1", "2026-12-15T10:02:00Z", 120, "completed_early"),
-            ),
-        ).first
-        assertEquals(1, state.mascot.treats)
-        assertEquals(14, state.mascot.totalXp)
-
-        val s2 = s1.copy(id = "sess-2", targetDurationSec = 2700, startedAt = "2026-12-15T11:00:00Z")
-        state = StateReducer.applyMutations(
-            state,
-            listOf(
-                SyncMutationFactory.sessionStart("m3", "2026-12-15T11:00:00Z", "a1", s2),
-                SyncMutationFactory.sessionFinish("m4", "2026-12-15T11:45:00Z", "a1", "sess-2", "2026-12-15T11:45:00Z", 2700, "completed"),
-            ),
-        ).first
-        assertEquals(3, state.mascot.treats)
-
-        val resistBatch = (0 until 5).map { i ->
-            SyncMutationFactory.distractionLog(
-                id = "res-$i",
-                timestamp = "2026-12-15T12:0$i:00Z",
-                clientId = "a1",
-                event = DistractionEvent(
-                    id = "evt-$i",
-                    sessionId = "sess-2",
-                    ruleId = "r1",
-                    ruleLabel = "Telegram",
-                    processName = "org.telegram.messenger",
-                    windowTitle = "Telegram",
-                    action = "resisted",
-                    occurredAt = "2026-12-15T12:0$i:00Z",
-                ),
-            )
-        }
-        state = StateReducer.applyMutations(state, resistBatch).first
-        assertEquals(4, state.mascot.treats)
-
-        val feedMut = SyncMutationFactory.mascotFeed("feed-1", "2026-12-15T12:12:00Z", "a1", "2026-12-15T12:12:00Z")
-        state = StateReducer.applyMutations(
-            state,
-            listOf(
-                SyncMutationFactory.mascotRename("ren-1", "2026-12-15T12:10:00Z", "a1", "  Уголёк  "),
-                SyncMutationFactory.mascotCustomize("cust-1", "2026-12-15T12:11:00Z", "a1", flameColor = "solar", accessory = "glasses"),
-                feedMut,
-            ),
-        ).first
-        assertEquals("Уголёк", state.mascot.name)
-        assertEquals("glasses", state.mascot.accessory)
-        assertEquals("classic", state.mascot.flameColor)
-        assertEquals(3, state.mascot.treats)
-        assertEquals(1, state.mascot.totalFeeds)
-
-        // Idempotent replay of feed-1
-        val (replayedState, replayedApplied) = StateReducer.applyMutation(state, feedMut)
-        assertFalse(replayedApplied)
-        assertEquals(3, replayedState.mascot.treats)
-
-        // Zero treats guard
-        val zeroState = state.copy(mascot = state.mascot.copy(treats = 0))
-        val (afterZeroFeed, _) = StateReducer.applyMutation(
-            zeroState,
-            SyncMutationFactory.mascotFeed("feed-zero", "2026-12-15T12:13:00Z", "a1", "2026-12-15T12:13:00Z"),
+        val legacyFeed = SyncMutation(
+            id = "legacy-feed-1",
+            timestamp = "2026-12-15T12:12:00Z",
+            clientId = "a1",
+            type = "mascot:feed",
+            payload = kotlinx.serialization.json.buildJsonObject {
+                put("fedAt", kotlinx.serialization.json.JsonPrimitive("2026-12-15T12:12:00Z"))
+            },
         )
-        assertEquals(0, afterZeroFeed.mascot.treats)
-        assertEquals(1, afterZeroFeed.mascot.totalFeeds)
+
+        val (nextState, appliedIds) = StateReducer.applyMutations(state, listOf(legacyRename, legacyFeed))
+        assertTrue(appliedIds.isEmpty())
+        assertEquals(state.updatedAt, nextState.updatedAt)
+        assertEquals(state.sessions.size, nextState.sessions.size)
     }
 
     @Test
     fun `clamps daily goal & ambient settings and saves trimmed session notes`() {
         var state = createInitialSyncState("2026-12-16T10:00:00Z")
-        assertEquals("glass", state.settings.interfaceStyle)
         assertEquals(120, state.settings.dailyGoalMinutes)
         assertEquals("off", state.settings.ambientSound)
         assertEquals(0.35, state.settings.ambientVolume, 0.001)
@@ -205,12 +146,11 @@ class StateReducerTest {
         state = StateReducer.applyMutation(
             state,
             SyncMutationFactory.settingsUpdate(
-                id = "set-v050",
+                id = "set-v060",
                 timestamp = "2026-12-16T10:01:00Z",
                 clientId = "a1",
                 updatedAt = "2026-12-16T10:01:00Z",
                 themeId = "midnight-aurora",
-                interfaceStyle = "pixel",
                 dailyGoalMinutes = 999,
                 ambientSound = "rain",
                 ambientVolume = 1.6,
@@ -218,7 +158,6 @@ class StateReducerTest {
         ).first
 
         assertEquals("midnight-aurora", state.settings.themeId)
-        assertEquals("pixel", state.settings.interfaceStyle)
         assertEquals(720, state.settings.dailyGoalMinutes)
         assertEquals("rain", state.settings.ambientSound)
         assertEquals(1.0, state.settings.ambientVolume, 0.001)

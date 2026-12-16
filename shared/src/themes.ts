@@ -37,8 +37,8 @@ export interface ThemeDescriptor {
 export const THEME_REGISTRY: Record<ThemeId, ThemeDescriptor> = {
   'new-year': {
     id: 'new-year',
-    name: 'Новогодняя',
-    description: 'Уютная зимняя хижина, ёлка и мягкий падающий снег',
+    name: 'Зимняя',
+    description: 'Прохладная зимняя палитра с глубоким синим и янтарным акцентом',
     swatches: ['#e63946', '#f1faee', '#a8dadc', '#457b9d', '#1d3557'],
     tokens: {
       light: {
@@ -95,8 +95,8 @@ export const THEME_REGISTRY: Record<ThemeId, ThemeDescriptor> = {
   },
   'tropical-forest': {
     id: 'tropical-forest',
-    name: 'Тропический лес',
-    description: 'Тёплая лесная поляна, пальмы и живой огонёк костра',
+    name: 'Лесная',
+    description: 'Спокойная изумрудно-песочная палитра для длительной концентрации',
     swatches: ['#606c38', '#283618', '#fefae0', '#dda15e', '#bc6c25'],
     tokens: {
       light: {
@@ -154,7 +154,7 @@ export const THEME_REGISTRY: Record<ThemeId, ThemeDescriptor> = {
   'midnight-aurora': {
     id: 'midnight-aurora',
     name: 'Северное сияние',
-    description: 'Звёздное арктическое небо, сполохи полярного сияния и уютный огонёк',
+    description: 'Арктическая палитра с бирюзовыми и фиолетовыми оттенками',
     swatches: ['#090d1f', '#2dd4bf', '#a78bfa', '#e2f1ff', '#f59e0b'],
     tokens: {
       light: {

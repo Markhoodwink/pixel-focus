@@ -40,10 +40,21 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import ru.markkun.pixelfocus.ui.theme.GlassFontFamily
 import ru.markkun.pixelfocus.ui.theme.LocalGlassColors
-import ru.markkun.pixelfocus.ui.theme.LocalInterfaceStyle
 
-@Composable
-fun rememberIsGlassStyle(): Boolean = LocalInterfaceStyle.current != "pixel"
+enum class GlassButtonVariant {
+    PRIMARY,
+    SECONDARY,
+    NEUTRAL,
+    DANGER,
+}
+
+enum class GlassBadgeTone {
+    ACCENT,
+    SECONDARY,
+    SUCCESS,
+    WARNING,
+    NEUTRAL,
+}
 
 @Composable
 fun GlassAmbientBackdrop(
@@ -126,7 +137,7 @@ fun GlassCard(
 fun GlassButton(
     onClick: () -> Unit,
     modifier: Modifier = Modifier,
-    variant: PixelButtonVariant = PixelButtonVariant.NEUTRAL,
+    variant: GlassButtonVariant = GlassButtonVariant.NEUTRAL,
     enabled: Boolean = true,
     minHeight: Dp = 46.dp,
     content: @Composable RowScope.() -> Unit,
@@ -136,26 +147,26 @@ fun GlassButton(
     val alpha = if (enabled) 1f else 0.48f
 
     val bgBrush = when (variant) {
-        PixelButtonVariant.PRIMARY -> Brush.linearGradient(
+        GlassButtonVariant.PRIMARY -> Brush.linearGradient(
             listOf(g.ringStart.copy(alpha = alpha), g.ringEnd.copy(alpha = alpha)),
         )
-        PixelButtonVariant.SECONDARY -> SolidColor(g.secondary.copy(alpha = (if (g.isDark) 0.22f else 0.14f) * alpha))
-        PixelButtonVariant.NEUTRAL -> SolidColor(g.insetBg.copy(alpha = g.insetBg.alpha * alpha))
-        PixelButtonVariant.DANGER -> SolidColor(g.danger.copy(alpha = (if (g.isDark) 0.22f else 0.14f) * alpha))
+        GlassButtonVariant.SECONDARY -> SolidColor(g.secondary.copy(alpha = (if (g.isDark) 0.22f else 0.14f) * alpha))
+        GlassButtonVariant.NEUTRAL -> SolidColor(g.insetBg.copy(alpha = g.insetBg.alpha * alpha))
+        GlassButtonVariant.DANGER -> SolidColor(g.danger.copy(alpha = (if (g.isDark) 0.22f else 0.14f) * alpha))
     }
 
     val fg = when (variant) {
-        PixelButtonVariant.PRIMARY -> if (g.isDark) Color(0xFF090D1F) else Color.White
-        PixelButtonVariant.SECONDARY -> g.text
-        PixelButtonVariant.NEUTRAL -> g.text
-        PixelButtonVariant.DANGER -> if (g.isDark) Color(0xFFFFD6DE) else Color(0xFF9F1239)
+        GlassButtonVariant.PRIMARY -> if (g.isDark) Color(0xFF090D1F) else Color.White
+        GlassButtonVariant.SECONDARY -> g.text
+        GlassButtonVariant.NEUTRAL -> g.text
+        GlassButtonVariant.DANGER -> if (g.isDark) Color(0xFFFFD6DE) else Color(0xFF9F1239)
     }
 
     val borderColor = when (variant) {
-        PixelButtonVariant.PRIMARY -> g.borderTop.copy(alpha = 0.55f * alpha)
-        PixelButtonVariant.SECONDARY -> g.secondary.copy(alpha = 0.40f * alpha)
-        PixelButtonVariant.NEUTRAL -> g.borderBottom
-        PixelButtonVariant.DANGER -> g.danger.copy(alpha = 0.42f * alpha)
+        GlassButtonVariant.PRIMARY -> g.borderTop.copy(alpha = 0.55f * alpha)
+        GlassButtonVariant.SECONDARY -> g.secondary.copy(alpha = 0.40f * alpha)
+        GlassButtonVariant.NEUTRAL -> g.borderBottom
+        GlassButtonVariant.DANGER -> g.danger.copy(alpha = 0.42f * alpha)
     }
 
     Box(
@@ -183,32 +194,32 @@ fun GlassButton(
 fun GlassBadge(
     text: String,
     modifier: Modifier = Modifier,
-    tone: PixelBadgeTone = PixelBadgeTone.NEUTRAL,
+    tone: GlassBadgeTone = GlassBadgeTone.NEUTRAL,
 ) {
     val g = LocalGlassColors.current
     val shape = RoundedCornerShape(999.dp)
     val (bg, border, fg) = when (tone) {
-        PixelBadgeTone.ACCENT -> Triple(
+        GlassBadgeTone.ACCENT -> Triple(
             g.accent.copy(alpha = if (g.isDark) 0.20f else 0.14f),
             g.accent.copy(alpha = 0.45f),
             if (g.isDark) g.text else g.accent,
         )
-        PixelBadgeTone.SECONDARY -> Triple(
+        GlassBadgeTone.SECONDARY -> Triple(
             g.secondary.copy(alpha = if (g.isDark) 0.20f else 0.12f),
             g.secondary.copy(alpha = 0.40f),
             if (g.isDark) g.text else g.secondary,
         )
-        PixelBadgeTone.SUCCESS -> Triple(
+        GlassBadgeTone.SUCCESS -> Triple(
             g.success.copy(alpha = if (g.isDark) 0.18f else 0.14f),
             g.success.copy(alpha = 0.42f),
-            if (g.isDark) g.success else g.success,
+            g.success,
         )
-        PixelBadgeTone.WARNING -> Triple(
+        GlassBadgeTone.WARNING -> Triple(
             g.warning.copy(alpha = if (g.isDark) 0.20f else 0.14f),
             g.warning.copy(alpha = 0.42f),
             g.warning,
         )
-        PixelBadgeTone.NEUTRAL -> Triple(
+        GlassBadgeTone.NEUTRAL -> Triple(
             g.insetBg,
             g.borderBottom,
             g.textMuted,

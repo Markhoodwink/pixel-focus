@@ -3,7 +3,6 @@ import {
   computeAchievements,
   computeDailyGoalProgress,
   computeFocusStats,
-  createDefaultMascotState,
   DistractionEvent,
   FocusMode,
   FocusSession,
@@ -29,17 +28,17 @@ function makeSession(overrides: Partial<FocusSession> & { id: string }): FocusSe
 }
 
 describe('achievements, daily goal & session journal', () => {
-  it('computes all 12 achievements accurately across locked and unlocked states', () => {
+  it('computes all 12 productivity achievements accurately across locked and unlocked states', () => {
     const emptyStats = computeFocusStats([], [], [], new Date(2026, 11, 16, 12, 0, 0));
     const locked = computeAchievements({
       sessions: [],
       distractionEvents: [],
       stats: emptyStats,
-      mascot: createDefaultMascotState(),
       dailyGoalMinutes: 120,
     });
     expect(locked).toHaveLength(12);
     expect(locked.every((b) => !b.unlocked)).toBe(true);
+    expect(locked.some((b) => b.id === 'five_sessions' && b.title === 'В ритме')).toBe(true);
 
     const localIso = (day: number, hour: number) =>
       new Date(2026, 11, day, hour, 15, 0).toISOString();
@@ -77,18 +76,12 @@ describe('achievements, daily goal & session journal', () => {
       occurredAt: localIso(16, 14),
     }));
 
-    const mascot = {
-      ...createDefaultMascotState(),
-      totalFeeds: 5,
-    };
-
     const now = new Date(2026, 11, 16, 23, 30, 0);
     const stats = computeFocusStats(sessions, events, [], now);
     const unlocked = computeAchievements({
       sessions,
       distractionEvents: events,
       stats,
-      mascot,
       dailyGoalMinutes: 120,
     });
 

@@ -2,9 +2,8 @@ import { normalizeDailyGoalMinutes } from './defaults.js';
 import { FocusStatsSummary, isCountableSession, toLocalDateKey } from './stats.js';
 import {
   DistractionEvent,
+  FocusIconId,
   FocusSession,
-  MascotState,
-  PixelIconId,
 } from './types.js';
 
 export type AchievementId =
@@ -15,7 +14,7 @@ export type AchievementId =
   | 'shield_master'
   | 'streak_3'
   | 'streak_7'
-  | 'chef'
+  | 'five_sessions'
   | 'daily_goal_hit'
   | 'night_owl'
   | 'early_bird'
@@ -25,7 +24,7 @@ export interface AchievementBadge {
   id: AchievementId;
   title: string;
   description: string;
-  icon: PixelIconId;
+  icon: FocusIconId;
   unlocked: boolean;
   progressCurrent: number;
   progressTarget: number;
@@ -35,14 +34,13 @@ export interface ComputeAchievementsParams {
   sessions: FocusSession[];
   distractionEvents: DistractionEvent[];
   stats: FocusStatsSummary;
-  mascot: MascotState;
   dailyGoalMinutes?: number;
 }
 
 export function computeAchievements(
   params: ComputeAchievementsParams,
 ): AchievementBadge[] {
-  const { sessions, stats, mascot } = params;
+  const { sessions, stats } = params;
   const goalMinutes = normalizeDailyGoalMinutes(params.dailyGoalMinutes);
   const countable = sessions.filter(isCountableSession);
 
@@ -87,15 +85,14 @@ export function computeAchievements(
   const totalSessions = stats.totalCompletedSessions;
   const resisted = stats.discipline.resistedCount;
   const bestStreak = stats.bestStreakDays;
-  const totalFeeds = Math.max(0, mascot.totalFeeds);
   const totalMinutes = Math.floor(stats.allTimeSec / 60);
 
   return [
     {
       id: 'first_spark',
-      title: 'Первая искра',
+      title: 'Первый фокус',
       description: 'Завершите первую сессию фокуса от 1 минуты',
-      icon: 'flame',
+      icon: 'target',
       unlocked: totalSessions >= 1,
       progressCurrent: Math.min(1, totalSessions),
       progressTarget: 1,
@@ -138,7 +135,7 @@ export function computeAchievements(
     },
     {
       id: 'streak_3',
-      title: 'Разгораемся',
+      title: 'Серия 3 дня',
       description: 'Удерживайте серию фокуса 3 дня подряд',
       icon: 'flame',
       unlocked: bestStreak >= 3,
@@ -147,7 +144,7 @@ export function computeAchievements(
     },
     {
       id: 'streak_7',
-      title: 'Неделя огня',
+      title: 'Неделя фокуса',
       description: 'Удерживайте серию фокуса 7 дней подряд',
       icon: 'star',
       unlocked: bestStreak >= 7,
@@ -155,12 +152,12 @@ export function computeAchievements(
       progressTarget: 7,
     },
     {
-      id: 'chef',
-      title: 'Шеф-повар',
-      description: 'Покормите Искорку зефирками 5 раз',
-      icon: 'flask',
-      unlocked: totalFeeds >= 5,
-      progressCurrent: Math.min(5, totalFeeds),
+      id: 'five_sessions',
+      title: 'В ритме',
+      description: 'Завершите 5 фокус-сессий длительностью от 1 минуты',
+      icon: 'book',
+      unlocked: totalSessions >= 5,
+      progressCurrent: Math.min(5, totalSessions),
       progressTarget: 5,
     },
     {

@@ -1,11 +1,10 @@
-export const APP_VERSION = '0.5.2';
+export const APP_VERSION = '0.6.0';
 
 export type ThemeId = 'new-year' | 'tropical-forest' | 'midnight-aurora';
 export type ColorScheme = 'light' | 'dark';
-export type InterfaceStyle = 'glass' | 'pixel';
 export type AmbientSoundId = 'off' | 'fireplace' | 'rain' | 'wind' | 'brown_noise';
 
-export type PixelIconId =
+export type FocusIconId =
   | 'book'
   | 'code'
   | 'lightning'
@@ -24,7 +23,7 @@ export type TimerKind = 'timer' | 'stopwatch';
 export interface FocusMode {
   id: string;
   name: string;
-  icon: PixelIconId;
+  icon: FocusIconId;
   defaultTimerKind: TimerKind;
   defaultDurationMinutes: number;
   order: number;
@@ -38,7 +37,7 @@ export interface ActiveSession {
   id: string;
   modeId: string;
   modeName: string;
-  modeIcon: PixelIconId;
+  modeIcon: FocusIconId;
   timerKind: TimerKind;
   targetDurationSec: number | null;
   status: ActiveSessionStatus;
@@ -59,7 +58,7 @@ export interface FocusSession {
   id: string;
   modeId: string;
   modeName: string;
-  modeIcon: PixelIconId;
+  modeIcon: FocusIconId;
   timerKind: TimerKind;
   targetDurationSec: number | null;
   elapsedSec: number;
@@ -95,40 +94,9 @@ export interface DistractionEvent {
   occurredAt: string;
 }
 
-export type MascotFlameColor = 'classic' | 'ice' | 'emerald' | 'neon' | 'solar';
-
-export type MascotAccessory =
-  | 'none'
-  | 'glasses'
-  | 'headphones'
-  | 'scarf'
-  | 'crown'
-  | 'helmet';
-
-export type MascotStageId =
-  | 'spark'
-  | 'ember'
-  | 'torch'
-  | 'campfire'
-  | 'keeper'
-  | 'solar_spirit';
-
-export type MascotHeatTierId = 'warmup' | 'steady' | 'hyperfocus';
-
-export interface MascotState {
-  name: string;
-  flameColor: MascotFlameColor;
-  accessory: MascotAccessory;
-  treats: number;
-  totalFeeds: number;
-  lastFedAt: string | null;
-  totalXp: number;
-}
-
 export interface SyncedSettings {
   themeId: ThemeId;
   colorScheme: ColorScheme;
-  interfaceStyle: InterfaceStyle;
   dailyGoalMinutes: number;
   ambientSound: AmbientSoundId;
   ambientVolume: number;
@@ -154,7 +122,6 @@ export interface PublicSyncState {
   sessions: FocusSession[];
   distractionEvents: DistractionEvent[];
   settings: SyncedSettings;
-  mascot: MascotState;
   updatedAt: string;
 }
 
@@ -178,7 +145,7 @@ export type SyncMutation =
       payload: {
         id: string;
         name: string;
-        icon: PixelIconId;
+        icon: FocusIconId;
         defaultTimerKind: TimerKind;
         defaultDurationMinutes: number;
       };
@@ -252,27 +219,6 @@ export type SyncMutation =
       clientId: string;
       type: 'settings:update';
       payload: Partial<Omit<SyncedSettings, 'updatedAt'>> & { updatedAt: string };
-    }
-  | {
-      id: string;
-      timestamp: string;
-      clientId: string;
-      type: 'mascot:rename';
-      payload: { name: string };
-    }
-  | {
-      id: string;
-      timestamp: string;
-      clientId: string;
-      type: 'mascot:customize';
-      payload: { flameColor?: MascotFlameColor; accessory?: MascotAccessory };
-    }
-  | {
-      id: string;
-      timestamp: string;
-      clientId: string;
-      type: 'mascot:feed';
-      payload: { fedAt: string };
     };
 
 export type WsClientMessage =

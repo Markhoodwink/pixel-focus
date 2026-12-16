@@ -2,12 +2,8 @@ import {
   AmbientSoundId,
   ColorScheme,
   DistractionRule,
-  InterfaceStyle,
+  FocusIconId,
   LocalDesktopConfig,
-  MascotAccessory,
-  MascotFlameColor,
-  MascotState,
-  PixelIconId,
   SyncedSettings,
   SyncState,
   ThemeId,
@@ -28,10 +24,6 @@ const VALID_AMBIENT_SOUNDS = new Set<AmbientSoundId>([
   'wind',
   'brown_noise',
 ]);
-
-export function normalizeInterfaceStyle(value?: unknown): InterfaceStyle {
-  return value === 'pixel' ? 'pixel' : 'glass';
-}
 
 export function normalizeThemeId(value?: unknown): ThemeId {
   return typeof value === 'string' && VALID_THEMES.has(value as ThemeId)
@@ -75,77 +67,9 @@ export function normalizeSessionNote(value?: unknown): string | undefined {
   return trimmed.length > 0 ? trimmed : undefined;
 }
 
-export const DEFAULT_MASCOT_NAME = 'Искорка';
-
-const VALID_FLAME_COLORS = new Set<MascotFlameColor>([
-  'classic',
-  'ice',
-  'emerald',
-  'neon',
-  'solar',
-]);
-
-const VALID_ACCESSORIES = new Set<MascotAccessory>([
-  'none',
-  'glasses',
-  'headphones',
-  'scarf',
-  'crown',
-  'helmet',
-]);
-
-export function createDefaultMascotState(): MascotState {
-  return {
-    name: DEFAULT_MASCOT_NAME,
-    flameColor: 'classic',
-    accessory: 'none',
-    treats: 0,
-    totalFeeds: 0,
-    lastFedAt: null,
-    totalXp: 0,
-  };
-}
-
-function toNonNegativeInt(value: unknown, fallback = 0): number {
-  if (typeof value !== 'number' || !Number.isFinite(value)) {
-    return fallback;
-  }
-  return Math.max(0, Math.floor(value));
-}
-
-export function normalizeMascotState(raw?: Partial<MascotState> | null): MascotState {
-  const defaults = createDefaultMascotState();
-  if (!raw || typeof raw !== 'object') {
-    return defaults;
-  }
-
-  const trimmedName = typeof raw.name === 'string' ? raw.name.trim().slice(0, 24) : '';
-  const flameColor =
-    typeof raw.flameColor === 'string' &&
-    VALID_FLAME_COLORS.has(raw.flameColor as MascotFlameColor)
-      ? (raw.flameColor as MascotFlameColor)
-      : defaults.flameColor;
-  const accessory =
-    typeof raw.accessory === 'string' &&
-    VALID_ACCESSORIES.has(raw.accessory as MascotAccessory)
-      ? (raw.accessory as MascotAccessory)
-      : defaults.accessory;
-
-  return {
-    name: trimmedName.length > 0 ? trimmedName : defaults.name,
-    flameColor,
-    accessory,
-    treats: toNonNegativeInt(raw.treats, defaults.treats),
-    totalFeeds: toNonNegativeInt(raw.totalFeeds, defaults.totalFeeds),
-    lastFedAt:
-      typeof raw.lastFedAt === 'string' && raw.lastFedAt.length > 0 ? raw.lastFedAt : null,
-    totalXp: toNonNegativeInt(raw.totalXp, defaults.totalXp),
-  };
-}
-
 export const DEFAULT_SERVER_URL = 'https://focus.mark-kun.ru';
 
-export const PIXEL_ICON_CATALOG: ReadonlyArray<{ id: PixelIconId; label: string }> = [
+export const FOCUS_ICON_CATALOG: ReadonlyArray<{ id: FocusIconId; label: string }> = [
   { id: 'book', label: 'Книга' },
   { id: 'code', label: 'Код' },
   { id: 'lightning', label: 'Рывок' },
@@ -174,7 +98,6 @@ export function createDefaultSettings(nowIso = new Date().toISOString()): Synced
   return {
     themeId: 'new-year',
     colorScheme: 'light',
-    interfaceStyle: 'glass',
     dailyGoalMinutes: DEFAULT_DAILY_GOAL_MINUTES,
     ambientSound: DEFAULT_AMBIENT_SOUND,
     ambientVolume: DEFAULT_AMBIENT_VOLUME,
@@ -197,7 +120,6 @@ export function normalizeSyncedSettings(
   return {
     themeId: normalizeThemeId(raw.themeId),
     colorScheme: normalizeColorScheme(raw.colorScheme),
-    interfaceStyle: normalizeInterfaceStyle(raw.interfaceStyle),
     dailyGoalMinutes: normalizeDailyGoalMinutes(raw.dailyGoalMinutes),
     ambientSound: normalizeAmbientSound(raw.ambientSound),
     ambientVolume: normalizeAmbientVolume(raw.ambientVolume),
@@ -230,7 +152,6 @@ export function createInitialSyncState(nowIso = new Date().toISOString()): SyncS
     sessions: [],
     distractionEvents: [],
     settings: createDefaultSettings(nowIso),
-    mascot: createDefaultMascotState(),
     updatedAt: nowIso,
     appliedMutationIds: [],
   };
