@@ -144,13 +144,13 @@ export const FocusView: React.FC<FocusViewProps> = ({
     const isPaused = activeSession?.status === 'paused';
 
     return (
-      <div className="flex flex-1 flex-col gap-4">
+      <div className="flex flex-col gap-4">
         {/* 12-column Flagship Bento Grid */}
-        <div className="grid flex-1 grid-cols-1 items-stretch gap-4 min-[820px]:grid-cols-12">
+        <div className="grid grid-cols-1 items-start gap-4 min-[820px]:grid-cols-12">
           {/* Left Hero Column (7 cols): Primary Luminous Timer */}
           <PixelCard
             active={isFocusing}
-            className="flex flex-col justify-between overflow-hidden min-[820px]:col-span-7"
+            className="flex flex-col overflow-hidden min-[820px]:col-span-7"
           >
             <div className="pixel-card-header flex flex-wrap items-center justify-between gap-2 px-5 py-3">
               {activeSession ? (
@@ -175,7 +175,7 @@ export const FocusView: React.FC<FocusViewProps> = ({
               )}
             </div>
 
-            <div className="flex flex-1 flex-col justify-between gap-3.5 p-4 sm:p-5">
+            <div className="flex flex-col gap-3.5 p-4 sm:p-5">
               <GlassCircularTimer
                 clockText={formatClock(clockSec)}
                 progress={timerProgress}

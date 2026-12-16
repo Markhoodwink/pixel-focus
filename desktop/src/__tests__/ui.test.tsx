@@ -1,8 +1,9 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { cleanup, fireEvent, render, screen } from '@testing-library/react';
+import { act, cleanup, fireEvent, render, screen } from '@testing-library/react';
 import { App } from '../App';
 import { drawPixelFlame } from '../components/mascot/flameSprites';
 import { drawSmoothFlame } from '../components/mascot/smoothFlameRenderer';
+import { SmoothNewYearScene } from '../components/scenes/SmoothNewYearScene';
 
 function createMockSnapshot(treats = 0) {
   return {
@@ -154,7 +155,7 @@ describe('PixelFocus Desktop UI', () => {
     expect(screen.getByText('История сессий')).toBeTruthy();
   });
 
-  it('switches to SettingsView, displays v0.5.1, watcher status, light/dark, aurora theme, & style toggles', () => {
+  it('switches to SettingsView, displays v0.5.2, watcher status, light/dark, aurora theme, & style toggles', () => {
     window.location.hash = '#/main';
     render(<App />);
 
@@ -167,7 +168,7 @@ describe('PixelFocus Desktop UI', () => {
     expect(document.documentElement.dataset.scheme).toBe('light');
 
     fireEvent.click(screen.getByRole('button', { name: 'Настройки' }));
-    expect(screen.getByText('v0.5.1')).toBeTruthy();
+    expect(screen.getByText('v0.5.2')).toBeTruthy();
     expect(screen.getByText('Стиль интерфейса')).toBeTruthy();
     expect(screen.getByText('Статус наблюдателя:')).toBeTruthy();
     expect(screen.getByText('Ожидание фокуса')).toBeTruthy();
@@ -176,7 +177,7 @@ describe('PixelFocus Desktop UI', () => {
       screen.getByText(/Режим разработки: автозапуск с Windows активируется автоматически/),
     ).toBeTruthy();
     expect(
-      screen.getByText(/Версия 0\.5\.1 \(2026-12-16\) — Надёжный автодеплой на VPS/),
+      screen.getByText(/Версия 0\.5\.2 \(2026-12-16\)/),
     ).toBeTruthy();
 
     fireEvent.click(screen.getByRole('button', { name: /Северное сияние/i }));
@@ -464,5 +465,127 @@ describe('PixelFocus Desktop UI', () => {
     const minBrowserBtn = screen.getByRole('button', { name: 'Свернуть браузер' });
     fireEvent.click(minBrowserBtn);
     expect(resolveMock).toHaveBeenCalledWith('resisted', 'minimize');
+  });
+
+  it('keeps smooth scene canvas height strictly bounded under repeated ResizeObserver callbacks', () => {
+    const mockGrad = { addColorStop: vi.fn() };
+    const mockCtx = {
+      fillStyle: '',
+      strokeStyle: '',
+      lineWidth: 1,
+      lineCap: 'round',
+      lineJoin: 'round',
+      globalAlpha: 1,
+      shadowColor: '',
+      shadowBlur: 0,
+      save: vi.fn(),
+      restore: vi.fn(),
+      translate: vi.fn(),
+      scale: vi.fn(),
+      beginPath: vi.fn(),
+      closePath: vi.fn(),
+      moveTo: vi.fn(),
+      lineTo: vi.fn(),
+      bezierCurveTo: vi.fn(),
+      quadraticCurveTo: vi.fn(),
+      arc: vi.fn(),
+      ellipse: vi.fn(),
+      rect: vi.fn(),
+      fill: vi.fn(),
+      stroke: vi.fn(),
+      fillRect: vi.fn(),
+      strokeRect: vi.fn(),
+      createRadialGradient: vi.fn(() => mockGrad),
+      createLinearGradient: vi.fn(() => mockGrad),
+    } as unknown as CanvasRenderingContext2D;
+
+    const getContextSpy = vi
+      .spyOn(HTMLCanvasElement.prototype, 'getContext')
+      .mockReturnValue(mockCtx);
+
+    const origDpr = window.devicePixelRatio;
+    Object.defineProperty(window, 'devicePixelRatio', {
+      configurable: true,
+      value: 2,
+    });
+
+    let capturedCb: ResizeObserverCallback | null = null;
+    const origResizeObserver = globalThis.ResizeObserver;
+    class MockResizeObserver {
+      constructor(cb: ResizeObserverCallback) {
+        capturedCb = cb;
+      }
+      observe = vi.fn();
+      unobserve = vi.fn();
+      disconnect = vi.fn();
+    }
+    globalThis.ResizeObserver = MockResizeObserver as unknown as typeof ResizeObserver;
+
+    try {
+      const { container } = render(
+        <SmoothNewYearScene colorScheme="dark" isActive={false} />,
+      );
+      const canvas = container.querySelector('canvas') as HTMLCanvasElement;
+      const wrapper = canvas.parentElement as HTMLDivElement;
+
+      expect(canvas.className).toContain('absolute');
+      expect(canvas.className).toContain('inset-0');
+      expect(canvas.className).toContain('block');
+      expect(canvas.className).toContain('h-full');
+      expect(canvas.className).toContain('w-full');
+      expect(wrapper.style.height).toBe('210px');
+
+      let currentHeight = 210;
+      Object.defineProperty(wrapper, 'clientWidth', { configurable: true, get: () => 440 });
+      Object.defineProperty(wrapper, 'clientHeight', { configurable: true, get: () => currentHeight });
+      wrapper.getBoundingClientRect = () =>
+        ({
+          width: 440,
+          height: currentHeight,
+          top: 0,
+          left: 0,
+          bottom: currentHeight,
+          right: 440,
+          x: 0,
+          y: 0,
+          toJSON: () => ({}),
+        }) as DOMRect;
+
+      expect(capturedCb).not.toBeNull();
+      const invokeObserver = (h: number) => {
+        currentHeight = h;
+        act(() => {
+          capturedCb?.([], {} as ResizeObserver);
+        });
+      };
+
+      invokeObserver(210);
+      const callsAfter210 = getContextSpy.mock.calls.length;
+      expect(canvas.height).toBe(210 * 2);
+      expect(wrapper.style.height).toBe('210px');
+
+      // Identical dimension callbacks must not reallocate canvas
+      invokeObserver(210);
+      expect(getContextSpy.mock.calls.length).toBe(callsAfter210);
+
+      // Even if a buggy caller reports huge heights, canvas height is strictly clamped <= 320 * dpr
+      invokeObserver(420);
+      expect(canvas.height).toBe(320 * 2);
+      expect(wrapper.style.height).toBe('210px');
+
+      invokeObserver(900);
+      expect(canvas.height).toBe(320 * 2);
+      expect(wrapper.style.height).toBe('210px');
+
+      invokeObserver(2000);
+      expect(canvas.height).toBe(320 * 2);
+      expect(wrapper.style.height).toBe('210px');
+    } finally {
+      globalThis.ResizeObserver = origResizeObserver;
+      Object.defineProperty(window, 'devicePixelRatio', {
+        configurable: true,
+        value: origDpr,
+      });
+    }
   });
 });

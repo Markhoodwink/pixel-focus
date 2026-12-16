@@ -68,15 +68,28 @@ fun MascotPanel(
                 val palette = FlamePalettes.forColor(mascot.flameColor)
                 Box(
                     modifier = Modifier
-                        .size(84.dp)
+                        .size(86.dp)
                         .clip(CircleShape)
                         .background(
                             Brush.radialGradient(
-                                listOf(Color(palette.showcaseTint), g.portraitBase),
+                                listOf(
+                                    Color(palette.showcaseTint),
+                                    Color(0xFF1A1530),
+                                    Color(0xFF0D1124),
+                                ),
                             ),
                             CircleShape,
                         )
-                        .border(1.dp, g.borderTop, CircleShape)
+                        .border(
+                            1.5.dp,
+                            Brush.linearGradient(
+                                listOf(
+                                    Color(palette.mid).copy(alpha = 0.72f),
+                                    g.borderTop,
+                                ),
+                            ),
+                            CircleShape,
+                        )
                         .clickable(onClick = onPoke),
                     contentAlignment = Alignment.Center,
                 ) {
@@ -162,7 +175,11 @@ fun MascotPanel(
                                 modifier = Modifier
                                     .fillMaxWidth(fraction)
                                     .fillMaxHeight()
-                                    .background(if (isGlass) g.accent else c.accent),
+                                    .background(
+                                        Brush.horizontalGradient(
+                                            if (isGlass) listOf(g.ringStart, g.ringEnd) else listOf(c.accent, c.accent),
+                                        ),
+                                    ),
                             )
                         }
                     }

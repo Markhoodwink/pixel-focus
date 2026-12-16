@@ -41,7 +41,13 @@ export const PixelScene: React.FC<PixelSceneProps> = ({
         : '50%';
 
   return (
-    <div className="relative">
+    <div
+      className={
+        embedded
+          ? 'relative h-full w-full overflow-hidden'
+          : 'relative w-full overflow-hidden'
+      }
+    >
       <SceneComponent
         colorScheme={colorScheme}
         interfaceStyle={interfaceStyle}

@@ -185,7 +185,7 @@ export const PopoverView: React.FC<PopoverViewProps> = ({ controller }) => {
               boxShadow: 'inset 0 1px 0 var(--pf-glass-specular)',
             }}
           >
-            <div className="h-[88px]">
+            <div className="relative h-[112px] min-h-[112px] max-h-[112px] overflow-hidden">
               <PixelScene
                 themeId={settings.themeId}
                 colorScheme={settings.colorScheme}

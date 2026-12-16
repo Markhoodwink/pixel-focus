@@ -191,15 +191,15 @@ fun StatsScreen(uiState: MainUiState) {
             ) {
                 Text(
                     text = "Календарь активности (12 недель)",
-                    color = c.text,
-                    fontFamily = PixelifyFontFamily,
+                    color = if (isGlass) g.text else c.text,
+                    fontFamily = font,
                     fontWeight = FontWeight.Bold,
                     fontSize = 16.sp,
                 )
                 Text(
                     text = "${stats.totalCompletedSessions} сессий",
-                    color = c.textMuted,
-                    fontFamily = PixelifyFontFamily,
+                    color = if (isGlass) g.textMuted else c.textMuted,
+                    fontFamily = font,
                     fontSize = 13.sp,
                 )
             }
@@ -216,20 +216,49 @@ fun StatsScreen(uiState: MainUiState) {
                         verticalArrangement = Arrangement.spacedBy(4.dp),
                     ) {
                         for (day in week) {
-                            val cellColor = when (day.level) {
-                                1 -> c.heatmap1
-                                2 -> c.heatmap2
-                                3 -> c.heatmap3
-                                4 -> c.heatmap4
-                                else -> c.heatmap0
+                            if (isGlass) {
+                                val cellColor = when (day.level) {
+                                    1 -> g.accent.copy(alpha = 0.26f)
+                                    2 -> g.accent.copy(alpha = 0.50f)
+                                    3 -> g.accent.copy(alpha = 0.76f)
+                                    4 -> g.accent
+                                    else -> g.insetBg
+                                }
+                                val cellShape = RoundedCornerShape(4.dp)
+                                Box(
+                                    modifier = Modifier
+                                        .fillMaxWidth()
+                                        .height(14.dp)
+                                        .clip(cellShape)
+                                        .background(cellColor, cellShape)
+                                        .then(
+                                            if (day.level == 0) {
+                                                Modifier.border(
+                                                    0.5.dp,
+                                                    g.borderBottom.copy(alpha = 0.28f),
+                                                    cellShape,
+                                                )
+                                            } else {
+                                                Modifier
+                                            },
+                                        ),
+                                )
+                            } else {
+                                val cellColor = when (day.level) {
+                                    1 -> c.heatmap1
+                                    2 -> c.heatmap2
+                                    3 -> c.heatmap3
+                                    4 -> c.heatmap4
+                                    else -> c.heatmap0
+                                }
+                                Box(
+                                    modifier = Modifier
+                                        .fillMaxWidth()
+                                        .height(14.dp)
+                                        .background(cellColor)
+                                        .border(1.dp, c.border),
+                                )
                             }
-                            Box(
-                                modifier = Modifier
-                                    .fillMaxWidth()
-                                    .height(14.dp)
-                                    .background(cellColor)
-                                    .border(1.dp, c.border),
-                            )
                         }
                     }
                 }
@@ -240,8 +269,8 @@ fun StatsScreen(uiState: MainUiState) {
         PixelCard(alt = true) {
             Text(
                 text = "Последние 14 дней",
-                color = c.text,
-                fontFamily = PixelifyFontFamily,
+                color = if (isGlass) g.text else c.text,
+                fontFamily = font,
                 fontWeight = FontWeight.Bold,
                 fontSize = 16.sp,
             )
@@ -270,19 +299,35 @@ fun StatsScreen(uiState: MainUiState) {
                                 .weight(1f),
                             contentAlignment = Alignment.BottomCenter,
                         ) {
-                            Box(
-                                modifier = Modifier
-                                    .fillMaxWidth()
-                                    .fillMaxHeight(if (point.totalSec > 0) fraction else 0.06f)
-                                    .background(if (point.totalSec > 0) c.accent else c.heatmap0)
-                                    .border(1.dp, c.border),
-                            )
+                            if (isGlass) {
+                                val barShape = RoundedCornerShape(topStart = 6.dp, topEnd = 6.dp)
+                                val barBrush = if (point.totalSec > 0) {
+                                    Brush.verticalGradient(listOf(g.ringStart, g.ringEnd))
+                                } else {
+                                    Brush.verticalGradient(listOf(g.insetBg, g.insetBg))
+                                }
+                                Box(
+                                    modifier = Modifier
+                                        .fillMaxWidth()
+                                        .fillMaxHeight(if (point.totalSec > 0) fraction else 0.06f)
+                                        .clip(barShape)
+                                        .background(barBrush, barShape),
+                                )
+                            } else {
+                                Box(
+                                    modifier = Modifier
+                                        .fillMaxWidth()
+                                        .fillMaxHeight(if (point.totalSec > 0) fraction else 0.06f)
+                                        .background(if (point.totalSec > 0) c.accent else c.heatmap0)
+                                        .border(1.dp, c.border),
+                                )
+                            }
                         }
                         Spacer(Modifier.height(4.dp))
                         Text(
                             text = point.label,
-                            color = c.textMuted,
-                            fontFamily = PixelifyFontFamily,
+                            color = if (isGlass) g.textMuted else c.textMuted,
+                            fontFamily = font,
                             fontSize = 10.sp,
                         )
                     }
@@ -299,8 +344,8 @@ fun StatsScreen(uiState: MainUiState) {
             ) {
                 Text(
                     text = "Дисциплина и анти-отвлечения",
-                    color = c.text,
-                    fontFamily = PixelifyFontFamily,
+                    color = if (isGlass) g.text else c.text,
+                    fontFamily = font,
                     fontWeight = FontWeight.Bold,
                     fontSize = 16.sp,
                 )
@@ -314,9 +359,9 @@ fun StatsScreen(uiState: MainUiState) {
                 modifier = Modifier.fillMaxWidth(),
                 horizontalArrangement = Arrangement.spacedBy(8.dp),
             ) {
-                DisciplineTile("Отбито", stats.discipline.resistedCount, c.success, Modifier.weight(1f))
-                DisciplineTile("Отложено", stats.discipline.snoozedCount, c.warning, Modifier.weight(1f))
-                DisciplineTile("Сорвано", stats.discipline.brokenCount, c.danger, Modifier.weight(1f))
+                DisciplineTile("Отбито", stats.discipline.resistedCount, if (isGlass) g.success else c.success, Modifier.weight(1f))
+                DisciplineTile("Отложено", stats.discipline.snoozedCount, if (isGlass) g.warning else c.warning, Modifier.weight(1f))
+                DisciplineTile("Сорвано", stats.discipline.brokenCount, if (isGlass) g.danger else c.danger, Modifier.weight(1f))
             }
         }
 

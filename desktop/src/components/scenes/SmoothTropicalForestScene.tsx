@@ -1,6 +1,11 @@
-import React, { useEffect, useRef, useState } from 'react';
+import React, { useEffect, useRef } from 'react';
 import { drawSmoothFlame } from '../mascot/smoothFlameRenderer';
 import { SceneMascotConfig, SceneProps } from './sceneTypes';
+import {
+  SCENE_HEIGHT_COMPACT,
+  SCENE_HEIGHT_MAIN,
+  useSceneCanvasSize,
+} from './useSceneCanvasSize';
 
 interface SmoothFirefly {
   x: number;
@@ -69,9 +74,7 @@ export const SmoothTropicalForestScene: React.FC<SceneProps> = ({
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
   const mascotRef = useRef<SceneMascotConfig | undefined>(mascot);
   const jumpRef = useRef(0);
-  const [size, setSize] = useState<{ width: number; height: number }>(() =>
-    compact ? { width: 320, height: 116 } : { width: 440, height: 216 },
-  );
+  const size = useSceneCanvasSize(containerRef, compact);
 
   useEffect(() => {
     mascotRef.current = mascot;
@@ -82,24 +85,6 @@ export const SmoothTropicalForestScene: React.FC<SceneProps> = ({
       jumpRef.current = 4;
     }
   }, [mascot?.pokeTick]);
-
-  useEffect(() => {
-    const el = containerRef.current;
-    if (!el || typeof ResizeObserver === 'undefined') return;
-    const updateSize = () => {
-      const rect = el.getBoundingClientRect();
-      if (rect.width > 40 && rect.height > 40) {
-        setSize({
-          width: Math.round(rect.width),
-          height: Math.round(rect.height),
-        });
-      }
-    };
-    updateSize();
-    const ro = new ResizeObserver(updateSize);
-    ro.observe(el);
-    return () => ro.disconnect();
-  }, []);
 
   useEffect(() => {
     const canvas = canvasRef.current;
@@ -416,15 +401,30 @@ export const SmoothTropicalForestScene: React.FC<SceneProps> = ({
     };
   }, [colorScheme, isActive, compact, size]);
 
+  const fixedHeightPx = compact ? SCENE_HEIGHT_COMPACT : SCENE_HEIGHT_MAIN;
+  const containerStyle: React.CSSProperties = embedded
+    ? {
+        position: 'relative',
+        width: '100%',
+        height: '100%',
+        minHeight: 0,
+        maxHeight: '100%',
+        overflow: 'hidden',
+      }
+    : {
+        position: 'relative',
+        width: '100%',
+        height: `${fixedHeightPx}px`,
+        minHeight: `${fixedHeightPx}px`,
+        maxHeight: `${fixedHeightPx}px`,
+        overflow: 'hidden',
+      };
+
   const canvasNode = (
-    <div ref={containerRef} className={embedded ? 'h-full w-full' : 'w-full'}>
+    <div ref={containerRef} style={containerStyle}>
       <canvas
         ref={canvasRef}
-        className={
-          embedded
-            ? 'block h-full w-full'
-            : `block w-full ${compact ? 'h-[110px]' : 'h-[196px] sm:h-[220px]'}`
-        }
+        className="absolute inset-0 block h-full w-full"
         aria-label="Сцена: Тропический лес"
       />
     </div>

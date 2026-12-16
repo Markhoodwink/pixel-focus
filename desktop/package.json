@@ -1,6 +1,6 @@
 {
   "name": "@pixel-focus/desktop",
-  "version": "0.5.1",
+  "version": "0.5.2",
   "author": "Markhoodwink",
   "description": "PixelFocus — настольное приложение трекинга фокуса с пиксельным треем и защитой от отвлечений",
   "main": "dist-electron/main.cjs",

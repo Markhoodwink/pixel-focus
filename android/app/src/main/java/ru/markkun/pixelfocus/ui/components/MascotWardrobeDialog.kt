@@ -113,10 +113,25 @@ fun MascotWardrobeDialog(
                                 .size(88.dp)
                                 .clip(CircleShape)
                                 .background(
-                                    Brush.radialGradient(listOf(Color(palette.showcaseTint), g.portraitBase)),
+                                    Brush.radialGradient(
+                                        listOf(
+                                            Color(palette.showcaseTint),
+                                            Color(0xFF1A1530),
+                                            Color(0xFF0D1124),
+                                        ),
+                                    ),
                                     CircleShape,
                                 )
-                                .border(1.dp, g.borderTop, CircleShape),
+                                .border(
+                                    1.5.dp,
+                                    Brush.linearGradient(
+                                        listOf(
+                                            Color(palette.mid).copy(alpha = 0.72f),
+                                            g.borderTop,
+                                        ),
+                                    ),
+                                    CircleShape,
+                                ),
                             contentAlignment = Alignment.Center,
                         ) {
                             SmoothFlameCanvas(
@@ -179,8 +194,8 @@ fun MascotWardrobeDialog(
                 Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
                     Text(
                         text = "Имя маскота",
-                        color = c.text,
-                        fontFamily = PixelifyFontFamily,
+                        color = if (isGlass) g.text else c.text,
+                        fontFamily = font,
                         fontWeight = FontWeight.Bold,
                         fontSize = 15.sp,
                     )
@@ -205,13 +220,13 @@ fun MascotWardrobeDialog(
                         variant = PixelButtonVariant.PRIMARY,
                         modifier = Modifier.fillMaxWidth(),
                     ) {
-                        Text("Сохранить имя", fontFamily = PixelifyFontFamily, fontWeight = FontWeight.Bold)
+                        Text("Сохранить имя", fontFamily = font, fontWeight = FontWeight.Bold)
                     }
                     if (savedNotice) {
                         Text(
                             text = "Имя обновлено!",
-                            color = c.success,
-                            fontFamily = PixelifyFontFamily,
+                            color = if (isGlass) g.success else c.success,
+                            fontFamily = font,
                             fontWeight = FontWeight.Bold,
                             fontSize = 13.sp,
                         )
@@ -222,8 +237,8 @@ fun MascotWardrobeDialog(
                 Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
                     Text(
                         text = "Цвет пламени",
-                        color = c.text,
-                        fontFamily = PixelifyFontFamily,
+                        color = if (isGlass) g.text else c.text,
+                        fontFamily = font,
                         fontWeight = FontWeight.Bold,
                         fontSize = 15.sp,
                     )
@@ -231,6 +246,7 @@ fun MascotWardrobeDialog(
                         val unlocked = progress.unlocks.colors[item.id] == true
                         val selected = mascot.flameColor == item.id
                         val itemShape = RoundedCornerShape(if (isGlass) 14.dp else 0.dp)
+                        val swatchShape = if (isGlass) CircleShape else RoundedCornerShape(0.dp)
                         Column(
                             modifier = Modifier
                                 .fillMaxWidth()
@@ -265,8 +281,12 @@ fun MascotWardrobeDialog(
                             ) {
                                 Text(
                                     text = item.label,
-                                    color = if (unlocked) c.text else c.textMuted,
-                                    fontFamily = PixelifyFontFamily,
+                                    color = if (unlocked) {
+                                        if (isGlass) g.text else c.text
+                                    } else {
+                                        if (isGlass) g.textMuted else c.textMuted
+                                    },
+                                    fontFamily = font,
                                     fontWeight = FontWeight.Bold,
                                     fontSize = 14.sp,
                                 )
@@ -275,8 +295,9 @@ fun MascotWardrobeDialog(
                                         Box(
                                             modifier = Modifier
                                                 .size(14.dp)
-                                                .background(Color(hex))
-                                                .border(1.dp, c.border),
+                                                .clip(swatchShape)
+                                                .background(Color(hex), swatchShape)
+                                                .border(1.dp, if (isGlass) g.borderBottom else c.border, swatchShape),
                                         )
                                     }
                                 }
@@ -288,8 +309,8 @@ fun MascotWardrobeDialog(
                                     unlocked -> "Открыт"
                                     else -> "Открывается: ${item.requirement}"
                                 },
-                                color = c.textMuted,
-                                fontFamily = PixelifyFontFamily,
+                                color = if (isGlass) g.textMuted else c.textMuted,
+                                fontFamily = font,
                                 fontSize = 12.sp,
                             )
                         }
@@ -300,8 +321,8 @@ fun MascotWardrobeDialog(
                 Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
                     Text(
                         text = "Аксессуары",
-                        color = c.text,
-                        fontFamily = PixelifyFontFamily,
+                        color = if (isGlass) g.text else c.text,
+                        fontFamily = font,
                         fontWeight = FontWeight.Bold,
                         fontSize = 15.sp,
                     )
@@ -343,8 +364,12 @@ fun MascotWardrobeDialog(
                             ) {
                                 Text(
                                     text = item.label,
-                                    color = if (unlocked) c.text else c.textMuted,
-                                    fontFamily = PixelifyFontFamily,
+                                    color = if (unlocked) {
+                                        if (isGlass) g.text else c.text
+                                    } else {
+                                        if (isGlass) g.textMuted else c.textMuted
+                                    },
+                                    fontFamily = font,
                                     fontWeight = FontWeight.Bold,
                                     fontSize = 14.sp,
                                 )
@@ -355,8 +380,8 @@ fun MascotWardrobeDialog(
                             Spacer(Modifier.height(3.dp))
                             Text(
                                 text = if (unlocked) "Доступно" else "Открывается: ${item.requirement}",
-                                color = c.textMuted,
-                                fontFamily = PixelifyFontFamily,
+                                color = if (isGlass) g.textMuted else c.textMuted,
+                                fontFamily = font,
                                 fontSize = 12.sp,
                             )
                         }
@@ -367,8 +392,8 @@ fun MascotWardrobeDialog(
                 Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
                     Text(
                         text = "Ступени эволюции",
-                        color = c.text,
-                        fontFamily = PixelifyFontFamily,
+                        color = if (isGlass) g.text else c.text,
+                        fontFamily = font,
                         fontWeight = FontWeight.Bold,
                         fontSize = 15.sp,
                     )

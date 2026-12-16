@@ -16,6 +16,7 @@ import androidx.compose.foundation.layout.defaultMinSize
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.rememberScrollState
@@ -36,6 +37,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
@@ -323,16 +325,16 @@ fun SettingsScreen(
         PixelCard(alt = true) {
             Text(
                 text = "Анти-отвлечение и разрешения",
-                color = c.text,
-                fontFamily = PixelifyFontFamily,
+                color = if (isGlass) g.text else c.text,
+                fontFamily = font,
                 fontWeight = FontWeight.Bold,
                 fontSize = 18.sp,
             )
             Spacer(Modifier.height(4.dp))
             Text(
                 text = "Чтобы шторка вовремя останавливала отвлечения во время фокуса, выдайте системе 3 разрешения:",
-                color = c.textMuted,
-                fontFamily = PixelifyFontFamily,
+                color = if (isGlass) g.textMuted else c.textMuted,
+                fontFamily = font,
                 fontSize = 14.sp,
             )
             Spacer(Modifier.height(8.dp))
@@ -353,8 +355,8 @@ fun SettingsScreen(
             ) {
                 Text(
                     text = "Отсрочка «Ещё N мин»",
-                    color = c.text,
-                    fontFamily = PixelifyFontFamily,
+                    color = if (isGlass) g.text else c.text,
+                    fontFamily = font,
                     fontWeight = FontWeight.Bold,
                     fontSize = 15.sp,
                 )
@@ -366,12 +368,12 @@ fun SettingsScreen(
                         onClick = { onSetSnoozeMinutes(maxOf(1, settings.snoozeMinutes - 1)) },
                         variant = PixelButtonVariant.NEUTRAL,
                     ) {
-                        Text("−", fontFamily = PixelifyFontFamily, fontWeight = FontWeight.Bold)
+                        Text("−", fontFamily = font, fontWeight = FontWeight.Bold)
                     }
                     Text(
                         text = "${settings.snoozeMinutes} мин",
-                        color = c.text,
-                        fontFamily = PixelifyFontFamily,
+                        color = if (isGlass) g.text else c.text,
+                        fontFamily = font,
                         fontWeight = FontWeight.Bold,
                         fontSize = 15.sp,
                     )
@@ -379,7 +381,7 @@ fun SettingsScreen(
                         onClick = { onSetSnoozeMinutes(minOf(60, settings.snoozeMinutes + 1)) },
                         variant = PixelButtonVariant.NEUTRAL,
                     ) {
-                        Text("+", fontFamily = PixelifyFontFamily, fontWeight = FontWeight.Bold)
+                        Text("+", fontFamily = font, fontWeight = FontWeight.Bold)
                     }
                 }
             }
@@ -428,8 +430,8 @@ fun SettingsScreen(
             ) {
                 Text(
                     text = "Выбор приложений для ограничения",
-                    color = c.text,
-                    fontFamily = PixelifyFontFamily,
+                    color = if (isGlass) g.text else c.text,
+                    fontFamily = font,
                     fontWeight = FontWeight.Bold,
                     fontSize = 17.sp,
                     modifier = Modifier.weight(1f),
@@ -442,8 +444,8 @@ fun SettingsScreen(
             Spacer(Modifier.height(4.dp))
             Text(
                 text = "Отметьте приложения, при открытии которых появится шторка. Частые отвлечения подсвечены сверху.",
-                color = c.textMuted,
-                fontFamily = PixelifyFontFamily,
+                color = if (isGlass) g.textMuted else c.textMuted,
+                fontFamily = font,
                 fontSize = 14.sp,
             )
             Spacer(Modifier.height(8.dp))
@@ -460,28 +462,43 @@ fun SettingsScreen(
             if (visibleApps.isEmpty()) {
                 Text(
                     text = "Приложения не найдены.",
-                    color = c.textMuted,
-                    fontFamily = PixelifyFontFamily,
+                    color = if (isGlass) g.textMuted else c.textMuted,
+                    fontFamily = font,
                     fontSize = 14.sp,
                 )
             } else {
                 for (app in visibleApps) {
                     val checked = blockedSet.contains(app.packageName)
+                    val rowShape = RoundedCornerShape(if (isGlass) 16.dp else 0.dp)
                     Row(
                         modifier = Modifier
                             .fillMaxWidth()
                             .padding(vertical = 3.dp)
                             .defaultMinSize(minHeight = 48.dp)
+                            .clip(rowShape)
                             .background(
-                                when {
+                                color = when {
+                                    isGlass && checked -> g.accent.copy(alpha = 0.16f)
+                                    isGlass && app.isCommonDistractor -> g.panelTop.copy(alpha = 0.74f)
+                                    isGlass -> g.insetBg
                                     checked -> c.headerBg
                                     app.isCommonDistractor -> c.surfaceHover
                                     else -> c.surface
                                 },
+                                shape = rowShape,
                             )
-                            .border(2.dp, if (checked) c.accent else c.border)
+                            .border(
+                                width = if (isGlass) 1.dp else 2.dp,
+                                color = when {
+                                    isGlass && checked -> g.accent.copy(alpha = 0.55f)
+                                    isGlass -> g.borderBottom
+                                    checked -> c.accent
+                                    else -> c.border
+                                },
+                                shape = rowShape,
+                            )
                             .clickable { onToggleBlockedPackage(app.packageName) }
-                            .padding(horizontal = 10.dp, vertical = 8.dp),
+                            .padding(horizontal = 12.dp, vertical = 8.dp),
                         horizontalArrangement = Arrangement.SpaceBetween,
                         verticalAlignment = Alignment.CenterVertically,
                     ) {
@@ -492,9 +509,9 @@ fun SettingsScreen(
                             ) {
                                 Text(
                                     text = app.label,
-                                    color = c.text,
-                                    fontFamily = PixelifyFontFamily,
-                                    fontWeight = FontWeight.Bold,
+                                    color = if (isGlass) g.text else c.text,
+                                    fontFamily = font,
+                                    fontWeight = if (isGlass) FontWeight.SemiBold else FontWeight.Bold,
                                     fontSize = 15.sp,
                                 )
                                 if (app.isCommonDistractor) {
@@ -503,26 +520,47 @@ fun SettingsScreen(
                             }
                             Text(
                                 text = app.packageName,
-                                color = c.textMuted,
-                                fontFamily = PixelifyFontFamily,
+                                color = if (isGlass) g.textMuted else c.textMuted,
+                                fontFamily = font,
                                 fontSize = 12.sp,
                             )
                         }
 
-                        Box(
-                            modifier = Modifier
-                                .size(24.dp)
-                                .background(if (checked) c.accent else c.bgAlt)
-                                .border(2.dp, c.border),
-                            contentAlignment = Alignment.Center,
-                        ) {
-                            if (checked) {
-                                Text(
-                                    text = "✓",
-                                    color = c.accentText,
-                                    fontWeight = FontWeight.Bold,
-                                    fontSize = 14.sp,
+                        if (isGlass) {
+                            val trackShape = RoundedCornerShape(999.dp)
+                            Box(
+                                modifier = Modifier
+                                    .size(width = 44.dp, height = 24.dp)
+                                    .clip(trackShape)
+                                    .background(if (checked) g.accent else g.insetBg, trackShape)
+                                    .border(1.dp, if (checked) g.accent else g.borderBottom, trackShape)
+                                    .padding(2.dp),
+                                contentAlignment = Alignment.CenterStart,
+                            ) {
+                                Box(
+                                    modifier = Modifier
+                                        .offset(x = if (checked) 20.dp else 0.dp)
+                                        .size(18.dp)
+                                        .clip(CircleShape)
+                                        .background(Color.White, CircleShape),
                                 )
+                            }
+                        } else {
+                            Box(
+                                modifier = Modifier
+                                    .size(24.dp)
+                                    .background(if (checked) c.accent else c.bgAlt)
+                                    .border(2.dp, c.border),
+                                contentAlignment = Alignment.Center,
+                            ) {
+                                if (checked) {
+                                    Text(
+                                        text = "✓",
+                                        color = c.accentText,
+                                        fontWeight = FontWeight.Bold,
+                                        fontSize = 14.sp,
+                                    )
+                                }
                             }
                         }
                     }
@@ -540,15 +578,15 @@ fun SettingsScreen(
                 Column(modifier = Modifier.weight(1f)) {
                     Text(
                         text = "Синхронизация с сервером",
-                        color = c.text,
-                        fontFamily = PixelifyFontFamily,
+                        color = if (isGlass) g.text else c.text,
+                        fontFamily = font,
                         fontWeight = FontWeight.Bold,
                         fontSize = 18.sp,
                     )
                     Text(
                         text = "В очереди: ${uiState.pendingCount}",
-                        color = c.textMuted,
-                        fontFamily = PixelifyFontFamily,
+                        color = if (isGlass) g.textMuted else c.textMuted,
+                        fontFamily = font,
                         fontSize = 14.sp,
                     )
                 }
@@ -565,9 +603,9 @@ fun SettingsScreen(
             Spacer(Modifier.height(10.dp))
             Text(
                 text = "Адрес сервера",
-                color = c.text,
-                fontFamily = PixelifyFontFamily,
-                fontWeight = FontWeight.Bold,
+                color = if (isGlass) g.text else c.text,
+                fontFamily = font,
+                fontWeight = FontWeight.SemiBold,
                 fontSize = 14.sp,
             )
             Spacer(Modifier.height(4.dp))
@@ -581,9 +619,9 @@ fun SettingsScreen(
             Spacer(Modifier.height(10.dp))
             Text(
                 text = "Токен синхронизации (SYNC_TOKEN)",
-                color = c.text,
-                fontFamily = PixelifyFontFamily,
-                fontWeight = FontWeight.Bold,
+                color = if (isGlass) g.text else c.text,
+                fontFamily = font,
+                fontWeight = FontWeight.SemiBold,
                 fontSize = 14.sp,
             )
             Spacer(Modifier.height(4.dp))
@@ -598,9 +636,9 @@ fun SettingsScreen(
                 Spacer(Modifier.height(6.dp))
                 Text(
                     text = uiState.syncStatus.error,
-                    color = c.warning,
-                    fontFamily = PixelifyFontFamily,
-                    fontWeight = FontWeight.Bold,
+                    color = if (isGlass) g.warning else c.warning,
+                    fontFamily = font,
+                    fontWeight = FontWeight.SemiBold,
                     fontSize = 14.sp,
                 )
             }
@@ -609,9 +647,13 @@ fun SettingsScreen(
                 Spacer(Modifier.height(6.dp))
                 Text(
                     text = syncFeedback ?: "",
-                    color = if (syncFeedbackIsError) c.danger else c.success,
-                    fontFamily = PixelifyFontFamily,
-                    fontWeight = FontWeight.Bold,
+                    color = if (syncFeedbackIsError) {
+                        if (isGlass) g.danger else c.danger
+                    } else {
+                        if (isGlass) g.success else c.success
+                    },
+                    fontFamily = font,
+                    fontWeight = FontWeight.SemiBold,
                     fontSize = 14.sp,
                 )
             }
@@ -630,7 +672,7 @@ fun SettingsScreen(
                     variant = PixelButtonVariant.SECONDARY,
                     modifier = Modifier.weight(1f),
                 ) {
-                    Text("Сохранить", fontFamily = PixelifyFontFamily, fontWeight = FontWeight.Bold)
+                    Text("Сохранить", fontFamily = font, fontWeight = FontWeight.Bold)
                 }
                 PixelButton(
                     onClick = {
@@ -650,7 +692,7 @@ fun SettingsScreen(
                 ) {
                     Text(
                         text = "Проверить и синхронизировать",
-                        fontFamily = PixelifyFontFamily,
+                        fontFamily = font,
                         fontWeight = FontWeight.Bold,
                         fontSize = 13.sp,
                     )
@@ -666,8 +708,8 @@ fun SettingsScreen(
             ) {
                 Text(
                     text = "PixelFocus для Android",
-                    color = c.text,
-                    fontFamily = PixelifyFontFamily,
+                    color = if (isGlass) g.text else c.text,
+                    fontFamily = font,
                     fontWeight = FontWeight.Bold,
                     fontSize = 16.sp,
                 )
@@ -685,13 +727,19 @@ private fun PermissionCard(
     buttonLabel: String,
     onAction: () -> Unit,
 ) {
+    val isGlass = rememberIsGlassStyle()
+    val g = LocalGlassColors.current
     val c = LocalPixelColors.current
+    val font = if (isGlass) GlassFontFamily else PixelifyFontFamily
+    val shape = RoundedCornerShape(if (isGlass) 16.dp else 0.dp)
+
     Column(
         modifier = Modifier
             .fillMaxWidth()
-            .background(c.surface)
-            .border(2.dp, c.border)
-            .padding(10.dp),
+            .clip(shape)
+            .background(if (isGlass) g.insetBg else c.surface, shape)
+            .border(if (isGlass) 1.dp else 2.dp, if (isGlass) g.borderBottom else c.border, shape)
+            .padding(12.dp),
     ) {
         Row(
             modifier = Modifier.fillMaxWidth(),
@@ -700,9 +748,9 @@ private fun PermissionCard(
         ) {
             Text(
                 text = title,
-                color = c.text,
-                fontFamily = PixelifyFontFamily,
-                fontWeight = FontWeight.Bold,
+                color = if (isGlass) g.text else c.text,
+                fontFamily = font,
+                fontWeight = if (isGlass) FontWeight.SemiBold else FontWeight.Bold,
                 fontSize = 15.sp,
                 modifier = Modifier.weight(1f).padding(end = 8.dp),
             )
@@ -714,8 +762,8 @@ private fun PermissionCard(
         Spacer(Modifier.height(4.dp))
         Text(
             text = description,
-            color = c.textMuted,
-            fontFamily = PixelifyFontFamily,
+            color = if (isGlass) g.textMuted else c.textMuted,
+            fontFamily = font,
             fontSize = 13.sp,
         )
         if (!granted) {
@@ -727,7 +775,7 @@ private fun PermissionCard(
             ) {
                 Text(
                     text = buttonLabel,
-                    fontFamily = PixelifyFontFamily,
+                    fontFamily = font,
                     fontWeight = FontWeight.Bold,
                     fontSize = 14.sp,
                 )

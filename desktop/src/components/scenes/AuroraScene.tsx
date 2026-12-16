@@ -167,17 +167,21 @@ export const AuroraScene: React.FC<SceneProps> = ({
       className={embedded ? 'h-full w-full overflow-hidden' : 'overflow-hidden border-2'}
       style={embedded ? undefined : { borderColor: 'var(--pf-border)' }}
     >
-      <canvas
-        ref={canvasRef}
-        className={`pixel-canvas block w-full object-cover object-center ${
+      <div
+        className={`relative w-full overflow-hidden ${
           embedded
             ? 'h-full'
             : compact
-              ? 'h-[76px]'
-              : 'h-[172px] sm:h-[204px]'
+              ? 'h-[112px] min-h-[112px] max-h-[112px]'
+              : 'h-[210px] min-h-[210px] max-h-[210px]'
         }`}
-        aria-label="Сцена: Северное сияние"
-      />
+      >
+        <canvas
+          ref={canvasRef}
+          className="pixel-canvas absolute inset-0 block h-full w-full object-cover object-center"
+          aria-label="Сцена: Северное сияние"
+        />
+      </div>
     </div>
   );
 };

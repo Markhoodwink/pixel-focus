@@ -17,6 +17,7 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -27,6 +28,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -57,6 +59,7 @@ fun ModesScreen(
     val isGlass = rememberIsGlassStyle()
     val g = LocalGlassColors.current
     val c = LocalPixelColors.current
+    val font = if (isGlass) GlassFontFamily else PixelifyFontFamily
     val modes = uiState.syncState.modes
     var showCreate by remember { mutableStateOf(false) }
     var editingMode by remember { mutableStateOf<FocusMode?>(null) }
@@ -78,14 +81,14 @@ fun ModesScreen(
                     Text(
                         text = "Мои режимы фокуса",
                         color = if (isGlass) g.text else c.text,
-                        fontFamily = if (isGlass) GlassFontFamily else PixelifyFontFamily,
+                        fontFamily = font,
                         fontWeight = FontWeight.Bold,
                         fontSize = 18.sp,
                     )
                     Text(
                         text = "Синхронизируются между ПК и телефоном в реальном времени.",
                         color = if (isGlass) g.textMuted else c.textMuted,
-                        fontFamily = if (isGlass) GlassFontFamily else PixelifyFontFamily,
+                        fontFamily = font,
                         fontSize = 14.sp,
                     )
                 }
@@ -95,7 +98,7 @@ fun ModesScreen(
                 ) {
                     Text(
                         text = "+ Создать",
-                        fontFamily = PixelifyFontFamily,
+                        fontFamily = font,
                         fontWeight = FontWeight.Bold,
                         fontSize = 14.sp,
                     )
@@ -107,16 +110,20 @@ fun ModesScreen(
             PixelCard {
                 Text(
                     text = "Режимов пока нет",
-                    color = c.text,
-                    fontFamily = PixelifyFontFamily,
+                    color = if (isGlass) g.text else c.text,
+                    fontFamily = font,
                     fontWeight = FontWeight.Bold,
                     fontSize = 17.sp,
                 )
                 Spacer(Modifier.height(6.dp))
                 Text(
-                    text = "Создайте собственный режим с пиксельной иконкой и удобной длительностью таймера.",
-                    color = c.textMuted,
-                    fontFamily = PixelifyFontFamily,
+                    text = if (isGlass) {
+                        "Создайте собственный режим с иконкой и удобной длительностью таймера."
+                    } else {
+                        "Создайте собственный режим с пиксельной иконкой и удобной длительностью таймера."
+                    },
+                    color = if (isGlass) g.textMuted else c.textMuted,
+                    fontFamily = font,
                     fontSize = 14.sp,
                 )
             }
@@ -137,8 +144,8 @@ fun ModesScreen(
                             Column {
                                 Text(
                                     text = mode.name,
-                                    color = c.text,
-                                    fontFamily = PixelifyFontFamily,
+                                    color = if (isGlass) g.text else c.text,
+                                    fontFamily = font,
                                     fontWeight = FontWeight.Bold,
                                     fontSize = 17.sp,
                                 )
@@ -148,8 +155,8 @@ fun ModesScreen(
                                     } else {
                                         "Секундомер"
                                     },
-                                    color = c.textMuted,
-                                    fontFamily = PixelifyFontFamily,
+                                    color = if (isGlass) g.textMuted else c.textMuted,
+                                    fontFamily = font,
                                     fontSize = 13.sp,
                                 )
                             }
@@ -169,14 +176,14 @@ fun ModesScreen(
                             variant = PixelButtonVariant.NEUTRAL,
                             modifier = Modifier.weight(1f),
                         ) {
-                            Text("Изменить", fontFamily = PixelifyFontFamily, fontWeight = FontWeight.Bold)
+                            Text("Изменить", fontFamily = font, fontWeight = FontWeight.Bold)
                         }
                         PixelButton(
                             onClick = { onDeleteMode(mode.id) },
                             variant = PixelButtonVariant.DANGER,
                             modifier = Modifier.weight(1f),
                         ) {
-                            Text("Удалить", fontFamily = PixelifyFontFamily, fontWeight = FontWeight.Bold)
+                            Text("Удалить", fontFamily = font, fontWeight = FontWeight.Bold)
                         }
                     }
                 }
@@ -218,7 +225,10 @@ fun ModeEditorDialog(
     onDismiss: () -> Unit,
     onSave: (String, String, String, Int) -> Unit,
 ) {
+    val isGlass = rememberIsGlassStyle()
+    val g = LocalGlassColors.current
     val c = LocalPixelColors.current
+    val font = if (isGlass) GlassFontFamily else PixelifyFontFamily
     var name by remember(initialMode) { mutableStateOf(initialMode?.name ?: "") }
     var icon by remember(initialMode) { mutableStateOf(initialMode?.icon ?: "code") }
     var timerKind by remember(initialMode) { mutableStateOf(initialMode?.defaultTimerKind ?: "timer") }
@@ -229,8 +239,8 @@ fun ModeEditorDialog(
         PixelCard(modifier = Modifier.fillMaxWidth()) {
             Text(
                 text = title,
-                color = c.text,
-                fontFamily = PixelifyFontFamily,
+                color = if (isGlass) g.text else c.text,
+                fontFamily = font,
                 fontWeight = FontWeight.Bold,
                 fontSize = 19.sp,
             )
@@ -238,9 +248,9 @@ fun ModeEditorDialog(
 
             Text(
                 text = "Название режима",
-                color = c.text,
-                fontFamily = PixelifyFontFamily,
-                fontWeight = FontWeight.Bold,
+                color = if (isGlass) g.text else c.text,
+                fontFamily = font,
+                fontWeight = FontWeight.SemiBold,
                 fontSize = 14.sp,
             )
             Spacer(Modifier.height(4.dp))
@@ -255,10 +265,10 @@ fun ModeEditorDialog(
 
             Spacer(Modifier.height(10.dp))
             Text(
-                text = "Пиксельная иконка",
-                color = c.text,
-                fontFamily = PixelifyFontFamily,
-                fontWeight = FontWeight.Bold,
+                text = if (isGlass) "Иконка режима" else "Пиксельная иконка",
+                color = if (isGlass) g.text else c.text,
+                fontFamily = font,
+                fontWeight = FontWeight.SemiBold,
                 fontSize = 14.sp,
             )
             Spacer(Modifier.height(6.dp))
@@ -268,11 +278,30 @@ fun ModeEditorDialog(
             ) {
                 for (opt in PIXEL_ICON_CATALOG) {
                     val selected = icon == opt.id
+                    val iconShape = RoundedCornerShape(if (isGlass) 14.dp else 0.dp)
                     Box(
                         modifier = Modifier
                             .size(48.dp)
-                            .background(if (selected) c.headerBg else c.bgAlt)
-                            .border(2.dp, if (selected) c.accent else c.border)
+                            .clip(iconShape)
+                            .background(
+                                color = when {
+                                    isGlass && selected -> g.accent.copy(alpha = 0.22f)
+                                    isGlass -> g.insetBg
+                                    selected -> c.headerBg
+                                    else -> c.bgAlt
+                                },
+                                shape = iconShape,
+                            )
+                            .border(
+                                width = if (isGlass) 1.dp else 2.dp,
+                                color = when {
+                                    isGlass && selected -> g.accent
+                                    isGlass -> g.borderBottom
+                                    selected -> c.accent
+                                    else -> c.border
+                                },
+                                shape = iconShape,
+                            )
                             .clickable { icon = opt.id },
                         contentAlignment = Alignment.Center,
                     ) {
@@ -291,14 +320,14 @@ fun ModeEditorDialog(
                     variant = if (timerKind == "timer") PixelButtonVariant.SECONDARY else PixelButtonVariant.NEUTRAL,
                     modifier = Modifier.weight(1f),
                 ) {
-                    Text("Таймер", fontFamily = PixelifyFontFamily, fontWeight = FontWeight.Bold)
+                    Text("Таймер", fontFamily = font, fontWeight = FontWeight.Bold)
                 }
                 PixelButton(
                     onClick = { timerKind = "stopwatch" },
                     variant = if (timerKind == "stopwatch") PixelButtonVariant.SECONDARY else PixelButtonVariant.NEUTRAL,
                     modifier = Modifier.weight(1f),
                 ) {
-                    Text("Секундомер", fontFamily = PixelifyFontFamily, fontWeight = FontWeight.Bold)
+                    Text("Секундомер", fontFamily = font, fontWeight = FontWeight.Bold)
                 }
             }
 
@@ -313,12 +342,12 @@ fun ModeEditorDialog(
                         onClick = { minutes = maxOf(5, minutes - 5) },
                         variant = PixelButtonVariant.NEUTRAL,
                     ) {
-                        Text("−5", fontFamily = PixelifyFontFamily, fontWeight = FontWeight.Bold)
+                        Text("−5", fontFamily = font, fontWeight = FontWeight.Bold)
                     }
                     Text(
                         text = "$minutes мин",
-                        color = c.text,
-                        fontFamily = PixelifyFontFamily,
+                        color = if (isGlass) g.text else c.text,
+                        fontFamily = font,
                         fontWeight = FontWeight.Bold,
                         fontSize = 17.sp,
                     )
@@ -326,7 +355,7 @@ fun ModeEditorDialog(
                         onClick = { minutes = minOf(480, minutes + 5) },
                         variant = PixelButtonVariant.NEUTRAL,
                     ) {
-                        Text("+5", fontFamily = PixelifyFontFamily, fontWeight = FontWeight.Bold)
+                        Text("+5", fontFamily = font, fontWeight = FontWeight.Bold)
                     }
                 }
             }
@@ -335,8 +364,8 @@ fun ModeEditorDialog(
                 Spacer(Modifier.height(6.dp))
                 Text(
                     text = error ?: "",
-                    color = c.danger,
-                    fontFamily = PixelifyFontFamily,
+                    color = if (isGlass) g.danger else c.danger,
+                    fontFamily = font,
                     fontWeight = FontWeight.Bold,
                     fontSize = 14.sp,
                 )
@@ -352,7 +381,7 @@ fun ModeEditorDialog(
                     variant = PixelButtonVariant.NEUTRAL,
                     modifier = Modifier.weight(1f),
                 ) {
-                    Text("Отмена", fontFamily = PixelifyFontFamily, fontWeight = FontWeight.Bold)
+                    Text("Отмена", fontFamily = font, fontWeight = FontWeight.Bold)
                 }
                 PixelButton(
                     onClick = {
@@ -368,7 +397,7 @@ fun ModeEditorDialog(
                 ) {
                     Text(
                         text = if (initialMode == null) "Создать" else "Сохранить",
-                        fontFamily = PixelifyFontFamily,
+                        fontFamily = font,
                         fontWeight = FontWeight.Bold,
                     )
                 }

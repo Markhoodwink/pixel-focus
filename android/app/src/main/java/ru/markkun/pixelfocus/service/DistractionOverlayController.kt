@@ -545,8 +545,8 @@ class DistractionOverlayController(private val context: Context) {
                 w / 2f,
                 h * 0.56f,
                 max(1f, w * 0.52f),
-                intArrayOf(tint, portraitBaseColor),
-                floatArrayOf(0f, 1f),
+                intArrayOf(tint, 0xFF1A1530.toInt(), portraitBaseColor),
+                floatArrayOf(0f, 0.65f, 1f),
                 Shader.TileMode.CLAMP,
             )
             canvas.drawCircle(w / 2f, h / 2f, minOf(w, h) / 2f, bgPaint)
@@ -554,8 +554,8 @@ class DistractionOverlayController(private val context: Context) {
             drawSmoothFlameOnAndroidCanvas(
                 canvas = canvas,
                 anchorX = w / 2f,
-                anchorY = h * 0.80f,
-                flameSize = minOf(w * 0.72f, h * 0.58f),
+                anchorY = h * 0.85f,
+                flameSize = minOf(w, h) * 0.96f,
                 phase = phase,
                 stageId = stageId,
                 heatTier = heatTier,

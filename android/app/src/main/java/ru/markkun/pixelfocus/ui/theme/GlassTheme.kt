@@ -1,6 +1,7 @@
 package ru.markkun.pixelfocus.ui.theme
 
 import androidx.compose.material3.Typography
+import androidx.compose.runtime.Composable
 import androidx.compose.runtime.Immutable
 import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.graphics.Color
@@ -12,12 +13,12 @@ import androidx.compose.ui.unit.sp
 val GlassFontFamily = FontFamily.SansSerif
 
 val GlassTypography = Typography(
-    titleLarge = TextStyle(fontFamily = GlassFontFamily, fontWeight = FontWeight.Bold, fontSize = 20.sp),
-    titleMedium = TextStyle(fontFamily = GlassFontFamily, fontWeight = FontWeight.SemiBold, fontSize = 17.sp),
-    bodyLarge = TextStyle(fontFamily = GlassFontFamily, fontWeight = FontWeight.Medium, fontSize = 15.sp),
-    bodyMedium = TextStyle(fontFamily = GlassFontFamily, fontWeight = FontWeight.Normal, fontSize = 14.sp),
-    bodySmall = TextStyle(fontFamily = GlassFontFamily, fontWeight = FontWeight.Normal, fontSize = 12.sp),
-    labelLarge = TextStyle(fontFamily = GlassFontFamily, fontWeight = FontWeight.SemiBold, fontSize = 14.sp),
+    titleLarge = TextStyle(fontFamily = GlassFontFamily, fontWeight = FontWeight.Bold, fontSize = 20.sp, fontFeatureSettings = "tnum"),
+    titleMedium = TextStyle(fontFamily = GlassFontFamily, fontWeight = FontWeight.SemiBold, fontSize = 17.sp, fontFeatureSettings = "tnum"),
+    bodyLarge = TextStyle(fontFamily = GlassFontFamily, fontWeight = FontWeight.Medium, fontSize = 15.sp, fontFeatureSettings = "tnum"),
+    bodyMedium = TextStyle(fontFamily = GlassFontFamily, fontWeight = FontWeight.Normal, fontSize = 14.sp, fontFeatureSettings = "tnum"),
+    bodySmall = TextStyle(fontFamily = GlassFontFamily, fontWeight = FontWeight.Normal, fontSize = 12.sp, fontFeatureSettings = "tnum"),
+    labelLarge = TextStyle(fontFamily = GlassFontFamily, fontWeight = FontWeight.SemiBold, fontSize = 14.sp, fontFeatureSettings = "tnum"),
 )
 
 @Immutable
@@ -272,3 +273,30 @@ fun resolveGlassColors(themeId: String, colorScheme: String): GlassColors {
 
 val LocalInterfaceStyle = staticCompositionLocalOf { "glass" }
 val LocalGlassColors = staticCompositionLocalOf { resolveGlassColors("new-year", "light") }
+
+@Composable
+fun appIsGlass(): Boolean = LocalInterfaceStyle.current != "pixel"
+
+@Composable
+fun appFontFamily(): FontFamily = if (appIsGlass()) GlassFontFamily else PixelifyFontFamily
+
+@Composable
+fun appTextColor(): Color = if (appIsGlass()) LocalGlassColors.current.text else LocalPixelColors.current.text
+
+@Composable
+fun appMutedTextColor(): Color = if (appIsGlass()) LocalGlassColors.current.textMuted else LocalPixelColors.current.textMuted
+
+@Composable
+fun appAccentColor(): Color = if (appIsGlass()) LocalGlassColors.current.accent else LocalPixelColors.current.accent
+
+@Composable
+fun appSuccessColor(): Color = if (appIsGlass()) LocalGlassColors.current.success else LocalPixelColors.current.success
+
+@Composable
+fun appWarningColor(): Color = if (appIsGlass()) LocalGlassColors.current.warning else LocalPixelColors.current.warning
+
+@Composable
+fun appDangerColor(): Color = if (appIsGlass()) LocalGlassColors.current.danger else LocalPixelColors.current.danger
+
+@Composable
+fun appBorderColor(): Color = if (appIsGlass()) LocalGlassColors.current.borderBottom else LocalPixelColors.current.border

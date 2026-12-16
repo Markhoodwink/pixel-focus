@@ -59,14 +59,17 @@ export const MascotGlassShowcase: React.FC<MascotGlassShowcaseProps> = ({
     onPoke,
   };
 
+  const terrariumHeightPx = compact ? 156 : 210;
+
   return (
-    <PixelCard active={isFocusing} className="flex flex-1 flex-col gap-3 p-3.5 sm:p-4">
+    <PixelCard active={isFocusing} className="flex flex-col gap-3 p-3.5 sm:p-4">
       {/* Framed Living Glass Terrarium */}
       <div
-        className={`relative overflow-hidden rounded-2xl border ${
-          compact ? 'h-[156px]' : 'min-h-[196px] flex-1'
-        }`}
+        className="relative overflow-hidden rounded-2xl border"
         style={{
+          height: `${terrariumHeightPx}px`,
+          minHeight: `${terrariumHeightPx}px`,
+          maxHeight: `${terrariumHeightPx}px`,
           borderColor: isFocusing ? 'rgba(255, 158, 0, 0.34)' : 'var(--pf-glass-border)',
           boxShadow:
             'inset 0 1px 0 rgba(255, 255, 255, 0.22), inset 0 -18px 28px rgba(0, 0, 0, 0.28)',
