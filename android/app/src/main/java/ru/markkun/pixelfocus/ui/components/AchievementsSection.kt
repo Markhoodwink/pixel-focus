@@ -77,7 +77,28 @@ fun AchievementsSection(
 }
 
 @Composable
-private fun AchievementTile(
+fun AchievementPairRow(
+    pair: List<AchievementBadge>,
+    modifier: Modifier = Modifier,
+) {
+    Row(
+        modifier = modifier.fillMaxWidth(),
+        horizontalArrangement = Arrangement.spacedBy(8.dp),
+    ) {
+        for (badge in pair) {
+            AchievementTile(
+                badge = badge,
+                modifier = Modifier.weight(1f),
+            )
+        }
+        if (pair.size == 1) {
+            Spacer(Modifier.weight(1f))
+        }
+    }
+}
+
+@Composable
+fun AchievementTile(
     badge: AchievementBadge,
     modifier: Modifier = Modifier,
 ) {

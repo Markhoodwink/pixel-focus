@@ -1,8 +1,19 @@
-export const APP_VERSION = '0.6.0';
+export const APP_VERSION = '0.7.0';
 
 export type ThemeId = 'new-year' | 'tropical-forest' | 'midnight-aurora';
 export type ColorScheme = 'light' | 'dark';
-export type AmbientSoundId = 'off' | 'fireplace' | 'rain' | 'wind' | 'brown_noise';
+export type BuiltInAmbientSoundId = 'off' | 'fireplace' | 'rain' | 'wind' | 'brown_noise';
+export type CustomAmbientSoundId = `custom:${string}`;
+export type AmbientSoundId = BuiltInAmbientSoundId | CustomAmbientSoundId;
+
+export interface CustomSoundTrack {
+  id: string;
+  name: string;
+  fileName: string;
+  mimeType: string;
+  sizeBytes: number;
+  createdAt: string;
+}
 
 export type FocusIconId =
   | 'book'
@@ -121,6 +132,7 @@ export interface PublicSyncState {
   modes: FocusMode[];
   sessions: FocusSession[];
   distractionEvents: DistractionEvent[];
+  customSounds: CustomSoundTrack[];
   settings: SyncedSettings;
   updatedAt: string;
 }
@@ -219,6 +231,27 @@ export type SyncMutation =
       clientId: string;
       type: 'settings:update';
       payload: Partial<Omit<SyncedSettings, 'updatedAt'>> & { updatedAt: string };
+    }
+  | {
+      id: string;
+      timestamp: string;
+      clientId: string;
+      type: 'sound:add';
+      payload: { sound: CustomSoundTrack };
+    }
+  | {
+      id: string;
+      timestamp: string;
+      clientId: string;
+      type: 'sound:rename';
+      payload: { id: string; name: string };
+    }
+  | {
+      id: string;
+      timestamp: string;
+      clientId: string;
+      type: 'sound:delete';
+      payload: { id: string };
     };
 
 export type WsClientMessage =

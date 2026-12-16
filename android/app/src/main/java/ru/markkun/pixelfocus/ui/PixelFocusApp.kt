@@ -72,6 +72,7 @@ private val NAV_TABS = listOf(
 @Composable
 fun PixelFocusApp(viewModel: MainViewModel = viewModel()) {
     val uiState by viewModel.uiState.collectAsStateWithLifecycle()
+    val installedApps by viewModel.installedApps.collectAsStateWithLifecycle()
     val settings = uiState.syncState.settings
     val navController = rememberNavController()
     val backStackEntry by navController.currentBackStackEntryAsState()
@@ -173,7 +174,7 @@ fun PixelFocusApp(viewModel: MainViewModel = viewModel()) {
                                     .defaultMinSize(minHeight = 52.dp)
                                     .clip(itemShape)
                                     .background(
-                                        if (selected) g.accent.copy(alpha = 0.20f) else Color.Transparent,
+                                        if (selected) g.accentContainer else Color.Transparent,
                                         itemShape,
                                     )
                                     .clickable {
@@ -227,6 +228,7 @@ fun PixelFocusApp(viewModel: MainViewModel = viewModel()) {
                             onOpenCreateMode = { showQuickCreateMode = true },
                             onSelectAmbientSound = viewModel::setAmbientSound,
                             onChangeAmbientVolume = viewModel::setAmbientVolume,
+                            onImportCustomSound = viewModel::importCustomSound,
                             onGoToStats = {
                                 navController.navigate("stats") {
                                     popUpTo(navController.graph.startDestinationId) { saveState = true }
@@ -250,11 +252,15 @@ fun PixelFocusApp(viewModel: MainViewModel = viewModel()) {
                     composable("settings") {
                         SettingsScreen(
                             uiState = uiState,
+                            installedApps = installedApps,
                             onSelectTheme = viewModel::setTheme,
                             onToggleColorScheme = viewModel::toggleColorScheme,
                             onSetDailyGoalMinutes = viewModel::setDailyGoalMinutes,
                             onSelectAmbientSound = viewModel::setAmbientSound,
                             onChangeAmbientVolume = viewModel::setAmbientVolume,
+                            onImportCustomSound = viewModel::importCustomSound,
+                            onRenameCustomSound = viewModel::renameCustomSound,
+                            onDeleteCustomSound = viewModel::deleteCustomSound,
                             onSetAntiDistraction = viewModel::setAntiDistractionEnabled,
                             onSetSnoozeMinutes = viewModel::setSnoozeMinutes,
                             onToggleBlockedPackage = viewModel::toggleBlockedPackage,

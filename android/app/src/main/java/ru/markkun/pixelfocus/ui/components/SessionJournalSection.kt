@@ -65,64 +65,73 @@ fun SessionJournalSection(
         } else {
             Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 for (item in recentSessions) {
-                    val shape = RoundedCornerShape(14.dp)
-                    val formattedTime = runCatching {
-                        Instant.parse(item.endedAt).atZone(ZoneId.systemDefault()).format(JOURNAL_DATE_FMT)
-                    }.getOrDefault("")
-                    Column(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .clip(shape)
-                            .background(g.insetBg, shape)
-                            .border(1.dp, g.borderBottom, shape)
-                            .padding(horizontal = 12.dp, vertical = 9.dp),
-                        verticalArrangement = Arrangement.spacedBy(4.dp),
-                    ) {
-                        Row(
-                            modifier = Modifier.fillMaxWidth(),
-                            horizontalArrangement = Arrangement.SpaceBetween,
-                            verticalAlignment = Alignment.CenterVertically,
-                        ) {
-                            Row(
-                                modifier = Modifier.weight(1f),
-                                horizontalArrangement = Arrangement.spacedBy(6.dp),
-                                verticalAlignment = Alignment.CenterVertically,
-                            ) {
-                                FocusIcon(id = item.modeIcon, sizeDp = 16.dp)
-                                Text(
-                                    text = item.modeName,
-                                    color = g.text,
-                                    fontFamily = GlassFontFamily,
-                                    fontWeight = FontWeight.Bold,
-                                    fontSize = 14.sp,
-                                    maxLines = 1,
-                                    overflow = TextOverflow.Ellipsis,
-                                )
-                                GlassBadge(
-                                    text = if (item.isClean) "Чисто" else "Срыв",
-                                    tone = if (item.isClean) GlassBadgeTone.SUCCESS else GlassBadgeTone.WARNING,
-                                )
-                            }
-                            Text(
-                                text = "${Formatters.formatShortDurationRu(item.elapsedSec)}${if (formattedTime.isNotEmpty()) " · $formattedTime" else ""}",
-                                color = g.textMuted,
-                                fontFamily = GlassFontFamily,
-                                fontWeight = FontWeight.SemiBold,
-                                fontSize = 11.sp,
-                            )
-                        }
-                        if (!item.note.isNullOrBlank()) {
-                            Text(
-                                text = "«${item.note}»",
-                                color = g.textMuted,
-                                fontFamily = GlassFontFamily,
-                                fontStyle = FontStyle.Italic,
-                                fontSize = 12.sp,
-                            )
-                        }
-                    }
+                    SessionJournalRow(item = item)
                 }
             }
+        }
+    }
+}
+
+@Composable
+fun SessionJournalRow(
+    item: RecentSessionItem,
+    modifier: Modifier = Modifier,
+) {
+    val g = LocalGlassColors.current
+    val shape = RoundedCornerShape(14.dp)
+    val formattedTime = runCatching {
+        Instant.parse(item.endedAt).atZone(ZoneId.systemDefault()).format(JOURNAL_DATE_FMT)
+    }.getOrDefault("")
+    Column(
+        modifier = modifier
+            .fillMaxWidth()
+            .clip(shape)
+            .background(g.insetBg, shape)
+            .border(1.dp, g.borderBottom, shape)
+            .padding(horizontal = 12.dp, vertical = 9.dp),
+        verticalArrangement = Arrangement.spacedBy(4.dp),
+    ) {
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.SpaceBetween,
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Row(
+                modifier = Modifier.weight(1f),
+                horizontalArrangement = Arrangement.spacedBy(6.dp),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                FocusIcon(id = item.modeIcon, sizeDp = 16.dp)
+                Text(
+                    text = item.modeName,
+                    color = g.text,
+                    fontFamily = GlassFontFamily,
+                    fontWeight = FontWeight.Bold,
+                    fontSize = 14.sp,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                )
+                GlassBadge(
+                    text = if (item.isClean) "Чисто" else "Срыв",
+                    tone = if (item.isClean) GlassBadgeTone.SUCCESS else GlassBadgeTone.WARNING,
+                )
+            }
+            Text(
+                text = "${Formatters.formatShortDurationRu(item.elapsedSec)}${if (formattedTime.isNotEmpty()) " · $formattedTime" else ""}",
+                color = g.textMuted,
+                fontFamily = GlassFontFamily,
+                fontWeight = FontWeight.SemiBold,
+                fontSize = 11.sp,
+            )
+        }
+        if (!item.note.isNullOrBlank()) {
+            Text(
+                text = "«${item.note}»",
+                color = g.textMuted,
+                fontFamily = GlassFontFamily,
+                fontStyle = FontStyle.Italic,
+                fontSize = 12.sp,
+            )
         }
     }
 }

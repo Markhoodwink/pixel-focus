@@ -1,6 +1,7 @@
 import crypto from 'node:crypto';
+import fs from 'node:fs';
 import path from 'node:path';
-import { app, ipcMain, Menu, Tray } from 'electron';
+import { app, BrowserWindow, dialog, ipcMain, Menu, Tray } from 'electron';
 import {
   computeActiveElapsedSec,
   computeRemainingSec,
@@ -13,15 +14,18 @@ import {
   AppSnapshot,
   DistractionResolveMode,
   IPC_CHANNELS,
+  SaveExportFileInput,
   WindowAction,
 } from './ipcChannels.js';
 import { LocalDesktopStore } from './localStore.js';
+import { DesktopSoundStore } from './soundStore.js';
 import { DesktopSyncClient } from './syncClient.js';
 import { formatTrayTooltip, getTrayIcon, TrayVisualState } from './trayIcon.js';
 import { WindowManager } from './windowManager.js';
 import { WindowsForegroundWatcher } from './windowsWatcher.js';
 
 let store: LocalDesktopStore;
+let soundStore: DesktopSoundStore;
 let syncClient: DesktopSyncClient;
 let windowManager: WindowManager;
 let watcher: WindowsForegroundWatcher;
@@ -171,11 +175,15 @@ function syncTickInterval(): void {
 
 function syncRuntimeEffects(): void {
   const state = store.getState();
+  const cfg = store.getLocalConfig();
   windowManager.setColorScheme(state.settings.colorScheme);
   distractionController.syncRuntimeState(state);
   syncTickInterval();
   updateTrayPresentation();
   rebuildTrayMenu();
+  if (soundStore && state.customSounds.length > 0) {
+    void soundStore.syncSoundsWithServer(state.customSounds, cfg.serverUrl, cfg.syncToken);
+  }
 }
 
 function dispatchLocalAndSync(mutation: SyncMutation): void {
@@ -269,6 +277,96 @@ function registerIpc(): void {
       distractionController.resolveDistraction(action, store.getState(), Date.now(), mode);
     },
   );
+
+  ipcMain.handle(IPC_CHANNELS.SOUND_IMPORT, async (event) => {
+    try {
+      const senderWin = BrowserWindow.fromWebContents(event.sender);
+      const sound = await soundStore.pickAndImportSound(senderWin);
+      if (!sound) {
+        return { sound: null, snapshot: buildSnapshot() };
+      }
+      const nowIso = new Date().toISOString();
+      dispatchLocalAndSync({
+        id: crypto.randomUUID(),
+        timestamp: nowIso,
+        clientId: store.getClientId(),
+        type: 'sound:add',
+        payload: { sound },
+      });
+      const cfg = store.getLocalConfig();
+      void soundStore.syncSoundsWithServer(
+        store.getState().customSounds,
+        cfg.serverUrl,
+        cfg.syncToken,
+      );
+      return { sound, snapshot: buildSnapshot() };
+    } catch (error) {
+      return {
+        sound: null,
+        snapshot: buildSnapshot(),
+        error: error instanceof Error ? error.message : 'Не удалось импортировать звук.',
+      };
+    }
+  });
+
+  ipcMain.handle(IPC_CHANNELS.SOUND_READ, async (_event, soundId: string) => {
+    const state = store.getState();
+    const track = state.customSounds.find((s) => s.id === soundId);
+    if (!track) return null;
+    const cfg = store.getLocalConfig();
+    return soundStore.readSoundBytes(track, cfg.serverUrl, cfg.syncToken);
+  });
+
+  ipcMain.handle(IPC_CHANNELS.SOUND_DELETE, async (_event, soundId: string) => {
+    const cfg = store.getLocalConfig();
+    const nowIso = new Date().toISOString();
+    dispatchLocalAndSync({
+      id: crypto.randomUUID(),
+      timestamp: nowIso,
+      clientId: store.getClientId(),
+      type: 'sound:delete',
+      payload: { id: soundId },
+    });
+    await soundStore.deleteSound(soundId, cfg.serverUrl, cfg.syncToken);
+    return buildSnapshot();
+  });
+
+  ipcMain.handle(IPC_CHANNELS.SOUND_RENAME, (_event, soundId: string, name: string) => {
+    const nowIso = new Date().toISOString();
+    dispatchLocalAndSync({
+      id: crypto.randomUUID(),
+      timestamp: nowIso,
+      clientId: store.getClientId(),
+      type: 'sound:rename',
+      payload: { id: soundId, name },
+    });
+    return buildSnapshot();
+  });
+
+  ipcMain.handle(
+    IPC_CHANNELS.EXPORT_SAVE_FILE,
+    async (event, input: SaveExportFileInput) => {
+      const senderWin = BrowserWindow.fromWebContents(event.sender);
+      const filters =
+        input.format === 'json'
+          ? [{ name: 'JSON-файл', extensions: ['json'] }]
+          : [{ name: 'Markdown-отчёт', extensions: ['md'] }];
+      const dialogOpts: Electron.SaveDialogOptions = {
+        title: 'Сохранить отчёт PixelFocus',
+        defaultPath: input.defaultFileName,
+        filters,
+      };
+      const result =
+        senderWin && !senderWin.isDestroyed()
+          ? await dialog.showSaveDialog(senderWin, dialogOpts)
+          : await dialog.showSaveDialog(dialogOpts);
+      if (result.canceled || !result.filePath) {
+        return { saved: false };
+      }
+      await fs.promises.writeFile(result.filePath, input.content, 'utf8');
+      return { saved: true, filePath: result.filePath };
+    },
+  );
 }
 
 const gotSingleInstanceLock = app.requestSingleInstanceLock();
@@ -282,8 +380,10 @@ if (!gotSingleInstanceLock) {
   });
 
   app.whenReady().then(() => {
-    const storePath = path.join(app.getPath('userData'), 'pixelfocus-store.json');
+    const userDataDir = app.getPath('userData');
+    const storePath = path.join(userDataDir, 'pixelfocus-store.json');
     store = new LocalDesktopStore(storePath);
+    soundStore = new DesktopSoundStore(userDataDir);
     windowManager = new WindowManager();
     windowManager.setPopoverPinned(store.getLocalConfig().popoverPinned);
     applyAutostartSetting(store.getLocalConfig().autostart);

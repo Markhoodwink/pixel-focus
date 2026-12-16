@@ -63,7 +63,7 @@ export const QuickModesCard: React.FC<QuickModesCardProps> = ({
                   color: isSelected
                     ? 'var(--pf-glass-chip-active-text)'
                     : 'var(--pf-text)',
-                  boxShadow: isSelected ? '0 0 14px rgba(255, 158, 0, 0.14)' : 'none',
+                  boxShadow: isSelected ? '0 0 14px rgba(var(--pf-accent-rgb), 0.16)' : 'none',
                 }}
               >
                 <FocusIcon id={mode.icon} size={15} />

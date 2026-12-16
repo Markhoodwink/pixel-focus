@@ -3,6 +3,7 @@ import path from 'node:path';
 import {
   applyMutations,
   createInitialSyncState,
+  normalizeCustomSounds,
   normalizeSyncedSettings,
   SyncMutation,
   SyncState,
@@ -35,6 +36,7 @@ export class JsonFileStore {
         distractionEvents: Array.isArray(parsed.distractionEvents)
           ? parsed.distractionEvents
           : [],
+        customSounds: normalizeCustomSounds(parsed.customSounds),
         settings: normalizeSyncedSettings(parsed.settings, fallback.settings.updatedAt),
         updatedAt: typeof parsed.updatedAt === 'string' ? parsed.updatedAt : fallback.updatedAt,
         appliedMutationIds: Array.isArray(parsed.appliedMutationIds)

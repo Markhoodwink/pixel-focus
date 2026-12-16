@@ -1,5 +1,6 @@
 package ru.markkun.pixelfocus.data
 
+import androidx.compose.runtime.Immutable
 import java.time.DayOfWeek
 import java.time.Instant
 import java.time.LocalDate
@@ -7,18 +8,21 @@ import java.time.ZoneId
 import java.time.temporal.ChronoUnit
 import kotlin.math.roundToInt
 
+@Immutable
 data class HeatmapDay(
     val dateKey: String,
     val totalSec: Int,
     val level: Int,
 )
 
+@Immutable
 data class DailyBarPoint(
     val dateKey: String,
     val label: String,
     val totalSec: Int,
 )
 
+@Immutable
 data class ModeBreakdownItem(
     val modeId: String,
     val modeName: String,
@@ -28,6 +32,7 @@ data class ModeBreakdownItem(
     val percent: Int,
 )
 
+@Immutable
 data class DisciplineStats(
     val cleanSessionsCount: Int,
     val totalFinishedCount: Int,
@@ -37,6 +42,7 @@ data class DisciplineStats(
     val brokenCount: Int,
 )
 
+@Immutable
 data class FocusStatsSummary(
     val todaySec: Int,
     val last7DaysSec: Int,
@@ -51,6 +57,7 @@ data class FocusStatsSummary(
     val discipline: DisciplineStats,
 )
 
+@Immutable
 data class DailyGoalProgress(
     val goalMinutes: Int,
     val todayMinutes: Int,
@@ -58,6 +65,7 @@ data class DailyGoalProgress(
     val todayGoalCompleted: Boolean,
 )
 
+@Immutable
 data class RecentSessionItem(
     val id: String,
     val modeId: String,

@@ -86,7 +86,7 @@ export const GlassSidebarRail: React.FC<GlassSidebarRailProps> = ({
               ? 'var(--pf-glass-chip-active-bg)'
               : 'var(--pf-glass-inset-bg)',
             borderColor: isFocusing ? 'var(--pf-glass-chip-active-border)' : 'var(--pf-glass-border)',
-            boxShadow: isFocusing ? '0 0 22px rgba(255, 158, 0, 0.28)' : 'none',
+            boxShadow: isFocusing ? '0 0 22px rgba(var(--pf-accent-rgb), 0.28)' : 'none',
           }}
           aria-hidden="true"
         >
@@ -113,7 +113,7 @@ export const GlassSidebarRail: React.FC<GlassSidebarRailProps> = ({
                 background: active ? 'var(--pf-glass-chip-active-bg)' : 'transparent',
                 borderColor: active ? 'var(--pf-glass-chip-active-border)' : 'transparent',
                 color: active ? 'var(--pf-glass-chip-active-text)' : 'var(--pf-text-muted)',
-                boxShadow: active ? '0 0 18px rgba(255, 158, 0, 0.16)' : 'none',
+                boxShadow: active ? '0 0 18px rgba(var(--pf-accent-rgb), 0.16)' : 'none',
               }}
             >
               {active ? (
@@ -121,8 +121,8 @@ export const GlassSidebarRail: React.FC<GlassSidebarRailProps> = ({
                   aria-hidden="true"
                   className="hidden min-[720px]:block absolute -left-2 top-1/2 h-5 w-1 -translate-y-1/2 rounded-r-full"
                   style={{
-                    background: 'linear-gradient(180deg, var(--pf-ring-start, #fbbf24) 0%, var(--pf-ring-end, #ff6b00) 100%)',
-                    boxShadow: '0 0 10px rgba(255, 158, 0, 0.6)',
+                    background: 'linear-gradient(180deg, var(--pf-ring-start) 0%, var(--pf-ring-end) 100%)',
+                    boxShadow: '0 0 10px rgba(var(--pf-accent-rgb), 0.6)',
                   }}
                 />
               ) : null}

@@ -19,8 +19,8 @@ export const DisciplineMiniCard: React.FC<DisciplineMiniCardProps> = ({ discipli
             backgroundColor: discipline.cleanPercent >= 80 ? 'var(--pf-success)' : 'var(--pf-warning)',
             boxShadow:
               discipline.cleanPercent >= 80
-                ? '0 0 8px rgba(0, 240, 255, 0.55)'
-                : '0 0 8px rgba(255, 158, 0, 0.55)',
+                ? '0 0 8px rgba(82, 183, 136, 0.55)'
+                : '0 0 8px rgba(var(--pf-accent-rgb), 0.55)',
           }}
           aria-hidden="true"
         />
@@ -41,7 +41,7 @@ export const DisciplineMiniCard: React.FC<DisciplineMiniCardProps> = ({ discipli
             className="h-full rounded-full transition-all duration-300"
             style={{
               width: `${discipline.cleanPercent}%`,
-              background: 'linear-gradient(90deg, var(--pf-ring-start, #ff9e00) 0%, var(--pf-success, #00f0ff) 100%)',
+              background: 'linear-gradient(90deg, var(--pf-ring-start) 0%, var(--pf-success) 100%)',
             }}
           />
         </div>

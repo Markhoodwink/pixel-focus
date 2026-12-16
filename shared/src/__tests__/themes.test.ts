@@ -29,11 +29,20 @@ describe('theme registry & contrast', () => {
     ]);
     expect(THEME_REGISTRY['midnight-aurora'].swatches).toEqual([
       '#090d1f',
-      '#2dd4bf',
+      '#7c3aed',
       '#a78bfa',
+      '#2dd4bf',
       '#e2f1ff',
-      '#f59e0b',
     ]);
+  });
+
+  it('uses signature accents without stray orange/amber across all themes in light & dark schemes', () => {
+    expect(getThemeTokens('new-year', 'light').accent).toBe('#e63946');
+    expect(getThemeTokens('new-year', 'dark').accent).toBe('#e63946');
+    expect(getThemeTokens('tropical-forest', 'light').accent).toBe('#bc6c25');
+    expect(getThemeTokens('tropical-forest', 'dark').accent).toBe('#dda15e');
+    expect(getThemeTokens('midnight-aurora', 'light').accent).toBe('#7c3aed');
+    expect(getThemeTokens('midnight-aurora', 'dark').accent).toBe('#a78bfa');
   });
 
   it('maintains readable contrast (>= 4.5) for primary text on bg and surface in light & dark schemes', () => {

@@ -37,7 +37,7 @@ export const FocusView: React.FC<FocusViewProps> = ({
   onOpenStats,
 }) => {
   const { snapshot, nowMs } = controller;
-  const { activeSession, modes, sessions, distractionEvents, settings } = snapshot.state;
+  const { activeSession, modes, sessions, distractionEvents, customSounds, settings } = snapshot.state;
 
   const [selectedModeId, setSelectedModeId] = useState<string>('');
   const [timerKind, setTimerKind] = useState<TimerKind>('timer');
@@ -313,9 +313,11 @@ export const FocusView: React.FC<FocusViewProps> = ({
               sound={settings.ambientSound}
               volume={settings.ambientVolume}
               previewActive={soundPreview}
+              customSounds={customSounds}
               onSelectSound={(nextSound) => void controller.updateSettings({ ambientSound: nextSound })}
               onChangeVolume={(nextVol) => void controller.updateSettings({ ambientVolume: nextVol })}
               onTogglePreview={() => onToggleSoundPreview?.()}
+              onAddCustomSound={() => void controller.importCustomSound()}
             />
           </div>
         </PixelCard>

@@ -193,8 +193,8 @@ export const FocusRingLogo: React.FC<{ size?: number; isFocusing?: boolean }> = 
     />
     <defs>
       <linearGradient id="pf-logo-ring" x1="3" y1="3" x2="21" y2="21" gradientUnits="userSpaceOnUse">
-        <stop stopColor="var(--pf-ring-start, #fbbf24)" />
-        <stop offset="1" stopColor="var(--pf-ring-end, #ff6b00)" />
+        <stop stopColor="var(--pf-ring-start)" />
+        <stop offset="1" stopColor="var(--pf-ring-end)" />
       </linearGradient>
     </defs>
   </svg>

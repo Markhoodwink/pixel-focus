@@ -1,4 +1,5 @@
 import {
+  CustomSoundTrack,
   DistractionAction,
   LocalDesktopConfig,
   PublicSyncState,
@@ -17,6 +18,11 @@ export const IPC_CHANNELS = {
   RESOLVE_DISTRACTION: 'pf:resolve-distraction',
   SNAPSHOT_UPDATED: 'pf:snapshot-updated',
   DISTRACTION_ALERT: 'pf:distraction-alert',
+  SOUND_IMPORT: 'pf:sound-import',
+  SOUND_READ: 'pf:sound-read',
+  SOUND_DELETE: 'pf:sound-delete',
+  SOUND_RENAME: 'pf:sound-rename',
+  EXPORT_SAVE_FILE: 'pf:export-save-file',
 } as const;
 
 export interface DistractionAlert {
@@ -55,6 +61,22 @@ export type WindowAction =
   | 'hide-overlay'
   | 'test-overlay';
 
+export interface CustomSoundBytesResult {
+  bytes: Uint8Array;
+  mimeType: string;
+}
+
+export interface SaveExportFileInput {
+  defaultFileName: string;
+  content: string;
+  format: 'md' | 'json';
+}
+
+export interface SaveExportFileResult {
+  saved: boolean;
+  filePath?: string;
+}
+
 export interface PixelFocusBridge {
   getSnapshot: () => Promise<AppSnapshot>;
   dispatchMutation: (mutation: SyncMutation) => Promise<AppSnapshot>;
@@ -65,6 +87,11 @@ export interface PixelFocusBridge {
     action: DistractionAction,
     mode?: DistractionResolveMode,
   ) => Promise<void>;
+  importCustomSound: () => Promise<{ sound: CustomSoundTrack | null; snapshot: AppSnapshot; error?: string }>;
+  readCustomSound: (soundId: string) => Promise<CustomSoundBytesResult | null>;
+  deleteCustomSound: (soundId: string) => Promise<AppSnapshot>;
+  renameCustomSound: (soundId: string, name: string) => Promise<AppSnapshot>;
+  saveExportFile: (input: SaveExportFileInput) => Promise<SaveExportFileResult>;
   onSnapshotUpdated: (listener: (snapshot: AppSnapshot) => void) => () => void;
   onDistractionAlert: (listener: (alert: DistractionAlert | null) => void) => () => void;
 }

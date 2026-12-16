@@ -81,7 +81,7 @@ describe('PixelFocus sync server integration', () => {
       connectedClients: number;
     };
     expect(health.ok).toBe(true);
-    expect(APP_VERSION).toBe('0.6.0');
+    expect(APP_VERSION).toBe('0.7.0');
     expect(health.version).toBe(APP_VERSION);
 
     // 2. Protected state endpoint rejects missing or wrong token
@@ -398,5 +398,162 @@ describe('PixelFocus sync server integration', () => {
     };
     expect('mascot' in persistedRaw).toBe(false);
     expect('interfaceStyle' in persistedRaw.settings).toBe(false);
+  });
+
+  it('supports nginx-safe chunked audio upload, Range streaming download, WS broadcast, and deletion', async () => {
+    const storeFile = makeTempStorePath();
+    cleanupDirs.push(path.resolve(path.dirname(storeFile), '../..'));
+
+    const server = createSyncServer({
+      port: 0,
+      host: '127.0.0.1',
+      syncToken: 'sound-secret',
+      nodeEnv: 'production',
+      dataFile: storeFile,
+    });
+    handles.push(server);
+    const bound = await server.listen();
+    const baseUrl = `http://127.0.0.1:${bound.port}`;
+
+    // Reject unsupported extension or oversized file
+    const badExtRes = await fetch(`${baseUrl}/api/sounds/upload/init`, {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+        Authorization: 'Bearer sound-secret',
+      },
+      body: JSON.stringify({
+        name: 'Bad',
+        fileName: 'malware.exe',
+        mimeType: 'application/octet-stream',
+        sizeBytes: 1024,
+      }),
+    });
+    expect(badExtRes.status).toBe(400);
+
+    const tooBigRes = await fetch(`${baseUrl}/api/sounds/upload/init`, {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+        Authorization: 'Bearer sound-secret',
+      },
+      body: JSON.stringify({
+        name: 'Huge',
+        fileName: 'huge.mp3',
+        mimeType: 'audio/mpeg',
+        sizeBytes: 30 * 1024 * 1024,
+      }),
+    });
+    expect(tooBigRes.status).toBe(400);
+
+    // Connect WS to verify state:patch broadcast on complete
+    const ws = new WebSocket(`ws://127.0.0.1:${bound.port}/ws?token=sound-secret`);
+    await waitForMessage(ws, (m) => m.type === 'auth:ok');
+
+    // Create ~500 KB synthetic audio buffer spanning 2 chunks (<= 384 KB each)
+    const audioPayload = Buffer.alloc(500_000);
+    for (let i = 0; i < audioPayload.length; i += 1) {
+      audioPayload[i] = (i * 31) & 0xff;
+    }
+
+    const initRes = await fetch(`${baseUrl}/api/sounds/upload/init`, {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+        Authorization: 'Bearer sound-secret',
+      },
+      body: JSON.stringify({
+        id: 'cafe-rain-1',
+        name: 'Уютное кафе',
+        fileName: 'cafe.mp3',
+        mimeType: 'audio/mpeg',
+        sizeBytes: audioPayload.length,
+      }),
+    });
+    expect(initRes.status).toBe(200);
+    const initJson = (await initRes.json()) as {
+      uploadId: string;
+      soundId: string;
+      chunkSize: number;
+    };
+    expect(initJson.soundId).toBe('cafe-rain-1');
+    expect(initJson.chunkSize).toBe(384_000);
+
+    // Upload chunk 0 as raw octet-stream and chunk 1 as base64 JSON
+    const chunk0 = audioPayload.subarray(0, initJson.chunkSize);
+    const chunk1 = audioPayload.subarray(initJson.chunkSize);
+
+    const c0Res = await fetch(`${baseUrl}/api/sounds/upload/${initJson.uploadId}/chunk?index=0`, {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/octet-stream',
+        Authorization: 'Bearer sound-secret',
+      },
+      body: new Uint8Array(chunk0),
+    });
+    expect(c0Res.status).toBe(200);
+
+    const c1Res = await fetch(`${baseUrl}/api/sounds/upload/${initJson.uploadId}/chunk?index=1`, {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+        Authorization: 'Bearer sound-secret',
+      },
+      body: JSON.stringify({ data: chunk1.toString('base64') }),
+    });
+    expect(c1Res.status).toBe(200);
+
+    const patchPromise = waitForMessage(ws, (m) => m.type === 'state:patch');
+    const completeRes = await fetch(`${baseUrl}/api/sounds/upload/${initJson.uploadId}/complete`, {
+      method: 'POST',
+      headers: { Authorization: 'Bearer sound-secret' },
+    });
+    expect(completeRes.status).toBe(200);
+    const completeJson = (await completeRes.json()) as {
+      sound: { id: string; name: string; sizeBytes: number };
+      state: { customSounds: Array<{ id: string }> };
+    };
+    expect(completeJson.sound.name).toBe('Уютное кафе');
+    expect(completeJson.sound.sizeBytes).toBe(audioPayload.length);
+    expect(completeJson.state.customSounds.map((s) => s.id)).toEqual(['cafe-rain-1']);
+
+    const patchMsg = await patchPromise;
+    expect(patchMsg.type).toBe('state:patch');
+
+    // Download via ?token= query param and verify exact bytes
+    const unauthDownload = await fetch(`${baseUrl}/api/sounds/cafe-rain-1/file`);
+    expect(unauthDownload.status).toBe(401);
+
+    const fullDownload = await fetch(`${baseUrl}/api/sounds/cafe-rain-1/file?token=sound-secret`);
+    expect(fullDownload.status).toBe(200);
+    expect(fullDownload.headers.get('accept-ranges')).toBe('bytes');
+    const downloadedBuf = Buffer.from(await fullDownload.arrayBuffer());
+    expect(downloadedBuf.equals(audioPayload)).toBe(true);
+
+    // Byte-range streaming check
+    const rangeRes = await fetch(`${baseUrl}/api/sounds/cafe-rain-1/file`, {
+      headers: {
+        Authorization: 'Bearer sound-secret',
+        Range: 'bytes=100-199',
+      },
+    });
+    expect(rangeRes.status).toBe(206);
+    expect(rangeRes.headers.get('content-range')).toBe(`bytes 100-199/${audioPayload.length}`);
+    const sliceBuf = Buffer.from(await rangeRes.arrayBuffer());
+    expect(sliceBuf.equals(audioPayload.subarray(100, 200))).toBe(true);
+
+    // Delete sound removes file and metadata
+    const delRes = await fetch(`${baseUrl}/api/sounds/cafe-rain-1`, {
+      method: 'DELETE',
+      headers: { Authorization: 'Bearer sound-secret' },
+    });
+    expect(delRes.status).toBe(200);
+    const delJson = (await delRes.json()) as { state: { customSounds: unknown[] } };
+    expect(delJson.state.customSounds).toEqual([]);
+
+    const afterDelRes = await fetch(`${baseUrl}/api/sounds/cafe-rain-1/file?token=sound-secret`);
+    expect(afterDelRes.status).toBe(404);
+
+    ws.close();
   });
 });

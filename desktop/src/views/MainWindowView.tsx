@@ -57,6 +57,7 @@ export const MainWindowView: React.FC<MainWindowViewProps> = ({ controller }) =>
     volume: settings.ambientVolume,
     isSessionRunning: isFocusing,
     previewActive: soundPreview,
+    customLoader: controller.readCustomSound,
   });
 
   const syncMeta = SYNC_STRIP_META[snapshot.syncStatus];
@@ -93,10 +94,10 @@ export const MainWindowView: React.FC<MainWindowViewProps> = ({ controller }) =>
               <span
                 className="inline-block h-2.5 w-2.5 shrink-0 rounded-full"
                 style={{
-                  background: 'linear-gradient(135deg, var(--pf-ring-start, #fbbf24), var(--pf-ring-end, #ff6b00))',
+                  background: 'linear-gradient(135deg, var(--pf-ring-start), var(--pf-ring-end))',
                   boxShadow: isFocusing
-                    ? '0 0 14px rgba(255, 158, 0, 0.85)'
-                    : '0 0 8px rgba(255, 158, 0, 0.45)',
+                    ? '0 0 14px rgba(var(--pf-accent-rgb), 0.85)'
+                    : '0 0 8px rgba(var(--pf-accent-rgb), 0.45)',
                 }}
                 aria-hidden="true"
               />
@@ -169,10 +170,10 @@ export const MainWindowView: React.FC<MainWindowViewProps> = ({ controller }) =>
                   style={{
                     background:
                       settings.themeId === 'new-year'
-                        ? 'linear-gradient(135deg, #38bdf8, #818cf8)'
+                        ? 'linear-gradient(135deg, #e63946, #457b9d)'
                         : settings.themeId === 'tropical-forest'
-                          ? 'linear-gradient(135deg, #34d399, #f59e0b)'
-                          : 'linear-gradient(135deg, #2dd4bf, #a78bfa)',
+                          ? 'linear-gradient(135deg, #bc6c25, #606c38)'
+                          : 'linear-gradient(135deg, #7c3aed, #2dd4bf)',
                   }}
                   aria-hidden="true"
                 />

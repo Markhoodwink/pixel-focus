@@ -1,10 +1,17 @@
 package ru.markkun.pixelfocus.ui.screens
 
+import android.content.ClipData
+import android.content.ClipboardManager
+import android.content.Context
+import android.content.Intent
+import android.widget.Toast
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxHeight
@@ -12,225 +19,366 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.core.content.FileProvider
+import java.io.File
+import java.time.LocalDate
+import ru.markkun.pixelfocus.data.ExportPeriod
 import ru.markkun.pixelfocus.data.Formatters
+import ru.markkun.pixelfocus.data.StatsExporter
 import ru.markkun.pixelfocus.ui.MainUiState
-import ru.markkun.pixelfocus.ui.components.AchievementsSection
+import ru.markkun.pixelfocus.ui.components.AchievementPairRow
 import ru.markkun.pixelfocus.ui.components.FocusIcon
 import ru.markkun.pixelfocus.ui.components.GlassBadge
 import ru.markkun.pixelfocus.ui.components.GlassBadgeTone
+import ru.markkun.pixelfocus.ui.components.GlassButton
+import ru.markkun.pixelfocus.ui.components.GlassButtonVariant
 import ru.markkun.pixelfocus.ui.components.GlassCard
-import ru.markkun.pixelfocus.ui.components.SessionJournalSection
+import ru.markkun.pixelfocus.ui.components.SessionJournalRow
 import ru.markkun.pixelfocus.ui.theme.GlassFontFamily
 import ru.markkun.pixelfocus.ui.theme.LocalGlassColors
 
 @Composable
 fun StatsScreen(uiState: MainUiState) {
     val g = LocalGlassColors.current
+    val context = LocalContext.current
     val stats = uiState.stats
     val dailyGoal = uiState.dailyGoal
+    val settings = uiState.syncState.settings
 
-    Column(
-        modifier = Modifier
-            .fillMaxSize()
-            .verticalScroll(rememberScrollState())
-            .padding(14.dp),
+    var exportPeriod by remember { mutableStateOf(ExportPeriod.DAYS_30) }
+    val achievementPairs = remember(uiState.achievements) { uiState.achievements.chunked(2) }
+    val unlockedCount = remember(uiState.achievements) { uiState.achievements.count { it.unlocked } }
+
+    LazyColumn(
+        modifier = Modifier.fillMaxSize(),
+        contentPadding = PaddingValues(14.dp),
         verticalArrangement = Arrangement.spacedBy(12.dp),
     ) {
-        Row(
-            modifier = Modifier.fillMaxWidth(),
-            horizontalArrangement = Arrangement.spacedBy(10.dp),
-        ) {
-            KpiCard(
-                label = "Сегодня",
-                value = Formatters.formatDurationRu(stats.todaySec),
-                modifier = Modifier.weight(1f),
-            )
-            KpiCard(
-                label = "За 7 дней",
-                value = Formatters.formatDurationRu(stats.last7DaysSec),
-                modifier = Modifier.weight(1f),
+        item(key = "ai_export", contentType = "ai_export") {
+            AiExportSection(
+                period = exportPeriod,
+                onSelectPeriod = { exportPeriod = it },
+                onCopyAiPrompt = {
+                    val md = StatsExporter.buildAiMarkdownReport(
+                        sessions = uiState.syncState.sessions,
+                        distractionEvents = uiState.syncState.distractionEvents,
+                        modes = uiState.syncState.modes,
+                        dailyGoalMinutes = settings.dailyGoalMinutes,
+                        period = exportPeriod,
+                    )
+                    val clipboard = context.getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager
+                    clipboard.setPrimaryClip(ClipData.newPlainText("PixelFocus отчёт для ИИ", md))
+                    Toast.makeText(context, "Отчёт для ИИ скопирован!", Toast.LENGTH_SHORT).show()
+                },
+                onShareFormat = { format ->
+                    val dateSlug = LocalDate.now().toString()
+                    val (ext, mime, content) = if (format == "md") {
+                        Triple(
+                            "md",
+                            "text/markdown",
+                            StatsExporter.buildAiMarkdownReport(
+                                sessions = uiState.syncState.sessions,
+                                distractionEvents = uiState.syncState.distractionEvents,
+                                modes = uiState.syncState.modes,
+                                dailyGoalMinutes = settings.dailyGoalMinutes,
+                                period = exportPeriod,
+                            ),
+                        )
+                    } else {
+                        Triple(
+                            "json",
+                            "application/json",
+                            StatsExporter.buildAnalyticsJsonExport(
+                                sessions = uiState.syncState.sessions,
+                                distractionEvents = uiState.syncState.distractionEvents,
+                                modes = uiState.syncState.modes,
+                                dailyGoalMinutes = settings.dailyGoalMinutes,
+                                period = exportPeriod,
+                            ),
+                        )
+                    }
+                    shareExportFile(
+                        context = context,
+                        fileName = "pixelfocus-stats-${exportPeriod.id}-$dateSlug.$ext",
+                        mimeType = mime,
+                        content = content,
+                    )
+                },
             )
         }
 
-        Row(
-            modifier = Modifier.fillMaxWidth(),
-            horizontalArrangement = Arrangement.spacedBy(10.dp),
-        ) {
-            KpiCard(
-                label = "За 30 дней",
-                value = Formatters.formatDurationRu(stats.last30DaysSec),
-                modifier = Modifier.weight(1f),
-            )
-            KpiCard(
-                label = "Всё время",
-                value = Formatters.formatDurationRu(stats.allTimeSec),
-                modifier = Modifier.weight(1f),
-            )
-        }
-
-        GlassCard {
+        item(key = "kpi_1", contentType = "kpi_pair") {
             Row(
                 modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.SpaceBetween,
-                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(10.dp),
             ) {
-                Column(modifier = Modifier.weight(1f)) {
+                KpiCard(
+                    label = "Сегодня",
+                    value = Formatters.formatDurationRu(stats.todaySec),
+                    modifier = Modifier.weight(1f),
+                )
+                KpiCard(
+                    label = "За 7 дней",
+                    value = Formatters.formatDurationRu(stats.last7DaysSec),
+                    modifier = Modifier.weight(1f),
+                )
+            }
+        }
+
+        item(key = "kpi_2", contentType = "kpi_pair") {
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(10.dp),
+            ) {
+                KpiCard(
+                    label = "За 30 дней",
+                    value = Formatters.formatDurationRu(stats.last30DaysSec),
+                    modifier = Modifier.weight(1f),
+                )
+                KpiCard(
+                    label = "Всё время",
+                    value = Formatters.formatDurationRu(stats.allTimeSec),
+                    modifier = Modifier.weight(1f),
+                )
+            }
+        }
+
+        item(key = "daily_goal", contentType = "daily_goal") {
+            GlassCard {
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    Column(modifier = Modifier.weight(1f)) {
+                        Text(
+                            text = "Цель дня: ${dailyGoal.todayMinutes} из ${dailyGoal.goalMinutes} мин",
+                            color = g.text,
+                            fontFamily = GlassFontFamily,
+                            fontWeight = FontWeight.Bold,
+                            fontSize = 16.sp,
+                        )
+                        Text(
+                            text = if (dailyGoal.todayGoalCompleted) {
+                                "Дневная цель выполнена!"
+                            } else {
+                                "Осталось ${maxOf(0, dailyGoal.goalMinutes - dailyGoal.todayMinutes)} мин до цели"
+                            },
+                            color = g.textMuted,
+                            fontFamily = GlassFontFamily,
+                            fontSize = 12.sp,
+                        )
+                    }
+                    GlassBadge(
+                        text = "${dailyGoal.todayGoalPercent}%",
+                        tone = if (dailyGoal.todayGoalCompleted) GlassBadgeTone.SUCCESS else GlassBadgeTone.ACCENT,
+                    )
+                }
+                Spacer(Modifier.height(8.dp))
+                val goalShape = remember { RoundedCornerShape(999.dp) }
+                Box(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .height(10.dp)
+                        .clip(goalShape)
+                        .background(g.ringTrack, goalShape)
+                        .border(1.dp, g.borderBottom, goalShape),
+                ) {
+                    val frac = (dailyGoal.todayGoalPercent / 100f).coerceIn(0f, 1f)
+                    if (frac > 0f) {
+                        Box(
+                            modifier = Modifier
+                                .fillMaxWidth(frac)
+                                .fillMaxHeight()
+                                .background(Brush.horizontalGradient(listOf(g.ringStart, g.ringEnd))),
+                        )
+                    }
+                }
+            }
+        }
+
+        item(key = "streaks", contentType = "streaks") {
+            GlassCard {
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    Column {
+                        Text(
+                            text = "Текущая серия",
+                            color = g.textMuted,
+                            fontFamily = GlassFontFamily,
+                            fontSize = 13.sp,
+                        )
+                        Text(
+                            text = "${stats.currentStreakDays} ${Formatters.pluralizeRu(stats.currentStreakDays, "день", "дня", "дней")}",
+                            color = g.text,
+                            fontFamily = GlassFontFamily,
+                            fontWeight = FontWeight.Bold,
+                            fontSize = 18.sp,
+                        )
+                    }
+                    Column(horizontalAlignment = Alignment.End) {
+                        Text(
+                            text = "Лучшая серия",
+                            color = g.textMuted,
+                            fontFamily = GlassFontFamily,
+                            fontSize = 13.sp,
+                        )
+                        Text(
+                            text = "${stats.bestStreakDays} ${Formatters.pluralizeRu(stats.bestStreakDays, "день", "дня", "дней")}",
+                            color = g.text,
+                            fontFamily = GlassFontFamily,
+                            fontWeight = FontWeight.Bold,
+                            fontSize = 18.sp,
+                        )
+                    }
+                }
+            }
+        }
+
+        item(key = "heatmap", contentType = "heatmap") {
+            GlassCard {
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
                     Text(
-                        text = "Цель дня: ${dailyGoal.todayMinutes} из ${dailyGoal.goalMinutes} мин",
+                        text = "Календарь активности (12 недель)",
                         color = g.text,
                         fontFamily = GlassFontFamily,
                         fontWeight = FontWeight.Bold,
                         fontSize = 16.sp,
                     )
                     Text(
-                        text = if (dailyGoal.todayGoalCompleted) {
-                            "Дневная цель выполнена!"
-                        } else {
-                            "Осталось ${maxOf(0, dailyGoal.goalMinutes - dailyGoal.todayMinutes)} мин до цели"
-                        },
-                        color = g.textMuted,
-                        fontFamily = GlassFontFamily,
-                        fontSize = 12.sp,
-                    )
-                }
-                GlassBadge(
-                    text = "${dailyGoal.todayGoalPercent}%",
-                    tone = if (dailyGoal.todayGoalCompleted) GlassBadgeTone.SUCCESS else GlassBadgeTone.ACCENT,
-                )
-            }
-            Spacer(Modifier.height(8.dp))
-            val goalShape = RoundedCornerShape(999.dp)
-            Box(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .height(10.dp)
-                    .clip(goalShape)
-                    .background(g.ringTrack, goalShape)
-                    .border(1.dp, g.borderBottom, goalShape),
-            ) {
-                val frac = (dailyGoal.todayGoalPercent / 100f).coerceIn(0f, 1f)
-                if (frac > 0f) {
-                    Box(
-                        modifier = Modifier
-                            .fillMaxWidth(frac)
-                            .fillMaxHeight()
-                            .background(Brush.horizontalGradient(listOf(g.ringStart, g.ringEnd))),
-                    )
-                }
-            }
-        }
-
-        GlassCard {
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.SpaceBetween,
-                verticalAlignment = Alignment.CenterVertically,
-            ) {
-                Column {
-                    Text(
-                        text = "Текущая серия",
+                        text = "${stats.totalCompletedSessions} сессий",
                         color = g.textMuted,
                         fontFamily = GlassFontFamily,
                         fontSize = 13.sp,
                     )
-                    Text(
-                        text = "${stats.currentStreakDays} ${Formatters.pluralizeRu(stats.currentStreakDays, "день", "дня", "дней")}",
-                        color = g.text,
-                        fontFamily = GlassFontFamily,
-                        fontWeight = FontWeight.Bold,
-                        fontSize = 18.sp,
-                    )
                 }
-                Column(horizontalAlignment = Alignment.End) {
-                    Text(
-                        text = "Лучшая серия",
-                        color = g.textMuted,
-                        fontFamily = GlassFontFamily,
-                        fontSize = 13.sp,
-                    )
-                    Text(
-                        text = "${stats.bestStreakDays} ${Formatters.pluralizeRu(stats.bestStreakDays, "день", "дня", "дней")}",
-                        color = g.text,
-                        fontFamily = GlassFontFamily,
-                        fontWeight = FontWeight.Bold,
-                        fontSize = 18.sp,
-                    )
+                Spacer(Modifier.height(10.dp))
+
+                val weeks = remember(stats.heatmapDays) { stats.heatmapDays.chunked(7) }
+                val cellShape = remember { RoundedCornerShape(4.dp) }
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(4.dp),
+                ) {
+                    for (week in weeks) {
+                        Column(
+                            modifier = Modifier.weight(1f),
+                            verticalArrangement = Arrangement.spacedBy(4.dp),
+                        ) {
+                            for (day in week) {
+                                val cellColor = when (day.level) {
+                                    1 -> g.accent.copy(alpha = 0.26f)
+                                    2 -> g.accent.copy(alpha = 0.50f)
+                                    3 -> g.accent.copy(alpha = 0.76f)
+                                    4 -> g.accent
+                                    else -> g.insetBg
+                                }
+                                Box(
+                                    modifier = Modifier
+                                        .fillMaxWidth()
+                                        .height(14.dp)
+                                        .clip(cellShape)
+                                        .background(cellColor, cellShape)
+                                        .then(
+                                            if (day.level == 0) {
+                                                Modifier.border(
+                                                    0.5.dp,
+                                                    g.borderBottom.copy(alpha = 0.28f),
+                                                    cellShape,
+                                                )
+                                            } else {
+                                                Modifier
+                                            },
+                                        ),
+                                )
+                            }
+                        }
+                    }
                 }
             }
         }
 
-        // Тепловая карта 12 недель
-        GlassCard {
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.SpaceBetween,
-                verticalAlignment = Alignment.CenterVertically,
-            ) {
+        item(key = "daily_bars", contentType = "daily_bars") {
+            GlassCard {
                 Text(
-                    text = "Календарь активности (12 недель)",
+                    text = "Последние 14 дней",
                     color = g.text,
                     fontFamily = GlassFontFamily,
                     fontWeight = FontWeight.Bold,
                     fontSize = 16.sp,
                 )
-                Text(
-                    text = "${stats.totalCompletedSessions} сессий",
-                    color = g.textMuted,
-                    fontFamily = GlassFontFamily,
-                    fontSize = 13.sp,
-                )
-            }
-            Spacer(Modifier.height(10.dp))
+                Spacer(Modifier.height(10.dp))
 
-            val weeks = stats.heatmapDays.chunked(7)
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.spacedBy(4.dp),
-            ) {
-                for (week in weeks) {
-                    Column(
-                        modifier = Modifier.weight(1f),
-                        verticalArrangement = Arrangement.spacedBy(4.dp),
-                    ) {
-                        for (day in week) {
-                            val cellColor = when (day.level) {
-                                1 -> g.accent.copy(alpha = 0.26f)
-                                2 -> g.accent.copy(alpha = 0.50f)
-                                3 -> g.accent.copy(alpha = 0.76f)
-                                4 -> g.accent
-                                else -> g.insetBg
-                            }
-                            val cellShape = RoundedCornerShape(4.dp)
+                val maxSec = maxOf(60, stats.dailyBars.maxOfOrNull { it.totalSec } ?: 60)
+                val barShape = remember { RoundedCornerShape(topStart = 6.dp, topEnd = 6.dp) }
+                val activeBarBrush = remember(g.ringStart, g.ringEnd) {
+                    Brush.verticalGradient(listOf(g.ringStart, g.ringEnd))
+                }
+                val emptyBarBrush = remember(g.insetBg) {
+                    Brush.verticalGradient(listOf(g.insetBg, g.insetBg))
+                }
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .height(110.dp),
+                    horizontalArrangement = Arrangement.spacedBy(4.dp),
+                    verticalAlignment = Alignment.Bottom,
+                ) {
+                    for (point in stats.dailyBars) {
+                        val fraction = (point.totalSec.toFloat() / maxSec.toFloat()).coerceIn(0.05f, 1f)
+                        Column(
+                            modifier = Modifier
+                                .weight(1f)
+                                .fillMaxHeight(),
+                            horizontalAlignment = Alignment.CenterHorizontally,
+                            verticalArrangement = Arrangement.Bottom,
+                        ) {
                             Box(
                                 modifier = Modifier
                                     .fillMaxWidth()
-                                    .height(14.dp)
-                                    .clip(cellShape)
-                                    .background(cellColor, cellShape)
-                                    .then(
-                                        if (day.level == 0) {
-                                            Modifier.border(
-                                                0.5.dp,
-                                                g.borderBottom.copy(alpha = 0.28f),
-                                                cellShape,
-                                            )
-                                        } else {
-                                            Modifier
-                                        },
-                                    ),
+                                    .weight(1f),
+                                contentAlignment = Alignment.BottomCenter,
+                            ) {
+                                Box(
+                                    modifier = Modifier
+                                        .fillMaxWidth()
+                                        .fillMaxHeight(if (point.totalSec > 0) fraction else 0.06f)
+                                        .clip(barShape)
+                                        .background(if (point.totalSec > 0) activeBarBrush else emptyBarBrush, barShape),
+                                )
+                            }
+                            Spacer(Modifier.height(4.dp))
+                            Text(
+                                text = point.label,
+                                color = g.textMuted,
+                                fontFamily = GlassFontFamily,
+                                fontSize = 10.sp,
                             )
                         }
                     }
@@ -238,150 +386,284 @@ fun StatsScreen(uiState: MainUiState) {
             }
         }
 
-        // График за 14 дней
-        GlassCard {
-            Text(
-                text = "Последние 14 дней",
-                color = g.text,
-                fontFamily = GlassFontFamily,
-                fontWeight = FontWeight.Bold,
-                fontSize = 16.sp,
-            )
-            Spacer(Modifier.height(10.dp))
+        item(key = "discipline", contentType = "discipline") {
+            GlassCard {
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    Text(
+                        text = "Дисциплина и анти-отвлечения",
+                        color = g.text,
+                        fontFamily = GlassFontFamily,
+                        fontWeight = FontWeight.Bold,
+                        fontSize = 16.sp,
+                    )
+                    GlassBadge(
+                        text = "${stats.discipline.cleanPercent}% чистых",
+                        tone = if (stats.discipline.cleanPercent >= 80) GlassBadgeTone.SUCCESS else GlassBadgeTone.WARNING,
+                    )
+                }
+                Spacer(Modifier.height(10.dp))
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                ) {
+                    DisciplineTile("Отбито", stats.discipline.resistedCount, g.success, Modifier.weight(1f))
+                    DisciplineTile("Отложено", stats.discipline.snoozedCount, g.warning, Modifier.weight(1f))
+                    DisciplineTile("Сорвано", stats.discipline.brokenCount, g.danger, Modifier.weight(1f))
+                }
+            }
+        }
 
-            val maxSec = maxOf(60, stats.dailyBars.maxOfOrNull { it.totalSec } ?: 60)
-            Row(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .height(110.dp),
-                horizontalArrangement = Arrangement.spacedBy(4.dp),
-                verticalAlignment = Alignment.Bottom,
-            ) {
-                for (point in stats.dailyBars) {
-                    val fraction = (point.totalSec.toFloat() / maxSec.toFloat()).coerceIn(0.05f, 1f)
-                    Column(
-                        modifier = Modifier
-                            .weight(1f)
-                            .fillMaxHeight(),
-                        horizontalAlignment = Alignment.CenterHorizontally,
-                        verticalArrangement = Arrangement.Bottom,
-                    ) {
-                        Box(
+        item(key = "mode_breakdown", contentType = "mode_breakdown") {
+            GlassCard {
+                Text(
+                    text = "По пользовательским режимам",
+                    color = g.text,
+                    fontFamily = GlassFontFamily,
+                    fontWeight = FontWeight.Bold,
+                    fontSize = 16.sp,
+                )
+                Spacer(Modifier.height(8.dp))
+                if (stats.modeBreakdown.isEmpty()) {
+                    Text(
+                        text = "Завершённых сессий длительностью от 1 минуты пока нет.",
+                        color = g.textMuted,
+                        fontFamily = GlassFontFamily,
+                        fontSize = 14.sp,
+                    )
+                } else {
+                    for (item in stats.modeBreakdown) {
+                        Row(
                             modifier = Modifier
                                 .fillMaxWidth()
-                                .weight(1f),
-                            contentAlignment = Alignment.BottomCenter,
-                        ) {
-                            val barShape = RoundedCornerShape(topStart = 6.dp, topEnd = 6.dp)
-                            val barBrush = if (point.totalSec > 0) {
-                                Brush.verticalGradient(listOf(g.ringStart, g.ringEnd))
-                            } else {
-                                Brush.verticalGradient(listOf(g.insetBg, g.insetBg))
-                            }
-                            Box(
-                                modifier = Modifier
-                                    .fillMaxWidth()
-                                    .fillMaxHeight(if (point.totalSec > 0) fraction else 0.06f)
-                                    .clip(barShape)
-                                    .background(barBrush, barShape),
-                            )
-                        }
-                        Spacer(Modifier.height(4.dp))
-                        Text(
-                            text = point.label,
-                            color = g.textMuted,
-                            fontFamily = GlassFontFamily,
-                            fontSize = 10.sp,
-                        )
-                    }
-                }
-            }
-        }
-
-        // Дисциплина и анти-отвлечения
-        GlassCard {
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.SpaceBetween,
-                verticalAlignment = Alignment.CenterVertically,
-            ) {
-                Text(
-                    text = "Дисциплина и анти-отвлечения",
-                    color = g.text,
-                    fontFamily = GlassFontFamily,
-                    fontWeight = FontWeight.Bold,
-                    fontSize = 16.sp,
-                )
-                GlassBadge(
-                    text = "${stats.discipline.cleanPercent}% чистых",
-                    tone = if (stats.discipline.cleanPercent >= 80) GlassBadgeTone.SUCCESS else GlassBadgeTone.WARNING,
-                )
-            }
-            Spacer(Modifier.height(10.dp))
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.spacedBy(8.dp),
-            ) {
-                DisciplineTile("Отбито", stats.discipline.resistedCount, g.success, Modifier.weight(1f))
-                DisciplineTile("Отложено", stats.discipline.snoozedCount, g.warning, Modifier.weight(1f))
-                DisciplineTile("Сорвано", stats.discipline.brokenCount, g.danger, Modifier.weight(1f))
-            }
-        }
-
-        // Разбивка по режимам
-        GlassCard {
-            Text(
-                text = "По пользовательским режимам",
-                color = g.text,
-                fontFamily = GlassFontFamily,
-                fontWeight = FontWeight.Bold,
-                fontSize = 16.sp,
-            )
-            Spacer(Modifier.height(8.dp))
-            if (stats.modeBreakdown.isEmpty()) {
-                Text(
-                    text = "Завершённых сессий длительностью от 1 минуты пока нет.",
-                    color = g.textMuted,
-                    fontFamily = GlassFontFamily,
-                    fontSize = 14.sp,
-                )
-            } else {
-                for (item in stats.modeBreakdown) {
-                    Row(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .padding(vertical = 4.dp),
-                        horizontalArrangement = Arrangement.SpaceBetween,
-                        verticalAlignment = Alignment.CenterVertically,
-                    ) {
-                        Row(
+                                .padding(vertical = 4.dp),
+                            horizontalArrangement = Arrangement.SpaceBetween,
                             verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.spacedBy(8.dp),
                         ) {
-                            FocusIcon(id = item.modeIcon, sizeDp = 18.dp)
+                            Row(
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                            ) {
+                                FocusIcon(id = item.modeIcon, sizeDp = 18.dp)
+                                Text(
+                                    text = "${item.modeName} (${item.sessionCount})",
+                                    color = g.text,
+                                    fontFamily = GlassFontFamily,
+                                    fontWeight = FontWeight.Bold,
+                                    fontSize = 14.sp,
+                                )
+                            }
                             Text(
-                                text = "${item.modeName} (${item.sessionCount})",
-                                color = g.text,
+                                text = "${Formatters.formatShortDurationRu(item.totalSec)} · ${item.percent}%",
+                                color = g.textMuted,
                                 fontFamily = GlassFontFamily,
                                 fontWeight = FontWeight.Bold,
                                 fontSize = 14.sp,
                             )
                         }
-                        Text(
-                            text = "${Formatters.formatShortDurationRu(item.totalSec)} · ${item.percent}%",
-                            color = g.textMuted,
-                            fontFamily = GlassFontFamily,
-                            fontWeight = FontWeight.Bold,
-                            fontSize = 14.sp,
-                        )
                     }
                 }
             }
         }
 
-        AchievementsSection(achievements = uiState.achievements)
+        item(key = "achievements_header", contentType = "section_header") {
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(horizontal = 4.dp, vertical = 2.dp),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Text(
+                    text = "Достижения",
+                    color = g.text,
+                    fontFamily = GlassFontFamily,
+                    fontWeight = FontWeight.Bold,
+                    fontSize = 18.sp,
+                )
+                GlassBadge(
+                    text = "$unlockedCount из ${uiState.achievements.size}",
+                    tone = if (unlockedCount > 0) GlassBadgeTone.ACCENT else GlassBadgeTone.NEUTRAL,
+                )
+            }
+        }
 
-        SessionJournalSection(recentSessions = uiState.recentSessions)
+        itemsIndexed(
+            items = achievementPairs,
+            key = { idx, pair -> "ach_${pair.firstOrNull()?.id ?: idx}" },
+            contentType = { _, _ -> "achievement_pair" },
+        ) { _, pair ->
+            AchievementPairRow(pair = pair)
+        }
+
+        item(key = "journal_header", contentType = "section_header") {
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(horizontal = 4.dp, vertical = 2.dp),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Text(
+                    text = "История сессий",
+                    color = g.text,
+                    fontFamily = GlassFontFamily,
+                    fontWeight = FontWeight.Bold,
+                    fontSize = 18.sp,
+                )
+                GlassBadge(
+                    text = "Записей: ${uiState.recentSessions.size}",
+                    tone = GlassBadgeTone.NEUTRAL,
+                )
+            }
+        }
+
+        if (uiState.recentSessions.isEmpty()) {
+            item(key = "journal_empty", contentType = "empty") {
+                GlassCard {
+                    Text(
+                        text = "Завершите первую сессию от 1 минуты — она появится в журнале вместе с заметкой.",
+                        color = g.textMuted,
+                        fontFamily = GlassFontFamily,
+                        fontSize = 13.sp,
+                    )
+                }
+            }
+        } else {
+            items(
+                items = uiState.recentSessions,
+                key = { "sess_${it.id}" },
+                contentType = { "journal_row" },
+            ) { sessionItem ->
+                SessionJournalRow(item = sessionItem)
+            }
+        }
+    }
+}
+
+@Composable
+private fun AiExportSection(
+    period: ExportPeriod,
+    onSelectPeriod: (ExportPeriod) -> Unit,
+    onCopyAiPrompt: () -> Unit,
+    onShareFormat: (String) -> Unit,
+) {
+    val g = LocalGlassColors.current
+    val pillShape = remember { RoundedCornerShape(10.dp) }
+
+    GlassCard {
+        Text(
+            text = "Экспорт для анализа в ИИ",
+            color = g.text,
+            fontFamily = GlassFontFamily,
+            fontWeight = FontWeight.Bold,
+            fontSize = 17.sp,
+        )
+        Spacer(Modifier.height(4.dp))
+        Text(
+            text = "Готовый промпт и сводка по режимам, пикам продуктивности и отвлечениям для Gemini, ChatGPT или Python.",
+            color = g.textMuted,
+            fontFamily = GlassFontFamily,
+            fontSize = 13.sp,
+        )
+        Spacer(Modifier.height(10.dp))
+
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.spacedBy(6.dp),
+        ) {
+            for (opt in ExportPeriod.entries) {
+                val selected = period == opt
+                Box(
+                    modifier = Modifier
+                        .weight(1f)
+                        .clip(pillShape)
+                        .background(if (selected) g.accentContainer else g.insetBg, pillShape)
+                        .border(1.dp, if (selected) g.accent else g.borderBottom, pillShape)
+                        .clickable { onSelectPeriod(opt) }
+                        .padding(vertical = 8.dp),
+                    contentAlignment = Alignment.Center,
+                ) {
+                    Text(
+                        text = opt.labelRu,
+                        color = if (selected) g.text else g.textMuted,
+                        fontFamily = GlassFontFamily,
+                        fontWeight = FontWeight.SemiBold,
+                        fontSize = 12.sp,
+                    )
+                }
+            }
+        }
+
+        Spacer(Modifier.height(10.dp))
+
+        GlassButton(
+            onClick = onCopyAiPrompt,
+            variant = GlassButtonVariant.PRIMARY,
+            modifier = Modifier.fillMaxWidth(),
+        ) {
+            Text("Скопировать для ИИ", fontFamily = GlassFontFamily, fontWeight = FontWeight.Bold)
+        }
+
+        Spacer(Modifier.height(8.dp))
+
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.spacedBy(8.dp),
+        ) {
+            GlassButton(
+                onClick = { onShareFormat("md") },
+                variant = GlassButtonVariant.SECONDARY,
+                modifier = Modifier.weight(1f),
+            ) {
+                Text("Поделиться .md", fontFamily = GlassFontFamily, fontWeight = FontWeight.Bold, fontSize = 13.sp)
+            }
+            GlassButton(
+                onClick = { onShareFormat("json") },
+                variant = GlassButtonVariant.NEUTRAL,
+                modifier = Modifier.weight(1f),
+            ) {
+                Text("Поделиться .json", fontFamily = GlassFontFamily, fontWeight = FontWeight.Bold, fontSize = 13.sp)
+            }
+        }
+    }
+}
+
+private fun shareExportFile(
+    context: Context,
+    fileName: String,
+    mimeType: String,
+    content: String,
+) {
+    runCatching {
+        val dir = File(context.cacheDir, "exports")
+        dir.mkdirs()
+        val file = File(dir, fileName)
+        file.writeText(content, Charsets.UTF_8)
+
+        val uri = FileProvider.getUriForFile(
+            context,
+            "${context.packageName}.fileprovider",
+            file,
+        )
+        val sendIntent = Intent(Intent.ACTION_SEND).apply {
+            type = mimeType
+            putExtra(Intent.EXTRA_STREAM, uri)
+            putExtra(Intent.EXTRA_SUBJECT, "Статистика PixelFocus")
+            addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
+        }
+        val chooser = Intent.createChooser(sendIntent, "Поделиться статистикой PixelFocus")
+        chooser.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+        context.startActivity(chooser)
+    }.onFailure { err ->
+        Toast.makeText(
+            context,
+            "Не удалось экспортировать файл: ${err.message ?: "ошибка"}",
+            Toast.LENGTH_LONG,
+        ).show()
     }
 }
 
@@ -418,7 +700,7 @@ private fun DisciplineTile(
     modifier: Modifier = Modifier,
 ) {
     val g = LocalGlassColors.current
-    val shape = RoundedCornerShape(14.dp)
+    val shape = remember { RoundedCornerShape(14.dp) }
     Column(
         modifier = modifier
             .clip(shape)

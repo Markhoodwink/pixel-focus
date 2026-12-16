@@ -1,19 +1,27 @@
 package ru.markkun.pixelfocus.ui
 
 import android.app.Application
+import android.net.Uri
+import androidx.compose.runtime.Immutable
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
 import ru.markkun.pixelfocus.PixelFocusApplication
 import ru.markkun.pixelfocus.data.AchievementBadge
 import ru.markkun.pixelfocus.data.Achievements
+import ru.markkun.pixelfocus.data.CustomSoundTrack
 import ru.markkun.pixelfocus.data.DailyGoalProgress
 import ru.markkun.pixelfocus.data.FocusMode
 import ru.markkun.pixelfocus.data.FocusStatsSummary
@@ -23,13 +31,15 @@ import ru.markkun.pixelfocus.data.RecentSessionItem
 import ru.markkun.pixelfocus.data.StateReducer
 import ru.markkun.pixelfocus.data.StatsCalculator
 import ru.markkun.pixelfocus.data.SyncStatusInfo
+import ru.markkun.pixelfocus.service.InstalledAppInfo
+import ru.markkun.pixelfocus.service.PermissionHelper
 
+@Immutable
 data class MainUiState(
     val syncState: PublicSyncState = PublicSyncState(),
     val localConfig: LocalAndroidConfig = LocalAndroidConfig(clientId = ""),
     val syncStatus: SyncStatusInfo = SyncStatusInfo(),
     val pendingCount: Int = 0,
-    val nowMs: Long = System.currentTimeMillis(),
     val stats: FocusStatsSummary = StatsCalculator.computeFocusStats(emptyList(), emptyList(), emptyList()),
     val dailyGoal: DailyGoalProgress = StatsCalculator.computeDailyGoalProgress(0, 120),
     val recentSessions: List<RecentSessionItem> = emptyList(),
@@ -38,15 +48,16 @@ data class MainUiState(
 
 class MainViewModel(application: Application) : AndroidViewModel(application) {
     private val repository = (application as PixelFocusApplication).repository
-    private val nowMsFlow = MutableStateFlow(System.currentTimeMillis())
+
+    private val _installedApps = MutableStateFlow<List<InstalledAppInfo>>(emptyList())
+    val installedApps: StateFlow<List<InstalledAppInfo>> = _installedApps.asStateFlow()
 
     val uiState: StateFlow<MainUiState> = combine(
         repository.state,
         repository.localConfig,
         repository.syncStatus,
         repository.pendingCount,
-        nowMsFlow,
-    ) { syncState, localConfig, syncStatus, pendingCount, nowMs ->
+    ) { syncState, localConfig, syncStatus, pendingCount ->
         val stats = StatsCalculator.computeFocusStats(
             sessions = syncState.sessions,
             distractionEvents = syncState.distractionEvents,
@@ -57,7 +68,6 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
             localConfig = localConfig,
             syncStatus = syncStatus,
             pendingCount = pendingCount,
-            nowMs = nowMs,
             stats = stats,
             dailyGoal = StatsCalculator.computeDailyGoalProgress(
                 todaySec = stats.todaySec,
@@ -94,22 +104,29 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
     )
 
     init {
-        viewModelScope.launch {
-            while (isActive) {
-                val now = System.currentTimeMillis()
-                nowMsFlow.value = now
-                checkAutoComplete(now)
-                delay(500L)
-            }
+        viewModelScope.launch(Dispatchers.IO) {
+            _installedApps.value = PermissionHelper.loadLaunchableApps(getApplication())
         }
-    }
 
-    private fun checkAutoComplete(nowMs: Long) {
-        val active = repository.state.value.activeSession ?: return
-        if (active.status != "running" || active.timerKind != "timer") return
-        val remaining = StateReducer.computeRemainingSec(active, nowMs)
-        if (remaining != null && remaining <= 0) {
-            repository.finishActiveSession("completed", nowMs)
+        // Only ticks when a countdown timer session is actively running; zero UI emission
+        viewModelScope.launch {
+            repository.state
+                .map { it.activeSession }
+                .distinctUntilChanged()
+                .collectLatest { active ->
+                    if (active == null || active.status != "running" || active.timerKind != "timer") {
+                        return@collectLatest
+                    }
+                    while (isActive) {
+                        val now = System.currentTimeMillis()
+                        val remaining = StateReducer.computeRemainingSec(active, now)
+                        if (remaining != null && remaining <= 0) {
+                            repository.finishActiveSession("completed", now)
+                            break
+                        }
+                        delay(500L)
+                    }
+                }
         }
     }
 
@@ -124,14 +141,14 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
     fun startSession(mode: FocusMode, timerKind: String, durationMinutes: Int) =
         repository.startSession(mode, timerKind, durationMinutes)
 
-    fun pauseSession() = repository.pauseActiveSession(nowMsFlow.value)
+    fun pauseSession() = repository.pauseActiveSession(System.currentTimeMillis())
 
     fun resumeSession() = repository.resumeActiveSession()
 
     fun finishSessionEarly(note: String? = null) =
-        repository.finishActiveSession("completed_early", nowMsFlow.value, note)
+        repository.finishActiveSession("completed_early", System.currentTimeMillis(), note)
 
-    fun cancelSession() = repository.cancelActiveSession(nowMsFlow.value)
+    fun cancelSession() = repository.cancelActiveSession(System.currentTimeMillis())
 
     fun toggleColorScheme() = repository.toggleColorScheme()
 
@@ -142,6 +159,22 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
     fun setAmbientSound(sound: String) = repository.updateSettings(ambientSound = sound)
 
     fun setAmbientVolume(volume: Double) = repository.updateSettings(ambientVolume = volume)
+
+    fun importCustomSound(uri: Uri, onDone: (Result<CustomSoundTrack>) -> Unit) {
+        viewModelScope.launch {
+            val res = repository.importCustomSound(uri)
+            res.onSuccess { track ->
+                repository.updateSettings(ambientSound = "custom:${track.id}")
+            }
+            onDone(res)
+        }
+    }
+
+    fun renameCustomSound(soundId: String, name: String) =
+        repository.renameCustomSound(soundId, name)
+
+    fun deleteCustomSound(soundId: String) =
+        repository.deleteCustomSound(soundId)
 
     fun setAntiDistractionEnabled(enabled: Boolean) =
         repository.updateSettings(antiDistractionEnabled = enabled)

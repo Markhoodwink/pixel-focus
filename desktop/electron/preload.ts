@@ -6,6 +6,7 @@ import {
   DistractionResolveMode,
   IPC_CHANNELS,
   PixelFocusBridge,
+  SaveExportFileInput,
   WindowAction,
 } from './ipcChannels.js';
 
@@ -20,6 +21,13 @@ const bridge: PixelFocusBridge = {
     ipcRenderer.invoke(IPC_CHANNELS.WINDOW_ACTION, action),
   resolveDistraction: (action: DistractionAction, mode?: DistractionResolveMode) =>
     ipcRenderer.invoke(IPC_CHANNELS.RESOLVE_DISTRACTION, action, mode),
+  importCustomSound: () => ipcRenderer.invoke(IPC_CHANNELS.SOUND_IMPORT),
+  readCustomSound: (soundId: string) => ipcRenderer.invoke(IPC_CHANNELS.SOUND_READ, soundId),
+  deleteCustomSound: (soundId: string) => ipcRenderer.invoke(IPC_CHANNELS.SOUND_DELETE, soundId),
+  renameCustomSound: (soundId: string, name: string) =>
+    ipcRenderer.invoke(IPC_CHANNELS.SOUND_RENAME, soundId, name),
+  saveExportFile: (input: SaveExportFileInput) =>
+    ipcRenderer.invoke(IPC_CHANNELS.EXPORT_SAVE_FILE, input),
   onSnapshotUpdated: (listener: (snapshot: AppSnapshot) => void) => {
     const handler = (_event: Electron.IpcRendererEvent, snapshot: AppSnapshot) => {
       listener(snapshot);

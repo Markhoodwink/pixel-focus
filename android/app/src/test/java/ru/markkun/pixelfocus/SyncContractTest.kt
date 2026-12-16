@@ -131,6 +131,40 @@ class SyncContractTest {
         assertEquals("tropical-forest", decoded.settings.themeId)
         assertEquals(150, decoded.settings.dailyGoalMinutes)
         assertEquals("rain", decoded.settings.ambientSound)
+        assertTrue(decoded.customSounds.isEmpty())
+    }
+
+    @Test
+    fun `decodes PublicSyncState with customSounds and custom ambientSound`() {
+        val raw = """
+            {
+              "activeSession": null,
+              "modes": [],
+              "sessions": [],
+              "distractionEvents": [],
+              "customSounds": [
+                {
+                  "id": "cafe-1",
+                  "name": "Кафе",
+                  "fileName": "cafe.mp3",
+                  "mimeType": "audio/mpeg",
+                  "sizeBytes": 512000,
+                  "createdAt": "2026-12-16T10:00:00.000Z"
+                }
+              ],
+              "settings": {
+                "themeId": "new-year",
+                "colorScheme": "dark",
+                "ambientSound": "custom:cafe-1",
+                "updatedAt": "2026-12-16T10:00:00.000Z"
+              },
+              "updatedAt": "2026-12-16T10:00:00.000Z"
+            }
+        """.trimIndent()
+        val decoded = AppJson.decodeFromString<PublicSyncState>(raw)
+        assertEquals(1, decoded.customSounds.size)
+        assertEquals("Кафе", decoded.customSounds[0].name)
+        assertEquals("custom:cafe-1", decoded.settings.ambientSound)
     }
 
     @Test

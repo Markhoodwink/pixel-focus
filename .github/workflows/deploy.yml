@@ -97,16 +97,16 @@ jobs:
         working-directory: android
         run: chmod +x gradlew
 
-      - name: Test and build Android Debug APK
+      - name: Test and build Android Release APK
         working-directory: android
-        run: ./gradlew testDebugUnitTest assembleDebug --no-daemon
+        run: ./gradlew testDebugUnitTest assembleRelease --no-daemon
 
       - name: Prepare Android release APK
         env:
           APP_VERSION: ${{ needs.verify-and-deploy.outputs.version }}
         run: |
           mkdir -p dist-release
-          cp android/app/build/outputs/apk/debug/app-debug.apk "dist-release/PixelFocus-v${APP_VERSION}-android.apk"
+          cp android/app/build/outputs/apk/release/app-release.apk "dist-release/PixelFocus-v${APP_VERSION}-android.apk"
 
       - name: Upload Android APK artifact
         uses: actions/upload-artifact@v4

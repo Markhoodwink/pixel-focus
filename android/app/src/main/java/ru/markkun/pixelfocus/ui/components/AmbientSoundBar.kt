@@ -11,18 +11,22 @@ import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Slider
 import androidx.compose.material3.SliderDefaults
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import kotlin.math.roundToInt
+import ru.markkun.pixelfocus.data.CustomSoundTrack
 import ru.markkun.pixelfocus.service.AmbientAudioPlayer
 import ru.markkun.pixelfocus.ui.theme.GlassFontFamily
 import ru.markkun.pixelfocus.ui.theme.LocalGlassColors
@@ -32,12 +36,15 @@ import ru.markkun.pixelfocus.ui.theme.LocalGlassColors
 fun AmbientSoundBar(
     sound: String,
     volume: Double,
+    customSounds: List<CustomSoundTrack> = emptyList(),
     onSelectSound: (String) -> Unit,
     onChangeVolume: (Double) -> Unit,
+    onAddCustomSound: (() -> Unit)? = null,
     modifier: Modifier = Modifier,
 ) {
     val g = LocalGlassColors.current
-    val shape = RoundedCornerShape(16.dp)
+    val shape = remember { RoundedCornerShape(16.dp) }
+    val chipShape = remember { RoundedCornerShape(10.dp) }
 
     Column(
         modifier = modifier
@@ -76,12 +83,11 @@ fun AmbientSoundBar(
             val options = listOf("off" to "Выкл") + AmbientAudioPlayer.SOUND_OPTIONS
             for ((id, label) in options) {
                 val selected = sound == id
-                val chipShape = RoundedCornerShape(10.dp)
                 Box(
                     modifier = Modifier
                         .clip(chipShape)
                         .background(
-                            color = if (selected) g.accent.copy(alpha = 0.22f) else g.panelTop.copy(alpha = 0.6f),
+                            color = if (selected) g.accentContainer else g.panelTop.copy(alpha = 0.6f),
                             shape = chipShape,
                         )
                         .border(
@@ -97,6 +103,56 @@ fun AmbientSoundBar(
                         color = if (selected) g.text else g.textMuted,
                         fontFamily = GlassFontFamily,
                         fontWeight = FontWeight.SemiBold,
+                        fontSize = 12.sp,
+                    )
+                }
+            }
+
+            for (track in customSounds) {
+                val customSoundId = "custom:${track.id}"
+                val selected = sound == customSoundId
+                Box(
+                    modifier = Modifier
+                        .widthIn(max = 150.dp)
+                        .clip(chipShape)
+                        .background(
+                            color = if (selected) g.accentContainer else g.panelTop.copy(alpha = 0.6f),
+                            shape = chipShape,
+                        )
+                        .border(
+                            width = 1.dp,
+                            color = if (selected) g.accent else g.borderBottom,
+                            shape = chipShape,
+                        )
+                        .clickable { onSelectSound(if (selected) "off" else customSoundId) }
+                        .padding(horizontal = 10.dp, vertical = 5.dp),
+                ) {
+                    Text(
+                        text = "♪ ${track.name}",
+                        color = if (selected) g.text else g.textMuted,
+                        fontFamily = GlassFontFamily,
+                        fontWeight = FontWeight.SemiBold,
+                        fontSize = 12.sp,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                    )
+                }
+            }
+
+            if (onAddCustomSound != null) {
+                Box(
+                    modifier = Modifier
+                        .clip(chipShape)
+                        .background(g.panelTop.copy(alpha = 0.4f), chipShape)
+                        .border(1.dp, g.accent.copy(alpha = 0.55f), chipShape)
+                        .clickable(onClick = onAddCustomSound)
+                        .padding(horizontal = 10.dp, vertical = 5.dp),
+                ) {
+                    Text(
+                        text = "+ Свой звук",
+                        color = g.accent,
+                        fontFamily = GlassFontFamily,
+                        fontWeight = FontWeight.Bold,
                         fontSize = 12.sp,
                     )
                 }

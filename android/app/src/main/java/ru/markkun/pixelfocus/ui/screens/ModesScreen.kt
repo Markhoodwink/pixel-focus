@@ -8,6 +8,7 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
@@ -15,9 +16,9 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -57,67 +58,73 @@ fun ModesScreen(
     var showCreate by remember { mutableStateOf(false) }
     var editingMode by remember { mutableStateOf<FocusMode?>(null) }
 
-    Column(
-        modifier = Modifier
-            .fillMaxSize()
-            .verticalScroll(rememberScrollState())
-            .padding(14.dp),
+    LazyColumn(
+        modifier = Modifier.fillMaxSize(),
+        contentPadding = PaddingValues(14.dp),
         verticalArrangement = Arrangement.spacedBy(12.dp),
     ) {
-        GlassCard {
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.SpaceBetween,
-                verticalAlignment = Alignment.CenterVertically,
-            ) {
-                Column(modifier = Modifier.weight(1f)) {
-                    Text(
-                        text = "Мои режимы фокуса",
-                        color = g.text,
-                        fontFamily = GlassFontFamily,
-                        fontWeight = FontWeight.Bold,
-                        fontSize = 18.sp,
-                    )
-                    Text(
-                        text = "Синхронизируются между ПК и телефоном в реальном времени.",
-                        color = g.textMuted,
-                        fontFamily = GlassFontFamily,
-                        fontSize = 14.sp,
-                    )
-                }
-                GlassButton(
-                    onClick = { showCreate = true },
-                    variant = GlassButtonVariant.PRIMARY,
+        item(key = "modes_header", contentType = "header") {
+            GlassCard {
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.CenterVertically,
                 ) {
-                    Text(
-                        text = "+ Создать",
-                        fontFamily = GlassFontFamily,
-                        fontWeight = FontWeight.Bold,
-                        fontSize = 14.sp,
-                    )
+                    Column(modifier = Modifier.weight(1f)) {
+                        Text(
+                            text = "Мои режимы фокуса",
+                            color = g.text,
+                            fontFamily = GlassFontFamily,
+                            fontWeight = FontWeight.Bold,
+                            fontSize = 18.sp,
+                        )
+                        Text(
+                            text = "Синхронизируются между ПК и телефоном в реальном времени.",
+                            color = g.textMuted,
+                            fontFamily = GlassFontFamily,
+                            fontSize = 14.sp,
+                        )
+                    }
+                    GlassButton(
+                        onClick = { showCreate = true },
+                        variant = GlassButtonVariant.PRIMARY,
+                    ) {
+                        Text(
+                            text = "+ Создать",
+                            fontFamily = GlassFontFamily,
+                            fontWeight = FontWeight.Bold,
+                            fontSize = 14.sp,
+                        )
+                    }
                 }
             }
         }
 
         if (modes.isEmpty()) {
-            GlassCard {
-                Text(
-                    text = "Режимов пока нет",
-                    color = g.text,
-                    fontFamily = GlassFontFamily,
-                    fontWeight = FontWeight.Bold,
-                    fontSize = 17.sp,
-                )
-                Spacer(Modifier.height(6.dp))
-                Text(
-                    text = "Создайте собственный режим с иконкой и удобной длительностью таймера.",
-                    color = g.textMuted,
-                    fontFamily = GlassFontFamily,
-                    fontSize = 14.sp,
-                )
+            item(key = "modes_empty", contentType = "empty") {
+                GlassCard {
+                    Text(
+                        text = "Режимов пока нет",
+                        color = g.text,
+                        fontFamily = GlassFontFamily,
+                        fontWeight = FontWeight.Bold,
+                        fontSize = 17.sp,
+                    )
+                    Spacer(Modifier.height(6.dp))
+                    Text(
+                        text = "Создайте собственный режим с иконкой и удобной длительностью таймера.",
+                        color = g.textMuted,
+                        fontFamily = GlassFontFamily,
+                        fontSize = 14.sp,
+                    )
+                }
             }
         } else {
-            for (mode in modes) {
+            items(
+                items = modes,
+                key = { it.id },
+                contentType = { "mode_card" },
+            ) { mode ->
                 GlassCard {
                     Row(
                         modifier = Modifier.fillMaxWidth(),
@@ -258,19 +265,19 @@ fun ModeEditorDialog(
                 fontSize = 14.sp,
             )
             Spacer(Modifier.height(6.dp))
+            val iconShape = remember { RoundedCornerShape(14.dp) }
             FlowRow(
                 horizontalArrangement = Arrangement.spacedBy(6.dp),
                 verticalArrangement = Arrangement.spacedBy(6.dp),
             ) {
                 for (opt in FOCUS_ICON_CATALOG) {
                     val selected = icon == opt.id
-                    val iconShape = RoundedCornerShape(14.dp)
                     Box(
                         modifier = Modifier
                             .size(48.dp)
                             .clip(iconShape)
                             .background(
-                                color = if (selected) g.accent.copy(alpha = 0.22f) else g.insetBg,
+                                color = if (selected) g.accentContainer else g.insetBg,
                                 shape = iconShape,
                             )
                             .border(

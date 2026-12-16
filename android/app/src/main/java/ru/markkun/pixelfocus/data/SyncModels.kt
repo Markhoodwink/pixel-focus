@@ -2,6 +2,7 @@
 
 package ru.markkun.pixelfocus.data
 
+import androidx.compose.runtime.Immutable
 import java.time.Instant
 import kotlin.math.roundToInt
 import kotlinx.serialization.Serializable
@@ -13,7 +14,7 @@ import kotlinx.serialization.json.buildJsonObject
 import kotlinx.serialization.json.encodeToJsonElement
 import kotlinx.serialization.json.put
 
-const val APP_VERSION = "0.6.0"
+const val APP_VERSION = "0.7.0"
 const val DEFAULT_SERVER_URL = "https://focus.mark-kun.ru"
 const val DEFAULT_DAILY_GOAL_MINUTES = 120
 const val MIN_DAILY_GOAL_MINUTES = 15
@@ -21,6 +22,10 @@ const val MAX_DAILY_GOAL_MINUTES = 720
 const val DEFAULT_AMBIENT_SOUND = "off"
 const val DEFAULT_AMBIENT_VOLUME = 0.35
 const val MAX_SESSION_NOTE_LENGTH = 200
+const val MAX_CUSTOM_SOUND_NAME_LENGTH = 60
+const val MAX_CUSTOM_SOUND_BYTES = 25 * 1024 * 1024L
+const val SOUND_UPLOAD_CHUNK_SIZE = 384_000
+const val MAX_CUSTOM_SOUNDS = 50
 
 val AppJson: Json = Json {
     ignoreUnknownKeys = true
@@ -28,6 +33,18 @@ val AppJson: Json = Json {
     explicitNulls = true
 }
 
+@Immutable
+@Serializable
+data class CustomSoundTrack(
+    val id: String,
+    val name: String,
+    val fileName: String,
+    val mimeType: String = "audio/mpeg",
+    val sizeBytes: Long,
+    val createdAt: String,
+)
+
+@Immutable
 @Serializable
 data class FocusMode(
     val id: String,
@@ -40,6 +57,7 @@ data class FocusMode(
     val updatedAt: String,
 )
 
+@Immutable
 @Serializable
 data class ActiveSession(
     val id: String,
@@ -56,6 +74,7 @@ data class ActiveSession(
     val snoozedDistractions: Int,
 )
 
+@Immutable
 @Serializable
 data class FocusSession(
     val id: String,
@@ -74,6 +93,7 @@ data class FocusSession(
     val note: String? = null,
 )
 
+@Immutable
 @Serializable
 data class DistractionRule(
     val id: String,
@@ -83,6 +103,7 @@ data class DistractionRule(
     val enabled: Boolean,
 )
 
+@Immutable
 @Serializable
 data class DistractionEvent(
     val id: String,
@@ -95,6 +116,7 @@ data class DistractionEvent(
     val occurredAt: String,
 )
 
+@Immutable
 @Serializable
 data class SyncedSettings(
     val themeId: String = "new-year",
@@ -111,6 +133,19 @@ data class SyncedSettings(
 
 private val VALID_THEMES = setOf("new-year", "tropical-forest", "midnight-aurora")
 private val VALID_AMBIENT_SOUNDS = setOf("off", "fireplace", "rain", "wind", "brown_noise")
+private val CUSTOM_SOUND_ID_REGEX = Regex("^custom:([a-zA-Z0-9_-]{1,80})$")
+private val SAFE_CUSTOM_ID_REGEX = Regex("^[a-zA-Z0-9_-]{1,80}$")
+
+fun isValidCustomSoundId(id: String?): Boolean =
+    !id.isNullOrBlank() && SAFE_CUSTOM_ID_REGEX.matches(id)
+
+fun extractCustomSoundId(sound: String?): String? =
+    if (sound == null) null else CUSTOM_SOUND_ID_REGEX.matchEntire(sound)?.groupValues?.getOrNull(1)
+
+fun normalizeCustomSoundName(value: String?, fallback: String = "Свой звук"): String {
+    val trimmed = value?.trim()?.take(MAX_CUSTOM_SOUND_NAME_LENGTH).orEmpty()
+    return trimmed.ifEmpty { fallback }
+}
 
 fun normalizeThemeId(value: String?): String =
     if (value != null && value in VALID_THEMES) value else "new-year"
@@ -121,8 +156,12 @@ fun normalizeColorScheme(value: String?): String =
 fun normalizeDailyGoalMinutes(value: Int?): Int =
     (value ?: DEFAULT_DAILY_GOAL_MINUTES).coerceIn(MIN_DAILY_GOAL_MINUTES, MAX_DAILY_GOAL_MINUTES)
 
-fun normalizeAmbientSound(value: String?): String =
-    if (value != null && value in VALID_AMBIENT_SOUNDS) value else DEFAULT_AMBIENT_SOUND
+fun normalizeAmbientSound(value: String?): String = when {
+    value == null -> DEFAULT_AMBIENT_SOUND
+    value in VALID_AMBIENT_SOUNDS -> value
+    CUSTOM_SOUND_ID_REGEX.matches(value) -> value
+    else -> DEFAULT_AMBIENT_SOUND
+}
 
 fun normalizeAmbientVolume(value: Double?): Double {
     val safe = if (value == null || !value.isFinite()) DEFAULT_AMBIENT_VOLUME else value
@@ -151,22 +190,26 @@ fun normalizeSyncedSettings(raw: SyncedSettings?, fallbackUpdatedAt: String = In
     )
 }
 
+@Immutable
 @Serializable
 data class PublicSyncState(
     val activeSession: ActiveSession? = null,
     val modes: List<FocusMode> = emptyList(),
     val sessions: List<FocusSession> = emptyList(),
     val distractionEvents: List<DistractionEvent> = emptyList(),
+    val customSounds: List<CustomSoundTrack> = emptyList(),
     val settings: SyncedSettings = SyncedSettings(),
     val updatedAt: String = Instant.now().toString(),
 )
 
+@Immutable
 @Serializable
 data class SyncState(
     val activeSession: ActiveSession? = null,
     val modes: List<FocusMode> = emptyList(),
     val sessions: List<FocusSession> = emptyList(),
     val distractionEvents: List<DistractionEvent> = emptyList(),
+    val customSounds: List<CustomSoundTrack> = emptyList(),
     val settings: SyncedSettings = SyncedSettings(),
     val updatedAt: String = Instant.now().toString(),
     val appliedMutationIds: List<String> = emptyList(),
@@ -177,6 +220,7 @@ fun SyncState.toPublicSyncState(): PublicSyncState = PublicSyncState(
     modes = modes,
     sessions = sessions,
     distractionEvents = distractionEvents,
+    customSounds = customSounds,
     settings = normalizeSyncedSettings(settings, updatedAt),
     updatedAt = updatedAt,
 )
@@ -186,6 +230,7 @@ fun PublicSyncState.toSyncState(appliedMutationIds: List<String> = emptyList()):
     modes = modes,
     sessions = sessions,
     distractionEvents = distractionEvents,
+    customSounds = customSounds,
     settings = normalizeSyncedSettings(settings, updatedAt),
     updatedAt = updatedAt,
     appliedMutationIds = appliedMutationIds,
@@ -220,6 +265,7 @@ data class HealthResponse(
     val connectedClients: Int = 0,
 )
 
+@Immutable
 @Serializable
 data class LocalAndroidConfig(
     val clientId: String,
@@ -236,6 +282,7 @@ enum class SyncConnectionStatus(val labelRu: String) {
     ERROR("Нет связи"),
 }
 
+@Immutable
 data class SyncStatusInfo(
     val status: SyncConnectionStatus = SyncConnectionStatus.DISCONNECTED,
     val error: String? = null,
@@ -276,6 +323,7 @@ fun createInitialSyncState(nowIso: String = Instant.now().toString()): SyncState
     modes = emptyList(),
     sessions = emptyList(),
     distractionEvents = emptyList(),
+    customSounds = emptyList(),
     settings = SyncedSettings(
         themeId = "new-year",
         colorScheme = "light",
@@ -502,6 +550,53 @@ object SyncMutationFactory {
             if (distractionRules != null) {
                 put("distractionRules", AppJson.encodeToJsonElement(distractionRules))
             }
+        },
+    )
+
+    fun soundAdd(
+        id: String,
+        timestamp: String,
+        clientId: String,
+        sound: CustomSoundTrack,
+    ): SyncMutation = SyncMutation(
+        id = id,
+        timestamp = timestamp,
+        clientId = clientId,
+        type = "sound:add",
+        payload = buildJsonObject {
+            put("sound", AppJson.encodeToJsonElement(sound))
+        },
+    )
+
+    fun soundRename(
+        id: String,
+        timestamp: String,
+        clientId: String,
+        soundId: String,
+        name: String,
+    ): SyncMutation = SyncMutation(
+        id = id,
+        timestamp = timestamp,
+        clientId = clientId,
+        type = "sound:rename",
+        payload = buildJsonObject {
+            put("id", soundId)
+            put("name", name)
+        },
+    )
+
+    fun soundDelete(
+        id: String,
+        timestamp: String,
+        clientId: String,
+        soundId: String,
+    ): SyncMutation = SyncMutation(
+        id = id,
+        timestamp = timestamp,
+        clientId = clientId,
+        type = "sound:delete",
+        payload = buildJsonObject {
+            put("id", soundId)
         },
     )
 

@@ -111,11 +111,11 @@ export const PixelToggle: React.FC<PixelToggleProps> = ({
         onClick={() => onChange(!checked)}
         className="relative h-6 w-11 shrink-0 rounded-full border p-0.5 transition-all duration-150"
         style={{
-          borderColor: checked ? 'rgba(255, 158, 0, 0.55)' : 'var(--pf-border)',
+          borderColor: checked ? 'rgba(var(--pf-accent-rgb), 0.58)' : 'var(--pf-border)',
           background: checked
-            ? 'linear-gradient(135deg, #ff9e00 0%, #ff6b00 100%)'
+            ? 'var(--pf-btn-primary-bg)'
             : 'var(--pf-glass-inset-bg)',
-          boxShadow: checked ? '0 0 14px rgba(255, 158, 0, 0.34)' : 'none',
+          boxShadow: checked ? '0 0 14px rgba(var(--pf-accent-rgb), 0.34)' : 'none',
         }}
       >
         <span

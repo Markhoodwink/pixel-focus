@@ -1,7 +1,11 @@
-import { AmbientSoundId } from '@pixel-focus/shared';
+import {
+  AmbientSoundId,
+  BuiltInAmbientSoundId,
+  extractCustomSoundId,
+} from '@pixel-focus/shared';
 
 export const AMBIENT_SOUND_LABELS: ReadonlyArray<{
-  id: Exclude<AmbientSoundId, 'off'>;
+  id: Exclude<BuiltInAmbientSoundId, 'off'>;
   label: string;
 }> = [
   { id: 'fireplace', label: 'Костёр' },
@@ -10,7 +14,12 @@ export const AMBIENT_SOUND_LABELS: ReadonlyArray<{
   { id: 'brown_noise', label: 'Шум' },
 ];
 
-type ActiveSoundKind = Exclude<AmbientSoundId, 'off'>;
+export interface LoadedCustomSound {
+  bytes: Uint8Array;
+  mimeType: string;
+}
+
+export type CustomSoundLoader = (soundId: string) => Promise<LoadedCustomSound | null>;
 
 function createNoiseBuffer(
   ctx: AudioContext,
@@ -31,12 +40,12 @@ function createNoiseBuffer(
     for (let i = 0; i < length; i += 1) {
       const white = Math.random() * 2 - 1;
       if (mode === 'white') {
-        data[i] = white * 0.45;
+        data[i] = white * 0.42;
       } else if (mode === 'pink') {
         b0 = 0.99765 * b0 + white * 0.099046;
         b1 = 0.963 * b1 + white * 0.2965164;
         b2 = 0.57 * b2 + white * 1.0526913;
-        data[i] = (b0 + b1 + b2 + white * 0.1848) * 0.14;
+        data[i] = (b0 + b1 + b2 + white * 0.1848) * 0.13;
       } else {
         lastOut = (lastOut + 0.02 * white) / 1.02;
         data[i] = Math.max(-1, Math.min(1, lastOut * 3.1));
@@ -48,8 +57,8 @@ function createNoiseBuffer(
 }
 
 /**
- * Pure Web Audio procedural ambient soundscape synthesizer.
- * Uses zero external audio files and disposes AudioContext completely when stopped.
+ * Pure Web Audio procedural ambient soundscape + seamless custom track player.
+ * Releases AudioContext, timers, HTMLAudioElement, and Blob URLs completely when stopped.
  */
 export class AmbientAudioEngine {
   private ctx: AudioContext | null = null;
@@ -57,11 +66,18 @@ export class AmbientAudioEngine {
   private sources: AudioScheduledSourceNode[] = [];
   private nodes: AudioNode[] = [];
   private timers: number[] = [];
-  private activeKind: ActiveSoundKind | null = null;
+  private customAudio: HTMLAudioElement | null = null;
+  private customBlobUrl: string | null = null;
+  private activeKind: AmbientSoundId | null = null;
   private currentVolume = 0.35;
+  private playGeneration = 0;
 
   isPlaying(): boolean {
-    return this.activeKind !== null && this.ctx !== null;
+    return (
+      this.activeKind !== null &&
+      this.activeKind !== 'off' &&
+      (this.ctx !== null || this.customAudio !== null)
+    );
   }
 
   setVolume(volume: number): void {
@@ -70,21 +86,39 @@ export class AmbientAudioEngine {
     if (this.ctx && this.masterGain) {
       this.masterGain.gain.setTargetAtTime(safe * 0.8, this.ctx.currentTime, 0.08);
     }
+    if (this.customAudio) {
+      this.customAudio.volume = safe;
+    }
   }
 
-  start(kind: AmbientSoundId, volume: number): void {
+  start(
+    kind: AmbientSoundId,
+    volume: number,
+    customLoader?: CustomSoundLoader,
+  ): void {
     if (kind === 'off') {
       this.stop();
       return;
     }
 
     const safeVolume = Math.max(0, Math.min(1, Number.isFinite(volume) ? volume : 0.35));
-    if (this.activeKind === kind && this.ctx) {
+    if (this.activeKind === kind && (this.ctx || this.customAudio)) {
       this.setVolume(safeVolume);
       return;
     }
 
     this.stopImmediate();
+    const generation = ++this.playGeneration;
+    this.activeKind = kind;
+    this.currentVolume = safeVolume;
+
+    const customId = extractCustomSoundId(kind);
+    if (customId) {
+      if (customLoader) {
+        void this.startCustomTrack(customId, safeVolume, generation, customLoader);
+      }
+      return;
+    }
 
     const AudioCtx =
       typeof window !== 'undefined'
@@ -110,8 +144,6 @@ export class AmbientAudioEngine {
 
     this.ctx = ctx;
     this.masterGain = masterGain;
-    this.activeKind = kind;
-    this.currentVolume = safeVolume;
 
     if (ctx.state === 'suspended') {
       void ctx.resume().catch(() => undefined);
@@ -133,17 +165,49 @@ export class AmbientAudioEngine {
     }
   }
 
+  private async startCustomTrack(
+    soundId: string,
+    volume: number,
+    generation: number,
+    customLoader: CustomSoundLoader,
+  ): Promise<void> {
+    try {
+      const loaded = await customLoader(soundId);
+      if (!loaded || generation !== this.playGeneration || this.activeKind !== `custom:${soundId}`) {
+        return;
+      }
+
+      const copy = new Uint8Array(loaded.bytes.byteLength);
+      copy.set(loaded.bytes);
+      const blob = new Blob([copy], { type: loaded.mimeType || 'audio/mpeg' });
+      const blobUrl = URL.createObjectURL(blob);
+
+      if (generation !== this.playGeneration || this.activeKind !== `custom:${soundId}`) {
+        URL.revokeObjectURL(blobUrl);
+        return;
+      }
+
+      const audio = new Audio(blobUrl);
+      audio.loop = true;
+      audio.volume = volume;
+      this.customBlobUrl = blobUrl;
+      this.customAudio = audio;
+      await audio.play().catch(() => undefined);
+    } catch {
+      // Ignore audio playback load failures gracefully
+    }
+  }
+
   stop(): void {
-    if (!this.ctx) {
+    this.playGeneration += 1;
+    if (!this.ctx && !this.customAudio) {
       this.activeKind = null;
       return;
     }
     this.clearTimers();
-    const ctx = this.ctx;
-    const gain = this.masterGain;
-    if (gain) {
+    if (this.ctx && this.masterGain) {
       try {
-        gain.gain.setTargetAtTime(0.0001, ctx.currentTime, 0.06);
+        this.masterGain.gain.setTargetAtTime(0.0001, this.ctx.currentTime, 0.06);
       } catch {
         // Ignore teardown errors
       }
@@ -153,6 +217,25 @@ export class AmbientAudioEngine {
 
   private stopImmediate(): void {
     this.clearTimers();
+
+    if (this.customAudio) {
+      try {
+        this.customAudio.pause();
+        this.customAudio.src = '';
+      } catch {
+        // Ignore
+      }
+      this.customAudio = null;
+    }
+    if (this.customBlobUrl) {
+      try {
+        URL.revokeObjectURL(this.customBlobUrl);
+      } catch {
+        // Ignore
+      }
+      this.customBlobUrl = null;
+    }
+
     for (const src of this.sources) {
       try {
         src.stop();
@@ -192,9 +275,21 @@ export class AmbientAudioEngine {
 
   private clearTimers(): void {
     for (const id of this.timers) {
-      window.clearInterval(id);
+      window.clearTimeout(id);
     }
     this.timers = [];
+  }
+
+  private scheduleRecursive(delayMs: () => number, fn: () => void): void {
+    const step = () => {
+      const timerId = window.setTimeout(() => {
+        if (!this.ctx || !this.masterGain) return;
+        fn();
+        step();
+      }, delayMs());
+      this.timers.push(timerId);
+    };
+    step();
   }
 
   private buildBrownNoise(ctx: AudioContext, dest: GainNode): void {
@@ -208,7 +303,7 @@ export class AmbientAudioEngine {
     lp.Q.value = 0.7;
 
     const gain = ctx.createGain();
-    gain.gain.value = 0.75;
+    gain.gain.value = 0.78;
 
     src.connect(lp);
     lp.connect(gain);
@@ -220,134 +315,197 @@ export class AmbientAudioEngine {
   }
 
   private buildRain(ctx: AudioContext, dest: GainNode): void {
-    const src = ctx.createBufferSource();
-    src.buffer = createNoiseBuffer(ctx, 4, 'pink');
-    src.loop = true;
+    // Warm pink + brown rainbed with zero harsh high-frequency hiss
+    const pinkSrc = ctx.createBufferSource();
+    pinkSrc.buffer = createNoiseBuffer(ctx, 5, 'pink');
+    pinkSrc.loop = true;
 
-    const midBand = ctx.createBiquadFilter();
-    midBand.type = 'bandpass';
-    midBand.frequency.value = 980;
-    midBand.Q.value = 0.55;
+    const hp = ctx.createBiquadFilter();
+    hp.type = 'highpass';
+    hp.frequency.value = 180;
+    hp.Q.value = 0.5;
 
-    const highShelf = ctx.createBiquadFilter();
-    highShelf.type = 'lowpass';
-    highShelf.frequency.value = 3600;
+    const warmth = ctx.createBiquadFilter();
+    warmth.type = 'lowshelf';
+    warmth.frequency.value = 360;
+    warmth.gain.value = 4;
+
+    const gentleLp = ctx.createBiquadFilter();
+    gentleLp.type = 'lowpass';
+    gentleLp.frequency.value = 1950;
+    gentleLp.Q.value = 0.55;
 
     const bedGain = ctx.createGain();
-    bedGain.gain.value = 0.65;
+    bedGain.gain.value = 0.62;
 
-    src.connect(midBand);
-    midBand.connect(highShelf);
-    highShelf.connect(bedGain);
+    pinkSrc.connect(hp);
+    hp.connect(warmth);
+    warmth.connect(gentleLp);
+    gentleLp.connect(bedGain);
     bedGain.connect(dest);
-    src.start();
+    pinkSrc.start();
 
-    this.sources.push(src);
-    this.nodes.push(midBand, highShelf, bedGain);
+    const brownSrc = ctx.createBufferSource();
+    brownSrc.buffer = createNoiseBuffer(ctx, 5, 'brown');
+    brownSrc.loop = true;
+    const brownLp = ctx.createBiquadFilter();
+    brownLp.type = 'lowpass';
+    brownLp.frequency.value = 420;
+    const brownGain = ctx.createGain();
+    brownGain.gain.value = 0.42;
 
-    const dropTimer = window.setInterval(() => {
-      if (!this.ctx || !this.masterGain || this.activeKind !== 'rain') return;
-      if (Math.random() > 0.65) return;
-      const now = this.ctx.currentTime;
-      const osc = this.ctx.createOscillator();
-      const dropGain = this.ctx.createGain();
-      osc.type = 'sine';
-      const baseFreq = 900 + Math.random() * 1400;
-      osc.frequency.setValueAtTime(baseFreq, now);
-      osc.frequency.exponentialRampToValueAtTime(baseFreq * 1.35, now + 0.045);
+    brownSrc.connect(brownLp);
+    brownLp.connect(brownGain);
+    brownGain.connect(dest);
+    brownSrc.start();
 
-      dropGain.gain.setValueAtTime(0.0001, now);
-      dropGain.gain.linearRampToValueAtTime(0.035, now + 0.008);
-      dropGain.gain.exponentialRampToValueAtTime(0.0001, now + 0.06);
+    this.sources.push(pinkSrc, brownSrc);
+    this.nodes.push(hp, warmth, gentleLp, bedGain, brownLp, brownGain);
 
-      osc.connect(dropGain);
-      dropGain.connect(this.masterGain);
-      osc.start(now);
-      osc.stop(now + 0.07);
-    }, 180);
+    // Soft damped droplet resonances
+    this.scheduleRecursive(
+      () => 160 + Math.random() * 340,
+      () => {
+        if (!this.ctx || !this.masterGain || this.activeKind !== 'rain') return;
+        const now = this.ctx.currentTime;
+        const osc = this.ctx.createOscillator();
+        const lp = this.ctx.createBiquadFilter();
+        const dropGain = this.ctx.createGain();
 
-    this.timers.push(dropTimer);
+        osc.type = 'sine';
+        const baseFreq = 520 + Math.random() * 680;
+        osc.frequency.setValueAtTime(baseFreq, now);
+        osc.frequency.exponentialRampToValueAtTime(baseFreq * 1.18, now + 0.038);
+
+        lp.type = 'lowpass';
+        lp.frequency.value = 1600;
+
+        const peak = 0.015 + Math.random() * 0.02;
+        dropGain.gain.setValueAtTime(0.0001, now);
+        dropGain.gain.linearRampToValueAtTime(peak, now + 0.006);
+        dropGain.gain.exponentialRampToValueAtTime(0.0001, now + 0.055);
+
+        osc.connect(lp);
+        lp.connect(dropGain);
+        dropGain.connect(this.masterGain);
+        osc.start(now);
+        osc.stop(now + 0.065);
+      },
+    );
   }
 
   private buildFireplace(ctx: AudioContext, dest: GainNode): void {
+    // Deep warm hearth rumble with subtle slow flame swell
     const rumbleSrc = ctx.createBufferSource();
-    rumbleSrc.buffer = createNoiseBuffer(ctx, 4, 'brown');
+    rumbleSrc.buffer = createNoiseBuffer(ctx, 5, 'brown');
     rumbleSrc.loop = true;
 
     const rumbleLp = ctx.createBiquadFilter();
     rumbleLp.type = 'lowpass';
-    rumbleLp.frequency.value = 135;
+    rumbleLp.frequency.value = 145;
+    rumbleLp.Q.value = 0.65;
 
     const rumbleGain = ctx.createGain();
-    rumbleGain.gain.value = 0.85;
+    rumbleGain.gain.value = 0.78;
+
+    const flameLfo = ctx.createOscillator();
+    flameLfo.type = 'sine';
+    flameLfo.frequency.value = 0.16;
+    const flameMod = ctx.createGain();
+    flameMod.gain.value = 0.16;
+    flameLfo.connect(flameMod);
+    flameMod.connect(rumbleGain.gain);
 
     rumbleSrc.connect(rumbleLp);
     rumbleLp.connect(rumbleGain);
     rumbleGain.connect(dest);
     rumbleSrc.start();
+    flameLfo.start();
 
-    this.sources.push(rumbleSrc);
-    this.nodes.push(rumbleLp, rumbleGain);
+    this.sources.push(rumbleSrc, flameLfo);
+    this.nodes.push(rumbleLp, rumbleGain, flameMod);
 
-    const crackleBuffer = createNoiseBuffer(ctx, 0.08, 'white');
-    const crackleTimer = window.setInterval(() => {
-      if (!this.ctx || !this.masterGain || this.activeKind !== 'fireplace') return;
-      if (Math.random() > 0.52) return;
-      const now = this.ctx.currentTime;
-      const pop = this.ctx.createBufferSource();
-      pop.buffer = crackleBuffer;
+    const crackleBuffer = createNoiseBuffer(ctx, 0.07, 'pink');
+    // Irregular sparse wood crackles & soft ember pops
+    this.scheduleRecursive(
+      () => 110 + Math.random() * 340,
+      () => {
+        if (!this.ctx || !this.masterGain || this.activeKind !== 'fireplace') return;
+        const now = this.ctx.currentTime;
+        const pop = this.ctx.createBufferSource();
+        pop.buffer = crackleBuffer;
 
-      const bp = this.ctx.createBiquadFilter();
-      bp.type = 'bandpass';
-      bp.frequency.value = 1700 + Math.random() * 2400;
-      bp.Q.value = 3.2;
+        const bp = this.ctx.createBiquadFilter();
+        bp.type = 'bandpass';
+        bp.frequency.value = 950 + Math.random() * 1950;
+        bp.Q.value = 2.4;
 
-      const popGain = this.ctx.createGain();
-      const peak = 0.09 + Math.random() * 0.14;
-      popGain.gain.setValueAtTime(0.0001, now);
-      popGain.gain.linearRampToValueAtTime(peak, now + 0.004);
-      popGain.gain.exponentialRampToValueAtTime(0.0001, now + 0.045);
+        const lp = this.ctx.createBiquadFilter();
+        lp.type = 'lowpass';
+        lp.frequency.value = 3400;
 
-      pop.connect(bp);
-      bp.connect(popGain);
-      popGain.connect(this.masterGain);
-      pop.start(now);
-      pop.stop(now + 0.055);
-    }, 140);
+        const popGain = this.ctx.createGain();
+        const peak = 0.055 + Math.random() * 0.11;
+        const dur = 0.022 + Math.random() * 0.032;
+        popGain.gain.setValueAtTime(0.0001, now);
+        popGain.gain.linearRampToValueAtTime(peak, now + 0.003);
+        popGain.gain.exponentialRampToValueAtTime(0.0001, now + dur);
 
-    this.timers.push(crackleTimer);
+        pop.connect(bp);
+        bp.connect(lp);
+        lp.connect(popGain);
+        popGain.connect(this.masterGain);
+        pop.start(now);
+        pop.stop(now + dur + 0.01);
+      },
+    );
   }
 
   private buildWind(ctx: AudioContext, dest: GainNode): void {
+    // Smooth dual-LFO resonant air sweep without whistling artifacts
     const src = ctx.createBufferSource();
-    src.buffer = createNoiseBuffer(ctx, 4, 'pink');
+    src.buffer = createNoiseBuffer(ctx, 6, 'pink');
     src.loop = true;
 
     const filter = ctx.createBiquadFilter();
     filter.type = 'bandpass';
-    filter.frequency.value = 380;
-    filter.Q.value = 1.8;
+    filter.frequency.value = 340;
+    filter.Q.value = 0.95;
 
-    const lfo = ctx.createOscillator();
-    lfo.type = 'sine';
-    lfo.frequency.value = 0.11;
-    const lfoGain = ctx.createGain();
-    lfoGain.gain.value = 190;
+    const smoothLp = ctx.createBiquadFilter();
+    smoothLp.type = 'lowpass';
+    smoothLp.frequency.value = 950;
+    smoothLp.Q.value = 0.5;
 
-    lfo.connect(lfoGain);
-    lfoGain.connect(filter.frequency);
+    const lfoSlow = ctx.createOscillator();
+    lfoSlow.type = 'sine';
+    lfoSlow.frequency.value = 0.07;
+    const lfoSlowGain = ctx.createGain();
+    lfoSlowGain.gain.value = 145;
+    lfoSlow.connect(lfoSlowGain);
+    lfoSlowGain.connect(filter.frequency);
+
+    const lfoDrift = ctx.createOscillator();
+    lfoDrift.type = 'sine';
+    lfoDrift.frequency.value = 0.115;
+    const lfoDriftGain = ctx.createGain();
+    lfoDriftGain.gain.value = 75;
+    lfoDrift.connect(lfoDriftGain);
+    lfoDriftGain.connect(filter.frequency);
 
     const gain = ctx.createGain();
-    gain.gain.value = 0.65;
+    gain.gain.value = 0.72;
 
     src.connect(filter);
-    filter.connect(gain);
+    filter.connect(smoothLp);
+    smoothLp.connect(gain);
     gain.connect(dest);
 
     src.start();
-    lfo.start();
+    lfoSlow.start();
+    lfoDrift.start();
 
-    this.sources.push(src, lfo);
-    this.nodes.push(filter, lfoGain, gain);
+    this.sources.push(src, lfoSlow, lfoDrift);
+    this.nodes.push(filter, smoothLp, lfoSlowGain, lfoDriftGain, gain);
   }
 }

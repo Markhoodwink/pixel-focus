@@ -59,12 +59,12 @@ export const GlassCircularTimer: React.FC<GlassCircularTimerProps> = ({
           className="pointer-events-none absolute inset-2 rounded-full transition-all duration-500"
           style={{
             background: isCompleted
-              ? 'radial-gradient(circle, rgba(0, 240, 255, 0.24) 0%, transparent 72%)'
+              ? 'radial-gradient(circle, rgba(82, 183, 136, 0.24) 0%, transparent 72%)'
               : isRunning
-                ? 'radial-gradient(circle, rgba(255, 158, 0, 0.28) 0%, rgba(255, 107, 0, 0.08) 54%, transparent 74%)'
+                ? 'radial-gradient(circle, rgba(var(--pf-accent-rgb), 0.28) 0%, rgba(var(--pf-accent-rgb), 0.08) 54%, transparent 74%)'
                 : isPaused
-                  ? 'radial-gradient(circle, rgba(255, 158, 0, 0.14) 0%, transparent 72%)'
-                  : 'radial-gradient(circle, rgba(255, 158, 0, 0.10) 0%, transparent 72%)',
+                  ? 'radial-gradient(circle, rgba(var(--pf-accent-rgb), 0.14) 0%, transparent 72%)'
+                  : 'radial-gradient(circle, rgba(var(--pf-accent-rgb), 0.10) 0%, transparent 72%)',
             filter: 'blur(12px)',
           }}
         />
@@ -90,14 +90,14 @@ export const GlassCircularTimer: React.FC<GlassCircularTimerProps> = ({
             <linearGradient id={gradId} x1="0%" y1="0%" x2="100%" y2="100%">
               {isCompleted ? (
                 <>
-                  <stop offset="0%" stopColor="var(--pf-success, #38bdf8)" />
-                  <stop offset="100%" stopColor="var(--pf-ring-end, #00f0ff)" />
+                  <stop offset="0%" stopColor="var(--pf-success)" />
+                  <stop offset="100%" stopColor="var(--pf-ring-end)" />
                 </>
               ) : (
                 <>
-                  <stop offset="0%" stopColor="var(--pf-ring-start, #fbbf24)" />
-                  <stop offset="52%" stopColor="var(--pf-accent, #ff9e00)" />
-                  <stop offset="100%" stopColor="var(--pf-ring-end, #ff5500)" />
+                  <stop offset="0%" stopColor="var(--pf-ring-start)" />
+                  <stop offset="52%" stopColor="var(--pf-accent)" />
+                  <stop offset="100%" stopColor="var(--pf-ring-end)" />
                 </>
               )}
             </linearGradient>
@@ -107,7 +107,7 @@ export const GlassCircularTimer: React.FC<GlassCircularTimerProps> = ({
                 dx="0"
                 dy="0"
                 stdDeviation={isRunning || isCompleted ? '4.2' : '2.2'}
-                floodColor={isCompleted ? '#00f0ff' : '#ff8c00'}
+                floodColor={isCompleted ? 'var(--pf-success)' : 'var(--pf-accent)'}
                 floodOpacity={isRunning || isCompleted ? '0.65' : '0.32'}
               />
             </filter>
@@ -166,8 +166,8 @@ export const GlassCircularTimer: React.FC<GlassCircularTimerProps> = ({
               cx={tipX}
               cy={tipY}
               r={isLarge ? '5.5' : '6'}
-              fill="var(--pf-accent-text, #fff7d6)"
-              stroke="var(--pf-ring-start, #fbbf24)"
+              fill="var(--pf-accent-text)"
+              stroke="var(--pf-ring-start)"
               strokeWidth="2"
               filter={`url(#${glowId})`}
             />

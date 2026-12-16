@@ -44,7 +44,7 @@ const MATCH_TARGET_LABEL: Record<DistractionMatchTarget, string> = {
 export const SettingsView: React.FC<SettingsViewProps> = ({ controller }) => {
   const { state, localConfig, syncStatus, syncError, pendingCount, watcherStatus, isPackaged } =
     controller.snapshot;
-  const { settings } = state;
+  const { settings, customSounds } = state;
 
   const [serverUrl, setServerUrl] = useState(localConfig.serverUrl);
   const [syncToken, setSyncToken] = useState(localConfig.syncToken);
@@ -54,6 +54,9 @@ export const SettingsView: React.FC<SettingsViewProps> = ({ controller }) => {
   const [newRulePattern, setNewRulePattern] = useState('');
   const [newRuleTarget, setNewRuleTarget] = useState<DistractionMatchTarget>('process');
   const [ruleError, setRuleError] = useState<string | null>(null);
+  const [soundError, setSoundError] = useState<string | null>(null);
+  const [renamingSoundId, setRenamingSoundId] = useState<string | null>(null);
+  const [renameDraft, setRenameDraft] = useState('');
 
   useEffect(() => {
     setServerUrl(localConfig.serverUrl);
@@ -189,7 +192,7 @@ export const SettingsView: React.FC<SettingsViewProps> = ({ controller }) => {
                     dailyGoalMinutes: Number(e.target.value),
                   })
                 }
-                className="min-w-[160px] flex-1 cursor-pointer accent-amber-500"
+                className="pf-slider min-w-[160px] flex-1 cursor-pointer"
               />
               {[60, 120, 180, 240].map((preset) => (
                 <PixelButton
@@ -204,12 +207,12 @@ export const SettingsView: React.FC<SettingsViewProps> = ({ controller }) => {
             </div>
           </div>
 
-          <div className="space-y-2">
+          <div className="space-y-2.5">
             <div className="flex flex-wrap items-center justify-between gap-2">
               <div>
                 <div className="text-[15px] font-bold leading-snug">Фоновый звук фокуса</div>
                 <div className="text-[13px]" style={{ color: 'var(--pf-text-muted)' }}>
-                  Офлайн-генерация Web Audio: работает только во время активной сессии.
+                  Встроенные сцены Web Audio и ваши синхронизируемые треки (работают только во время фокуса).
                 </div>
               </div>
               <span className="text-[13px] font-bold tabular-nums" style={{ color: 'var(--pf-text-muted)' }}>
@@ -232,6 +235,18 @@ export const SettingsView: React.FC<SettingsViewProps> = ({ controller }) => {
                   {item.label}
                 </PixelButton>
               ))}
+              <PixelButton
+                size="xs"
+                variant="secondary"
+                onClick={() => {
+                  setSoundError(null);
+                  void controller.importCustomSound().then((res) => {
+                    if (res.error) setSoundError(res.error);
+                  });
+                }}
+              >
+                + Добавить звук
+              </PixelButton>
               <input
                 type="range"
                 aria-label="Громкость звука в настройках"
@@ -243,9 +258,113 @@ export const SettingsView: React.FC<SettingsViewProps> = ({ controller }) => {
                     ambientVolume: Number(e.target.value) / 100,
                   })
                 }
-                className="ml-auto w-28 cursor-pointer accent-amber-500"
+                className="pf-slider ml-auto w-28 cursor-pointer"
               />
             </div>
+
+            {soundError ? (
+              <div className="text-[13px] font-semibold" style={{ color: 'var(--pf-danger)' }}>
+                {soundError}
+              </div>
+            ) : null}
+
+            {customSounds.length > 0 ? (
+              <div className="space-y-1.5 pt-1">
+                {customSounds.map((track) => {
+                  const trackSoundId = `custom:${track.id}` as AmbientSoundId;
+                  const isActiveTrack = settings.ambientSound === trackSoundId;
+                  const isRenaming = renamingSoundId === track.id;
+                  const sizeMb = (track.sizeBytes / (1024 * 1024)).toFixed(1);
+                  return (
+                    <div
+                      key={track.id}
+                      className="flex flex-wrap items-center justify-between gap-2 rounded-xl border px-3 py-2"
+                      style={{
+                        borderColor: isActiveTrack
+                          ? 'var(--pf-glass-chip-active-border)'
+                          : 'var(--pf-glass-border)',
+                        background: isActiveTrack
+                          ? 'var(--pf-glass-chip-active-bg)'
+                          : 'var(--pf-glass-inset-bg)',
+                      }}
+                    >
+                      {isRenaming ? (
+                        <form
+                          className="flex flex-1 flex-wrap items-center gap-2"
+                          onSubmit={(e) => {
+                            e.preventDefault();
+                            const nextName = renameDraft.trim();
+                            if (nextName) {
+                              void controller.renameCustomSound(track.id, nextName);
+                            }
+                            setRenamingSoundId(null);
+                          }}
+                        >
+                          <input
+                            type="text"
+                            value={renameDraft}
+                            onChange={(e) => setRenameDraft(e.target.value)}
+                            maxLength={60}
+                            aria-label="Новое название звука"
+                            className="glass-input min-w-[160px] flex-1 px-2.5 py-1 text-[13px] font-semibold"
+                          />
+                          <PixelButton type="submit" size="xs" variant="primary">
+                            Сохранить
+                          </PixelButton>
+                          <PixelButton
+                            size="xs"
+                            variant="neutral"
+                            onClick={() => setRenamingSoundId(null)}
+                          >
+                            Отмена
+                          </PixelButton>
+                        </form>
+                      ) : (
+                        <>
+                          <div className="flex min-w-0 items-center gap-2">
+                            <span className="truncate text-[14px] font-bold">♪ {track.name}</span>
+                            <span className="text-[12px] tabular-nums" style={{ color: 'var(--pf-text-muted)' }}>
+                              {sizeMb} МБ
+                            </span>
+                            {isActiveTrack ? <PixelBadge tone="accent">Активен</PixelBadge> : null}
+                          </div>
+                          <div className="flex flex-wrap items-center gap-1.5">
+                            <PixelButton
+                              size="xs"
+                              variant={isActiveTrack ? 'primary' : 'neutral'}
+                              onClick={() =>
+                                void controller.updateSettings({
+                                  ambientSound: isActiveTrack ? 'off' : trackSoundId,
+                                })
+                              }
+                            >
+                              {isActiveTrack ? 'Выбрать: вкл' : 'Выбрать'}
+                            </PixelButton>
+                            <PixelButton
+                              size="xs"
+                              variant="secondary"
+                              onClick={() => {
+                                setRenamingSoundId(track.id);
+                                setRenameDraft(track.name);
+                              }}
+                            >
+                              Переименовать
+                            </PixelButton>
+                            <PixelButton
+                              size="xs"
+                              variant="danger"
+                              onClick={() => void controller.deleteCustomSound(track.id)}
+                            >
+                              Удалить
+                            </PixelButton>
+                          </div>
+                        </>
+                      )}
+                    </div>
+                  );
+                })}
+              </div>
+            ) : null}
           </div>
         </div>
 

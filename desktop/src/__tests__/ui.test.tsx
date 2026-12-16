@@ -22,6 +22,7 @@ function createMockSnapshot() {
       modes: [],
       sessions: [],
       distractionEvents: [],
+      customSounds: [],
       settings: {
         themeId: 'new-year' as const,
         colorScheme: 'light' as const,
@@ -108,11 +109,22 @@ describe('PixelFocus Desktop Pure Glassmorphism UI', () => {
     expect(screen.getByRole('button', { name: 'Пауза' })).toBeTruthy();
   });
 
-  it('switches to StatsView and renders productivity KPIs and 12 productivity achievements', () => {
+  it('switches to StatsView and renders AI export card, productivity KPIs and 12 achievements', async () => {
+    const writeTextMock = vi.fn().mockResolvedValue(undefined);
+    Object.defineProperty(navigator, 'clipboard', {
+      value: { writeText: writeTextMock },
+      configurable: true,
+    });
+
     window.location.hash = '#/main';
     render(<App />);
 
     fireEvent.click(screen.getByRole('button', { name: 'Статистика' }));
+    expect(screen.getByText('Экспорт для анализа в ИИ')).toBeTruthy();
+    fireEvent.click(screen.getByRole('button', { name: 'Скопировать отчёт для ИИ' }));
+    expect(writeTextMock).toHaveBeenCalledTimes(1);
+    expect(await screen.findByText('Скопировано!')).toBeTruthy();
+
     const todayLabel = screen.getByText('Сегодня');
     expect(todayLabel).toBeTruthy();
     const todayValue = todayLabel.nextElementSibling;
@@ -130,11 +142,13 @@ describe('PixelFocus Desktop Pure Glassmorphism UI', () => {
     expect(screen.getByText('История сессий')).toBeTruthy();
   });
 
-  it('switches to SettingsView, displays v0.6.0, watcher status, light/dark & palette toggles without style switcher', () => {
+  it('switches to SettingsView, displays v0.7.0, signature theme accents, and custom sound button', () => {
     window.location.hash = '#/main';
     render(<App />);
 
     expect(document.documentElement.dataset.scheme).toBe('light');
+    expect(document.documentElement.style.getPropertyValue('--pf-accent')).toBe('#e63946');
+    expect(screen.getByRole('button', { name: '+ Добавить звук' })).toBeTruthy();
 
     fireEvent.click(screen.getByRole('button', { name: 'Включить тёмную тему' }));
     expect(document.documentElement.dataset.scheme).toBe('dark');
@@ -142,7 +156,7 @@ describe('PixelFocus Desktop Pure Glassmorphism UI', () => {
     expect(document.documentElement.dataset.scheme).toBe('light');
 
     fireEvent.click(screen.getByRole('button', { name: 'Настройки' }));
-    expect(screen.getByText('v0.6.0')).toBeTruthy();
+    expect(screen.getByText('v0.7.0')).toBeTruthy();
     expect(screen.getByText('Оформление и палитра')).toBeTruthy();
     expect(screen.queryByText('Стиль интерфейса')).toBeNull();
     expect(screen.getByText('Статус наблюдателя:')).toBeTruthy();
@@ -151,10 +165,11 @@ describe('PixelFocus Desktop Pure Glassmorphism UI', () => {
     expect(
       screen.getByText(/Режим разработки: автозапуск с Windows активируется автоматически/),
     ).toBeTruthy();
-    expect(screen.getByText(/Версия 0\.6\.0 \(2026-12-16\)/)).toBeTruthy();
+    expect(screen.getByText(/Версия 0\.7\.0 \(2026-12-16\)/)).toBeTruthy();
 
     fireEvent.click(screen.getByRole('button', { name: /Северное сияние/i }));
     expect(document.documentElement.dataset.theme).toBe('midnight-aurora');
+    expect(document.documentElement.style.getPropertyValue('--pf-accent')).toBe('#7c3aed');
   });
 
   it('allows selecting ambient sound and saving a session completion note', async () => {
@@ -192,6 +207,11 @@ describe('PixelFocus Desktop Pure Glassmorphism UI', () => {
       syncNow: vi.fn(),
       windowAction: vi.fn(),
       resolveDistraction: vi.fn(),
+      importCustomSound: vi.fn().mockResolvedValue({ sound: null, snapshot: initial }),
+      readCustomSound: vi.fn().mockResolvedValue(null),
+      deleteCustomSound: vi.fn().mockResolvedValue(initial),
+      renameCustomSound: vi.fn().mockResolvedValue(initial),
+      saveExportFile: vi.fn().mockResolvedValue({ saved: true }),
       onSnapshotUpdated: () => () => undefined,
       onDistractionAlert: () => () => undefined,
     };
@@ -231,6 +251,11 @@ describe('PixelFocus Desktop Pure Glassmorphism UI', () => {
       syncNow: vi.fn(),
       windowAction: vi.fn(),
       resolveDistraction: resolveMock,
+      importCustomSound: vi.fn().mockResolvedValue({ sound: null, snapshot: baseSnapshot }),
+      readCustomSound: vi.fn().mockResolvedValue(null),
+      deleteCustomSound: vi.fn().mockResolvedValue(baseSnapshot),
+      renameCustomSound: vi.fn().mockResolvedValue(baseSnapshot),
+      saveExportFile: vi.fn().mockResolvedValue({ saved: true }),
       onSnapshotUpdated: () => () => undefined,
       onDistractionAlert: () => () => undefined,
     };

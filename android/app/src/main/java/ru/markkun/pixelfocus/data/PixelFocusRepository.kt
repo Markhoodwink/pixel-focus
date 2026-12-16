@@ -1,6 +1,7 @@
 package ru.markkun.pixelfocus.data
 
 import android.content.Context
+import android.net.Uri
 import java.io.File
 import java.time.Instant
 import java.util.UUID
@@ -11,11 +12,13 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 import ru.markkun.pixelfocus.service.FocusServiceCoordinator
 
 class PixelFocusRepository(private val appContext: Context) {
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
     private val store = LocalJsonStore(File(appContext.filesDir, "pixelfocus"))
+    private val soundStore = LocalSoundStore(appContext)
 
     private val _state = MutableStateFlow(store.getState())
     val state: StateFlow<PublicSyncState> = _state.asStateFlow()
@@ -45,6 +48,63 @@ class PixelFocusRepository(private val appContext: Context) {
         _state.value = next
         _pendingCount.value = store.getPendingCount()
         syncMonitorService(next)
+        if (next.customSounds.isNotEmpty()) {
+            val cfg = _localConfig.value
+            scope.launch {
+                soundStore.syncSoundsWithServer(next.customSounds, cfg.serverUrl, cfg.syncToken)
+            }
+        }
+    }
+
+    fun resolveCustomSoundFile(soundId: String): File? {
+        val track = _state.value.customSounds.find { it.id == soundId }
+        return soundStore.resolveLocalFile(soundId, track?.fileName)
+    }
+
+    suspend fun importCustomSound(uri: Uri): Result<CustomSoundTrack> = withContext(Dispatchers.IO) {
+        runCatching {
+            val track = soundStore.importFromUri(uri)
+            val now = Instant.now().toString()
+            dispatchMutation(
+                SyncMutationFactory.soundAdd(
+                    id = UUID.randomUUID().toString(),
+                    timestamp = now,
+                    clientId = _localConfig.value.clientId,
+                    sound = track,
+                ),
+            )
+            track
+        }
+    }
+
+    fun renameCustomSound(soundId: String, name: String) {
+        val clean = normalizeCustomSoundName(name)
+        val now = Instant.now().toString()
+        dispatchMutation(
+            SyncMutationFactory.soundRename(
+                id = UUID.randomUUID().toString(),
+                timestamp = now,
+                clientId = _localConfig.value.clientId,
+                soundId = soundId,
+                name = clean,
+            ),
+        )
+    }
+
+    fun deleteCustomSound(soundId: String) {
+        val now = Instant.now().toString()
+        dispatchMutation(
+            SyncMutationFactory.soundDelete(
+                id = UUID.randomUUID().toString(),
+                timestamp = now,
+                clientId = _localConfig.value.clientId,
+                soundId = soundId,
+            ),
+        )
+        val cfg = _localConfig.value
+        scope.launch {
+            soundStore.deleteSound(soundId, cfg.serverUrl, cfg.syncToken)
+        }
     }
 
     fun syncMonitorService(currentState: PublicSyncState = _state.value) {

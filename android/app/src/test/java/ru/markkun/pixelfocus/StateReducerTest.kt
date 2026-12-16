@@ -7,6 +7,7 @@ import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
 import ru.markkun.pixelfocus.data.ActiveSession
+import ru.markkun.pixelfocus.data.CustomSoundTrack
 import ru.markkun.pixelfocus.data.DistractionEvent
 import ru.markkun.pixelfocus.data.FocusMode
 import ru.markkun.pixelfocus.data.StateReducer
@@ -194,5 +195,48 @@ class StateReducerTest {
         ).first
 
         assertEquals("Решил 8 задач по физике", state.sessions[0].note)
+    }
+
+    @Test
+    fun `adds, renames, and deletes custom sounds and resets active custom ambient sound`() {
+        var state = createInitialSyncState("2026-12-16T12:00:00Z")
+        val track = CustomSoundTrack(
+            id = "forest-rain-1",
+            name = "Ночной дождь",
+            fileName = "rain.mp3",
+            mimeType = "audio/mpeg",
+            sizeBytes = 250_000L,
+            createdAt = "2026-12-16T12:01:00Z",
+        )
+
+        state = StateReducer.applyMutations(
+            state,
+            listOf(
+                SyncMutationFactory.soundAdd("sa-1", "2026-12-16T12:01:00Z", "a1", track),
+                SyncMutationFactory.settingsUpdate(
+                    id = "sa-2",
+                    timestamp = "2026-12-16T12:02:00Z",
+                    clientId = "a1",
+                    updatedAt = "2026-12-16T12:02:00Z",
+                    ambientSound = "custom:forest-rain-1",
+                ),
+            ),
+        ).first
+
+        assertEquals(1, state.customSounds.size)
+        assertEquals("custom:forest-rain-1", state.settings.ambientSound)
+
+        state = StateReducer.applyMutation(
+            state,
+            SyncMutationFactory.soundRename("sa-3", "2026-12-16T12:03:00Z", "a1", "forest-rain-1", "Гроза"),
+        ).first
+        assertEquals("Гроза", state.customSounds[0].name)
+
+        state = StateReducer.applyMutation(
+            state,
+            SyncMutationFactory.soundDelete("sa-4", "2026-12-16T12:04:00Z", "a1", "forest-rain-1"),
+        ).first
+        assertTrue(state.customSounds.isEmpty())
+        assertEquals("off", state.settings.ambientSound)
     }
 }

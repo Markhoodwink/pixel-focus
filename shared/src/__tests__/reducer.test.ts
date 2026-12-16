@@ -272,4 +272,60 @@ describe('shared reducer & session helpers', () => {
 
     expect(state.sessions[0].note).toBe('А'.repeat(200));
   });
+
+  it('adds, renames, and deletes custom ambient sounds and resets active custom sound on delete', () => {
+    let state = createInitialSyncState('2026-12-16T12:00:00.000Z');
+    expect(state.customSounds).toEqual([]);
+
+    state = applyMutations(state, [
+      {
+        id: 'snd-mut-1',
+        timestamp: '2026-12-16T12:01:00.000Z',
+        clientId: 'pc-1',
+        type: 'sound:add',
+        payload: {
+          sound: {
+            id: 'rain-lofi',
+            name: 'Ночной дождь',
+            fileName: 'rain-lofi.mp3',
+            mimeType: 'audio/mpeg',
+            sizeBytes: 120_000,
+            createdAt: '2026-12-16T12:01:00.000Z',
+          },
+        },
+      },
+      {
+        id: 'snd-mut-2',
+        timestamp: '2026-12-16T12:02:00.000Z',
+        clientId: 'pc-1',
+        type: 'settings:update',
+        payload: {
+          ambientSound: 'custom:rain-lofi',
+          updatedAt: '2026-12-16T12:02:00.000Z',
+        },
+      },
+    ]).state;
+
+    expect(state.customSounds).toHaveLength(1);
+    expect(state.settings.ambientSound).toBe('custom:rain-lofi');
+
+    state = applyMutation(state, {
+      id: 'snd-mut-3',
+      timestamp: '2026-12-16T12:03:00.000Z',
+      clientId: 'pc-1',
+      type: 'sound:rename',
+      payload: { id: 'rain-lofi', name: 'Гроза за окном' },
+    }).state;
+    expect(state.customSounds[0].name).toBe('Гроза за окном');
+
+    state = applyMutation(state, {
+      id: 'snd-mut-4',
+      timestamp: '2026-12-16T12:04:00.000Z',
+      clientId: 'pc-1',
+      type: 'sound:delete',
+      payload: { id: 'rain-lofi' },
+    }).state;
+    expect(state.customSounds).toEqual([]);
+    expect(state.settings.ambientSound).toBe('off');
+  });
 });

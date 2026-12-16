@@ -1,23 +1,27 @@
 import React from 'react';
-import { AmbientSoundId } from '@pixel-focus/shared';
+import { AmbientSoundId, CustomSoundTrack } from '@pixel-focus/shared';
 import { AMBIENT_SOUND_LABELS } from '../../audio/ambientAudioEngine';
 
 interface AmbientSoundBarProps {
   sound: AmbientSoundId;
   volume: number;
   previewActive: boolean;
+  customSounds?: CustomSoundTrack[];
   onSelectSound: (sound: AmbientSoundId) => void;
   onChangeVolume: (volume: number) => void;
   onTogglePreview: () => void;
+  onAddCustomSound?: () => void;
 }
 
 export const AmbientSoundBar: React.FC<AmbientSoundBarProps> = ({
   sound,
   volume,
   previewActive,
+  customSounds = [],
   onSelectSound,
   onChangeVolume,
   onTogglePreview,
+  onAddCustomSound,
 }) => {
   const isMuted = sound === 'off';
 
@@ -75,6 +79,42 @@ export const AmbientSoundBar: React.FC<AmbientSoundBarProps> = ({
             </button>
           );
         })}
+
+        {customSounds.map((track) => {
+          const id = `custom:${track.id}` as AmbientSoundId;
+          const active = sound === id;
+          return (
+            <button
+              key={track.id}
+              type="button"
+              onClick={() => onSelectSound(active ? 'off' : id)}
+              title={`Свой звук: ${track.name}`}
+              className="max-w-[130px] truncate rounded-lg border px-2 py-0.5 text-[12px] font-semibold transition-colors"
+              style={{
+                background: active ? 'var(--pf-glass-chip-active-bg)' : 'transparent',
+                borderColor: active ? 'var(--pf-glass-chip-active-border)' : 'var(--pf-glass-border)',
+                color: active ? 'var(--pf-glass-chip-active-text)' : 'var(--pf-text-muted)',
+              }}
+            >
+              ♪ {track.name}
+            </button>
+          );
+        })}
+
+        {onAddCustomSound ? (
+          <button
+            type="button"
+            onClick={onAddCustomSound}
+            title="Добавить свой аудиофайл (.mp3, .ogg, .wav, .m4a)"
+            className="rounded-lg border border-dashed px-2 py-0.5 text-[12px] font-semibold transition-colors"
+            style={{
+              borderColor: 'var(--pf-glass-border-hover)',
+              color: 'var(--pf-accent)',
+            }}
+          >
+            + Добавить звук
+          </button>
+        ) : null}
       </div>
 
       <div className="flex items-center gap-2">
@@ -103,7 +143,7 @@ export const AmbientSoundBar: React.FC<AmbientSoundBarProps> = ({
           value={Math.round(volume * 100)}
           onChange={(e) => onChangeVolume(Number(e.target.value) / 100)}
           aria-label="Громкость фонового звука"
-          className="h-1.5 w-16 cursor-pointer accent-amber-500"
+          className="pf-slider h-1.5 w-16 cursor-pointer"
           disabled={isMuted}
         />
       </div>

@@ -60,7 +60,7 @@ export const FocusKpiStrip: React.FC<FocusKpiStripProps> = ({
               style={{
                 width: `${dailyGoal.todayGoalPercent}%`,
                 background:
-                  'linear-gradient(90deg, var(--pf-ring-start, #fbbf24), var(--pf-ring-end, #ff6b00))',
+                  'linear-gradient(90deg, var(--pf-ring-start), var(--pf-ring-end))',
               }}
             />
           </div>

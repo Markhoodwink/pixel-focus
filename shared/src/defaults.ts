@@ -1,6 +1,9 @@
 import {
   AmbientSoundId,
+  BuiltInAmbientSoundId,
   ColorScheme,
+  CustomAmbientSoundId,
+  CustomSoundTrack,
   DistractionRule,
   FocusIconId,
   LocalDesktopConfig,
@@ -15,15 +18,76 @@ export const MAX_DAILY_GOAL_MINUTES = 720;
 export const DEFAULT_AMBIENT_SOUND: AmbientSoundId = 'off';
 export const DEFAULT_AMBIENT_VOLUME = 0.35;
 export const MAX_SESSION_NOTE_LENGTH = 200;
+export const MAX_CUSTOM_SOUND_NAME_LENGTH = 60;
+export const MAX_CUSTOM_SOUND_BYTES = 25 * 1024 * 1024;
+export const SOUND_UPLOAD_CHUNK_SIZE = 384_000;
 
 const VALID_THEMES = new Set<ThemeId>(['new-year', 'tropical-forest', 'midnight-aurora']);
-const VALID_AMBIENT_SOUNDS = new Set<AmbientSoundId>([
+const VALID_BUILTIN_SOUNDS = new Set<BuiltInAmbientSoundId>([
   'off',
   'fireplace',
   'rain',
   'wind',
   'brown_noise',
 ]);
+const CUSTOM_SOUND_ID_RE = /^custom:([a-zA-Z0-9_-]{1,80})$/;
+const SAFE_ID_RE = /^[a-zA-Z0-9_-]{1,80}$/;
+
+export function isCustomAmbientSound(value: string): value is CustomAmbientSoundId {
+  return CUSTOM_SOUND_ID_RE.test(value);
+}
+
+export function extractCustomSoundId(value: string): string | null {
+  const match = CUSTOM_SOUND_ID_RE.exec(value);
+  return match ? match[1] : null;
+}
+
+export function isValidCustomSoundId(id: unknown): id is string {
+  return typeof id === 'string' && SAFE_ID_RE.test(id);
+}
+
+export function normalizeCustomSoundName(value?: unknown, fallback = 'Свой звук'): string {
+  if (typeof value !== 'string') {
+    return fallback;
+  }
+  const trimmed = value.trim().slice(0, MAX_CUSTOM_SOUND_NAME_LENGTH);
+  return trimmed.length > 0 ? trimmed : fallback;
+}
+
+export function normalizeCustomSounds(raw?: unknown): CustomSoundTrack[] {
+  if (!Array.isArray(raw)) {
+    return [];
+  }
+  const seen = new Set<string>();
+  const result: CustomSoundTrack[] = [];
+  for (const item of raw) {
+    if (!item || typeof item !== 'object') continue;
+    const rec = item as Record<string, unknown>;
+    if (!isValidCustomSoundId(rec.id) || seen.has(rec.id)) continue;
+    if (typeof rec.fileName !== 'string' || rec.fileName.trim().length === 0) continue;
+    const sizeBytes =
+      typeof rec.sizeBytes === 'number' && Number.isFinite(rec.sizeBytes) && rec.sizeBytes > 0
+        ? Math.min(MAX_CUSTOM_SOUND_BYTES, Math.round(rec.sizeBytes))
+        : 0;
+    if (sizeBytes <= 0) continue;
+    seen.add(rec.id);
+    result.push({
+      id: rec.id,
+      name: normalizeCustomSoundName(rec.name, rec.fileName.replace(/\.[^.]+$/, '')),
+      fileName: rec.fileName.trim().slice(0, 140),
+      mimeType:
+        typeof rec.mimeType === 'string' && rec.mimeType.trim().length > 0
+          ? rec.mimeType.trim().slice(0, 80)
+          : 'audio/mpeg',
+      sizeBytes,
+      createdAt:
+        typeof rec.createdAt === 'string' && rec.createdAt.length > 0
+          ? rec.createdAt
+          : new Date().toISOString(),
+    });
+  }
+  return result;
+}
 
 export function normalizeThemeId(value?: unknown): ThemeId {
   return typeof value === 'string' && VALID_THEMES.has(value as ThemeId)
@@ -46,9 +110,16 @@ export function normalizeDailyGoalMinutes(value?: unknown): number {
 }
 
 export function normalizeAmbientSound(value?: unknown): AmbientSoundId {
-  return typeof value === 'string' && VALID_AMBIENT_SOUNDS.has(value as AmbientSoundId)
-    ? (value as AmbientSoundId)
-    : DEFAULT_AMBIENT_SOUND;
+  if (typeof value !== 'string') {
+    return DEFAULT_AMBIENT_SOUND;
+  }
+  if (VALID_BUILTIN_SOUNDS.has(value as BuiltInAmbientSoundId)) {
+    return value as BuiltInAmbientSoundId;
+  }
+  if (isCustomAmbientSound(value)) {
+    return value;
+  }
+  return DEFAULT_AMBIENT_SOUND;
 }
 
 export function normalizeAmbientVolume(value?: unknown): number {
@@ -151,6 +222,7 @@ export function createInitialSyncState(nowIso = new Date().toISOString()): SyncS
     modes: [],
     sessions: [],
     distractionEvents: [],
+    customSounds: [],
     settings: createDefaultSettings(nowIso),
     updatedAt: nowIso,
     appliedMutationIds: [],

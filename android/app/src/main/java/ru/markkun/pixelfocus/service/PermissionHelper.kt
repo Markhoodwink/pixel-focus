@@ -10,8 +10,10 @@ import android.net.Uri
 import android.os.Build
 import android.os.Process
 import android.provider.Settings
+import androidx.compose.runtime.Immutable
 import androidx.core.content.ContextCompat
 
+@Immutable
 data class InstalledAppInfo(
     val packageName: String,
     val label: String,

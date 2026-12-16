@@ -8,6 +8,7 @@ import {
 import { FocusIcon } from '../components/Icons';
 import { PixelBadge, PixelCard } from '../components/PixelUI';
 import { AchievementsGrid } from '../components/stats/AchievementsGrid';
+import { AiExportCard } from '../components/stats/AiExportCard';
 import { SessionJournalCard } from '../components/stats/SessionJournalCard';
 import { usePixelFocus } from '../hooks/usePixelFocus';
 import {
@@ -68,6 +69,14 @@ export const StatsView: React.FC<StatsViewProps> = ({ controller }) => {
 
   return (
     <div className="flex flex-1 flex-col gap-4">
+      <AiExportCard
+        sessions={sessions}
+        distractionEvents={distractionEvents}
+        modes={modes}
+        dailyGoalMinutes={settings.dailyGoalMinutes}
+        onSaveFile={controller.saveExportFile}
+      />
+
       <div className="grid grid-cols-1 gap-3 min-[460px]:grid-cols-2 min-[900px]:grid-cols-4">
         {kpiCards.map((card) => (
           <PixelCard key={card.label} className="bento-card-interactive p-4">
@@ -110,7 +119,7 @@ export const StatsView: React.FC<StatsViewProps> = ({ controller }) => {
             style={{
               width: `${dailyGoal.todayGoalPercent}%`,
               background:
-                'linear-gradient(90deg, var(--pf-ring-start, #fbbf24) 0%, var(--pf-ring-end, #ff6b00) 100%)',
+                'linear-gradient(90deg, var(--pf-ring-start) 0%, var(--pf-ring-end) 100%)',
             }}
           />
         </div>
@@ -199,8 +208,8 @@ export const StatsView: React.FC<StatsViewProps> = ({ controller }) => {
               <div
                 className="rounded-2xl border p-2.5 sm:p-3"
                 style={{
-                  borderColor: 'rgba(217, 119, 6, 0.30)',
-                  backgroundColor: 'rgba(217, 119, 6, 0.08)',
+                  borderColor: 'rgba(var(--pf-accent-rgb), 0.30)',
+                  backgroundColor: 'rgba(var(--pf-accent-rgb), 0.08)',
                 }}
               >
                 <div
@@ -265,7 +274,7 @@ export const StatsView: React.FC<StatsViewProps> = ({ controller }) => {
                       borderColor: 'var(--pf-glass-border)',
                       background:
                         bar.totalSec > 0
-                          ? 'linear-gradient(180deg, var(--pf-ring-start, #fbbf24) 0%, var(--pf-ring-end, #ff6b00) 100%)'
+                          ? 'linear-gradient(180deg, var(--pf-ring-start) 0%, var(--pf-ring-end) 100%)'
                           : undefined,
                       backgroundColor: bar.totalSec > 0 ? undefined : 'var(--pf-heatmap-0)',
                     }}
@@ -313,7 +322,7 @@ export const StatsView: React.FC<StatsViewProps> = ({ controller }) => {
                         style={{
                           width: `${item.percent}%`,
                           background:
-                            'linear-gradient(90deg, var(--pf-ring-start, #ff9e00) 0%, var(--pf-success, #00f0ff) 100%)',
+                            'linear-gradient(90deg, var(--pf-ring-start) 0%, var(--pf-success) 100%)',
                         }}
                       />
                     </div>

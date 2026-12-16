@@ -1,6 +1,5 @@
 package ru.markkun.pixelfocus.ui.components
 
-import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -11,6 +10,7 @@ import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.RowScope
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.defaultMinSize
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -25,13 +25,17 @@ import androidx.compose.material3.LocalContentColor
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.drawWithCache
+import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.SolidColor
+import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.VisualTransformation
@@ -62,42 +66,44 @@ fun GlassAmbientBackdrop(
     modifier: Modifier = Modifier,
 ) {
     val g = LocalGlassColors.current
-    Canvas(modifier = modifier.fillMaxSize()) {
-        drawRect(
-            brush = Brush.verticalGradient(listOf(g.bgTop, g.bgBottom)),
-        )
-        drawCircle(
-            brush = Brush.radialGradient(
-                colors = listOf(g.orb1, Color.Transparent),
-                center = Offset(size.width * 0.22f, size.height * 0.24f),
-                radius = size.maxDimension * 0.52f,
-            ),
-            radius = size.maxDimension * 0.52f,
-            center = Offset(size.width * 0.22f, size.height * 0.24f),
-        )
-        drawCircle(
-            brush = Brush.radialGradient(
-                colors = listOf(g.orb2, Color.Transparent),
-                center = Offset(size.width * 0.82f, size.height * 0.18f),
-                radius = size.maxDimension * 0.48f,
-            ),
-            radius = size.maxDimension * 0.48f,
-            center = Offset(size.width * 0.82f, size.height * 0.18f),
-        )
-        val warmAlpha = if (isSessionActive) 1.45f else 1f
-        drawCircle(
-            brush = Brush.radialGradient(
-                colors = listOf(
-                    g.orb3.copy(alpha = (g.orb3.alpha * warmAlpha).coerceAtMost(0.45f)),
-                    Color.Transparent,
-                ),
-                center = Offset(size.width * 0.5f, size.height * 0.52f),
-                radius = size.maxDimension * 0.48f,
-            ),
-            radius = size.maxDimension * 0.48f,
-            center = Offset(size.width * 0.5f, size.height * 0.52f),
-        )
-    }
+    Spacer(
+        modifier = modifier
+            .fillMaxSize()
+            .drawWithCache {
+                val bgBrush = Brush.verticalGradient(listOf(g.bgTop, g.bgBottom))
+                val c1 = Offset(size.width * 0.22f, size.height * 0.24f)
+                val r1 = size.maxDimension * 0.52f
+                val orb1Brush = Brush.radialGradient(
+                    colors = listOf(g.orb1, Color.Transparent),
+                    center = c1,
+                    radius = r1,
+                )
+                val c2 = Offset(size.width * 0.82f, size.height * 0.18f)
+                val r2 = size.maxDimension * 0.48f
+                val orb2Brush = Brush.radialGradient(
+                    colors = listOf(g.orb2, Color.Transparent),
+                    center = c2,
+                    radius = r2,
+                )
+                val c3 = Offset(size.width * 0.5f, size.height * 0.52f)
+                val r3 = size.maxDimension * 0.48f
+                val warmAlpha = if (isSessionActive) 1.45f else 1f
+                val orb3Brush = Brush.radialGradient(
+                    colors = listOf(
+                        g.orb3.copy(alpha = (g.orb3.alpha * warmAlpha).coerceAtMost(0.45f)),
+                        Color.Transparent,
+                    ),
+                    center = c3,
+                    radius = r3,
+                )
+                onDrawBehind {
+                    drawRect(brush = bgBrush)
+                    drawCircle(brush = orb1Brush, radius = r1, center = c1)
+                    drawCircle(brush = orb2Brush, radius = r2, center = c2)
+                    drawCircle(brush = orb3Brush, radius = r3, center = c3)
+                }
+            },
+    )
 }
 
 @Composable
@@ -108,26 +114,36 @@ fun GlassCard(
     content: @Composable ColumnScope.() -> Unit,
 ) {
     val g = LocalGlassColors.current
-    val shape = RoundedCornerShape(20.dp)
-    val fillBrush = Brush.linearGradient(
-        colors = if (active) {
-            listOf(g.panelActiveTop, g.panelActiveBottom)
-        } else {
-            listOf(g.panelTop, g.panelBottom)
-        },
-    )
-    val borderBrush = Brush.verticalGradient(
-        colors = listOf(
-            if (active) g.activeBorder else g.borderTop,
-            if (active) g.activeBorder.copy(alpha = 0.4f) else g.borderBottom,
-        ),
-    )
+    val shape = remember { RoundedCornerShape(20.dp) }
 
     Column(
         modifier = modifier
             .clip(shape)
-            .background(fillBrush, shape)
-            .border(1.dp, borderBrush, shape)
+            .drawWithCache {
+                val corner = CornerRadius(20.dp.toPx(), 20.dp.toPx())
+                val strokePx = 1.dp.toPx()
+                val fillBrush = Brush.linearGradient(
+                    colors = if (active) {
+                        listOf(g.panelActiveTop, g.panelActiveBottom)
+                    } else {
+                        listOf(g.panelTop, g.panelBottom)
+                    },
+                )
+                val borderBrush = Brush.verticalGradient(
+                    colors = listOf(
+                        if (active) g.activeBorder else g.borderTop,
+                        if (active) g.activeBorder.copy(alpha = 0.4f) else g.borderBottom,
+                    ),
+                )
+                onDrawBehind {
+                    drawRoundRect(brush = fillBrush, cornerRadius = corner)
+                    drawRoundRect(
+                        brush = borderBrush,
+                        cornerRadius = corner,
+                        style = Stroke(width = strokePx),
+                    )
+                }
+            }
             .padding(contentPadding),
         content = content,
     )
@@ -143,12 +159,12 @@ fun GlassButton(
     content: @Composable RowScope.() -> Unit,
 ) {
     val g = LocalGlassColors.current
-    val shape = RoundedCornerShape(14.dp)
+    val shape = remember { RoundedCornerShape(14.dp) }
     val alpha = if (enabled) 1f else 0.48f
 
     val bgBrush = when (variant) {
         GlassButtonVariant.PRIMARY -> Brush.linearGradient(
-            listOf(g.ringStart.copy(alpha = alpha), g.ringEnd.copy(alpha = alpha)),
+            listOf(g.accent.copy(alpha = alpha), g.accentStrong.copy(alpha = alpha)),
         )
         GlassButtonVariant.SECONDARY -> SolidColor(g.secondary.copy(alpha = (if (g.isDark) 0.22f else 0.14f) * alpha))
         GlassButtonVariant.NEUTRAL -> SolidColor(g.insetBg.copy(alpha = g.insetBg.alpha * alpha))
@@ -156,7 +172,7 @@ fun GlassButton(
     }
 
     val fg = when (variant) {
-        GlassButtonVariant.PRIMARY -> if (g.isDark) Color(0xFF090D1F) else Color.White
+        GlassButtonVariant.PRIMARY -> g.accentText
         GlassButtonVariant.SECONDARY -> g.text
         GlassButtonVariant.NEUTRAL -> g.text
         GlassButtonVariant.DANGER -> if (g.isDark) Color(0xFFFFD6DE) else Color(0xFF9F1239)
@@ -197,10 +213,10 @@ fun GlassBadge(
     tone: GlassBadgeTone = GlassBadgeTone.NEUTRAL,
 ) {
     val g = LocalGlassColors.current
-    val shape = RoundedCornerShape(999.dp)
+    val shape = remember { RoundedCornerShape(999.dp) }
     val (bg, border, fg) = when (tone) {
         GlassBadgeTone.ACCENT -> Triple(
-            g.accent.copy(alpha = if (g.isDark) 0.20f else 0.14f),
+            g.accentContainer,
             g.accent.copy(alpha = 0.45f),
             if (g.isDark) g.text else g.accent,
         )
@@ -252,6 +268,7 @@ fun GlassToggle(
     modifier: Modifier = Modifier,
 ) {
     val g = LocalGlassColors.current
+    val trackShape = remember { RoundedCornerShape(999.dp) }
     Row(
         modifier = modifier
             .fillMaxWidth()
@@ -283,7 +300,6 @@ fun GlassToggle(
             }
         }
 
-        val trackShape = RoundedCornerShape(999.dp)
         Box(
             modifier = Modifier
                 .size(width = 50.dp, height = 28.dp)
@@ -315,7 +331,7 @@ fun GlassTextField(
     visualTransformation: VisualTransformation = VisualTransformation.None,
 ) {
     val g = LocalGlassColors.current
-    val shape = RoundedCornerShape(14.dp)
+    val shape = remember { RoundedCornerShape(14.dp) }
     Box(
         modifier = modifier
             .fillMaxWidth()

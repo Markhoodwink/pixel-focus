@@ -15,7 +15,10 @@ import {
 } from '@pixel-focus/shared';
 import type {
   AppSnapshot,
+  CustomSoundBytesResult,
   DistractionResolveMode,
+  SaveExportFileInput,
+  SaveExportFileResult,
   WindowAction,
 } from '../../electron/ipcChannels';
 
@@ -333,6 +336,80 @@ export function usePixelFocus() {
     [updateSettings],
   );
 
+  const importCustomSound = useCallback(async (): Promise<{
+    imported: boolean;
+    error?: string;
+  }> => {
+    const bridge = window.pixelFocus;
+    if (!bridge) {
+      return {
+        imported: false,
+        error: 'Добавление своих аудиофайлов доступно в настольном приложении Windows.',
+      };
+    }
+    const res = await bridge.importCustomSound();
+    setSnapshot(res.snapshot);
+    return {
+      imported: Boolean(res.sound),
+      ...(res.error ? { error: res.error } : {}),
+    };
+  }, []);
+
+  const readCustomSound = useCallback(
+    async (soundId: string): Promise<CustomSoundBytesResult | null> => {
+      const bridge = window.pixelFocus;
+      if (!bridge) return null;
+      return bridge.readCustomSound(soundId);
+    },
+    [],
+  );
+
+  const deleteCustomSound = useCallback(
+    async (soundId: string) => {
+      const bridge = window.pixelFocus;
+      if (bridge) {
+        const updated = await bridge.deleteCustomSound(soundId);
+        setSnapshot(updated);
+        return;
+      }
+      await dispatchMutation('sound:delete', { id: soundId });
+    },
+    [dispatchMutation],
+  );
+
+  const renameCustomSound = useCallback(
+    async (soundId: string, name: string) => {
+      const bridge = window.pixelFocus;
+      if (bridge) {
+        const updated = await bridge.renameCustomSound(soundId, name);
+        setSnapshot(updated);
+        return;
+      }
+      await dispatchMutation('sound:rename', { id: soundId, name });
+    },
+    [dispatchMutation],
+  );
+
+  const saveExportFile = useCallback(
+    async (input: SaveExportFileInput): Promise<SaveExportFileResult> => {
+      const bridge = window.pixelFocus;
+      if (bridge) {
+        return bridge.saveExportFile(input);
+      }
+      const blob = new Blob([input.content], {
+        type: input.format === 'json' ? 'application/json;charset=utf-8' : 'text/markdown;charset=utf-8',
+      });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = input.defaultFileName;
+      a.click();
+      URL.revokeObjectURL(url);
+      return { saved: true };
+    },
+    [],
+  );
+
   return {
     snapshot,
     nowMs,
@@ -352,5 +429,10 @@ export function usePixelFocus() {
     windowAction,
     resolveDistraction,
     updateDistractionRules,
+    importCustomSound,
+    readCustomSound,
+    deleteCustomSound,
+    renameCustomSound,
+    saveExportFile,
   };
 }

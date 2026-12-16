@@ -7,6 +7,7 @@ import {
 } from '@pixel-focus/shared';
 import { createAuthMiddleware } from './auth.js';
 import { ServerConfig } from './config.js';
+import { registerSoundRoutes, removeSoundFilesForId } from './soundRoutes.js';
 import { JsonFileStore } from './store.js';
 import { WsBroadcastHub } from './wsHub.js';
 
@@ -53,6 +54,12 @@ export function createSyncServer(config: ServerConfig): SyncServerHandle {
   const wsHub = new WsBroadcastHub(httpServer, authConfig);
   const authMiddleware = createAuthMiddleware(authConfig);
   const startedAtMs = Date.now();
+  const soundRoutes = registerSoundRoutes(app, {
+    store,
+    wsHub,
+    authConfig,
+    dataFile: config.dataFile,
+  });
 
   app.get('/api/health', (_req, res) => {
     res.json({
@@ -90,6 +97,12 @@ export function createSyncServer(config: ServerConfig): SyncServerHandle {
     const { state, appliedIds } = await store.applyAndPersist(mutations);
     const publicState = toPublicSyncState(state);
 
+    for (const m of mutations) {
+      if (m.type === 'sound:delete' && appliedIds.includes(m.id)) {
+        await removeSoundFilesForId(soundRoutes.soundsDir, m.payload.id);
+      }
+    }
+
     if (appliedIds.length > 0) {
       wsHub.broadcastStatePatch(publicState, appliedIds);
       const hasSessionUpdate = mutations.some(
@@ -120,6 +133,7 @@ export function createSyncServer(config: ServerConfig): SyncServerHandle {
     });
 
   const close = async (): Promise<void> => {
+    soundRoutes.dispose();
     await wsHub.close();
     await new Promise<void>((resolve, reject) => {
       if (!httpServer.listening) {

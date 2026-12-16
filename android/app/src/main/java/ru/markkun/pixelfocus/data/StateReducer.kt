@@ -274,6 +274,59 @@ object StateReducer {
                 state.copy(settings = updated, updatedAt = nextUpdatedAt, appliedMutationIds = nextIds) to true
             }
 
+            "sound:add" -> {
+                val soundEl = p["sound"] ?: return state.copy(updatedAt = nextUpdatedAt, appliedMutationIds = nextIds) to true
+                val candidate = runCatching { AppJson.decodeFromJsonElement<CustomSoundTrack>(soundEl) }.getOrNull()
+                if (candidate == null || !isValidCustomSoundId(candidate.id)) {
+                    state.copy(updatedAt = nextUpdatedAt, appliedMutationIds = nextIds) to true
+                } else {
+                    val normalizedItem = candidate.copy(
+                        name = normalizeCustomSoundName(candidate.name, candidate.fileName.substringBeforeLast('.')),
+                        fileName = candidate.fileName.trim().take(140),
+                        mimeType = candidate.mimeType.ifBlank { "audio/mpeg" },
+                        sizeBytes = maxOf(1L, candidate.sizeBytes),
+                        createdAt = candidate.createdAt.ifBlank { mutation.timestamp },
+                    )
+                    val nextSounds = (listOf(normalizedItem) + state.customSounds.filterNot { it.id == normalizedItem.id })
+                        .take(MAX_CUSTOM_SOUNDS)
+                    state.copy(
+                        customSounds = nextSounds,
+                        updatedAt = nextUpdatedAt,
+                        appliedMutationIds = nextIds,
+                    ) to true
+                }
+            }
+
+            "sound:rename" -> {
+                val targetId = p["id"]?.jsonPrimitive?.contentOrNull ?: ""
+                val newName = p["name"]?.jsonPrimitive?.contentOrNull
+                val nextSounds = state.customSounds.map { s ->
+                    if (s.id == targetId) s.copy(name = normalizeCustomSoundName(newName, s.name)) else s
+                }
+                state.copy(
+                    customSounds = nextSounds,
+                    updatedAt = nextUpdatedAt,
+                    appliedMutationIds = nextIds,
+                ) to true
+            }
+
+            "sound:delete" -> {
+                val targetId = p["id"]?.jsonPrimitive?.contentOrNull ?: ""
+                val nextSounds = state.customSounds.filterNot { it.id == targetId }
+                val activeCustomId = extractCustomSoundId(state.settings.ambientSound)
+                val nextSettings = if (activeCustomId == targetId) {
+                    state.settings.copy(ambientSound = "off", updatedAt = mutation.timestamp)
+                } else {
+                    state.settings
+                }
+                state.copy(
+                    customSounds = nextSounds,
+                    settings = nextSettings,
+                    updatedAt = nextUpdatedAt,
+                    appliedMutationIds = nextIds,
+                ) to true
+            }
+
             else -> state to false
         }
     }

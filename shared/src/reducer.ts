@@ -1,6 +1,14 @@
-import { normalizeSessionNote, normalizeSyncedSettings } from './defaults.js';
+import {
+  extractCustomSoundId,
+  isValidCustomSoundId,
+  normalizeCustomSoundName,
+  normalizeCustomSounds,
+  normalizeSessionNote,
+  normalizeSyncedSettings,
+} from './defaults.js';
 import {
   ActiveSession,
+  CustomSoundTrack,
   FocusSession,
   PublicSyncState,
   SyncMutation,
@@ -10,6 +18,7 @@ import {
 const MAX_APPLIED_MUTATION_IDS = 2000;
 const MAX_STORED_SESSIONS = 5000;
 const MAX_STORED_EVENTS = 5000;
+const MAX_CUSTOM_SOUNDS = 50;
 
 export function toPublicSyncState(state: SyncState): PublicSyncState {
   return {
@@ -17,6 +26,7 @@ export function toPublicSyncState(state: SyncState): PublicSyncState {
     modes: state.modes,
     sessions: state.sessions,
     distractionEvents: state.distractionEvents,
+    customSounds: normalizeCustomSounds(state.customSounds),
     settings: normalizeSyncedSettings(state.settings, state.updatedAt),
     updatedAt: state.updatedAt,
   };
@@ -310,6 +320,79 @@ export function applyMutation(
         applied: true,
         state: {
           ...state,
+          settings,
+          updatedAt: nextUpdatedAt,
+          appliedMutationIds: nextIds,
+        },
+      };
+    }
+
+    case 'sound:add': {
+      const candidate = mutation.payload.sound;
+      const existingList = normalizeCustomSounds(state.customSounds);
+      if (!candidate || !isValidCustomSoundId(candidate.id)) {
+        return {
+          applied: true,
+          state: { ...state, customSounds: existingList, updatedAt: nextUpdatedAt, appliedMutationIds: nextIds },
+        };
+      }
+      const normalizedItem: CustomSoundTrack = {
+        id: candidate.id,
+        name: normalizeCustomSoundName(candidate.name, candidate.fileName),
+        fileName: candidate.fileName.trim().slice(0, 140),
+        mimeType: candidate.mimeType || 'audio/mpeg',
+        sizeBytes: Math.max(1, Math.round(candidate.sizeBytes)),
+        createdAt: candidate.createdAt || mutation.timestamp,
+      };
+      const filtered = existingList.filter((s) => s.id !== normalizedItem.id);
+      const customSounds = [normalizedItem, ...filtered].slice(0, MAX_CUSTOM_SOUNDS);
+      return {
+        applied: true,
+        state: {
+          ...state,
+          customSounds,
+          updatedAt: nextUpdatedAt,
+          appliedMutationIds: nextIds,
+        },
+      };
+    }
+
+    case 'sound:rename': {
+      const existingList = normalizeCustomSounds(state.customSounds);
+      const customSounds = existingList.map((s) =>
+        s.id === mutation.payload.id
+          ? { ...s, name: normalizeCustomSoundName(mutation.payload.name, s.name) }
+          : s,
+      );
+      return {
+        applied: true,
+        state: {
+          ...state,
+          customSounds,
+          updatedAt: nextUpdatedAt,
+          appliedMutationIds: nextIds,
+        },
+      };
+    }
+
+    case 'sound:delete': {
+      const targetId = mutation.payload.id;
+      const existingList = normalizeCustomSounds(state.customSounds);
+      const customSounds = existingList.filter((s) => s.id !== targetId);
+      const activeCustomId = extractCustomSoundId(state.settings.ambientSound);
+      const settings =
+        activeCustomId === targetId
+          ? {
+              ...state.settings,
+              ambientSound: 'off' as const,
+              updatedAt: mutation.timestamp,
+            }
+          : state.settings;
+      return {
+        applied: true,
+        state: {
+          ...state,
+          customSounds,
           settings,
           updatedAt: nextUpdatedAt,
           appliedMutationIds: nextIds,

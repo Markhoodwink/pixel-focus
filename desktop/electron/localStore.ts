@@ -7,6 +7,7 @@ import {
   createDefaultLocalConfig,
   createInitialSyncState,
   LocalDesktopConfig,
+  normalizeCustomSounds,
   normalizeSyncedSettings,
   PublicSyncState,
   SyncMutation,
@@ -33,6 +34,9 @@ const VALID_MUTATION_TYPES = new Set<string>([
   'session:cancel',
   'distraction:log',
   'settings:update',
+  'sound:add',
+  'sound:rename',
+  'sound:delete',
 ]);
 
 export class LocalDesktopStore {
@@ -75,6 +79,7 @@ export class LocalDesktopStore {
               distractionEvents: Array.isArray(parsedState.distractionEvents)
                 ? parsedState.distractionEvents
                 : [],
+              customSounds: normalizeCustomSounds(parsedState.customSounds),
               settings: normalizeSyncedSettings(
                 parsedState.settings,
                 fallbackState.settings.updatedAt,
@@ -175,6 +180,7 @@ export class LocalDesktopStore {
       distractionEvents: Array.isArray(remoteState.distractionEvents)
         ? remoteState.distractionEvents
         : [],
+      customSounds: normalizeCustomSounds(remoteState.customSounds),
       settings: remoteSettings,
       updatedAt:
         typeof remoteState.updatedAt === 'string'

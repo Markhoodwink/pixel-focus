@@ -24,7 +24,7 @@ import ru.markkun.pixelfocus.data.StateReducer
 class FocusMonitorService : Service() {
     private val handler = Handler(Looper.getMainLooper())
     private lateinit var overlayController: DistractionOverlayController
-    private val ambientPlayer = AmbientAudioPlayer()
+    private lateinit var ambientPlayer: AmbientAudioPlayer
     private val snoozedUntilByPackage = mutableMapOf<String, Long>()
     private var lastDetectedPackage: String? = null
     private var lastNotificationTickMs: Long = 0L
@@ -38,6 +38,8 @@ class FocusMonitorService : Service() {
 
     override fun onCreate() {
         super.onCreate()
+        val repo = (application as PixelFocusApplication).repository
+        ambientPlayer = AmbientAudioPlayer { soundId -> repo.resolveCustomSoundFile(soundId) }
         overlayController = DistractionOverlayController(this)
         ensureChannel()
     }

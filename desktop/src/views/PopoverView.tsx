@@ -109,8 +109,8 @@ export const PopoverView: React.FC<PopoverViewProps> = ({ controller }) => {
             <span
               className="inline-block h-2 w-2 rounded-full"
               style={{
-                background: 'linear-gradient(135deg, var(--pf-ring-start, #fbbf24), var(--pf-ring-end, #ff6b00))',
-                boxShadow: '0 0 8px rgba(255, 158, 0, 0.7)',
+                background: 'linear-gradient(135deg, var(--pf-ring-start), var(--pf-ring-end))',
+                boxShadow: '0 0 8px rgba(var(--pf-accent-rgb), 0.7)',
               }}
               aria-hidden="true"
             />
@@ -337,7 +337,7 @@ export const PopoverView: React.FC<PopoverViewProps> = ({ controller }) => {
               style={{
                 width: `${dailyGoal.todayGoalPercent}%`,
                 background:
-                  'linear-gradient(90deg, var(--pf-ring-start, #fbbf24), var(--pf-ring-end, #ff6b00))',
+                  'linear-gradient(90deg, var(--pf-ring-start), var(--pf-ring-end))',
               }}
             />
           </div>

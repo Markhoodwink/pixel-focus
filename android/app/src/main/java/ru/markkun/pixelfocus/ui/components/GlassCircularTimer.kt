@@ -1,20 +1,20 @@
 package ru.markkun.pixelfocus.ui.components
 
-import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.drawWithCache
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Brush
@@ -31,6 +31,12 @@ import kotlin.math.cos
 import kotlin.math.sin
 import ru.markkun.pixelfocus.ui.theme.GlassFontFamily
 import ru.markkun.pixelfocus.ui.theme.LocalGlassColors
+
+private data class DialTick(
+    val start: Offset,
+    val end: Offset,
+    val isMajor: Boolean,
+)
 
 @Composable
 fun GlassCircularTimer(
@@ -59,107 +65,124 @@ fun GlassCircularTimer(
             modifier = Modifier.size(220.dp),
             contentAlignment = Alignment.Center,
         ) {
-            Canvas(modifier = Modifier.size(220.dp)) {
-                val cx = size.width / 2f
-                val cy = size.height / 2f
-                val outerHaloR = size.minDimension * 0.49f
+            Spacer(
+                modifier = Modifier
+                    .size(220.dp)
+                    .drawWithCache {
+                        val cx = size.width / 2f
+                        val cy = size.height / 2f
+                        val center = Offset(cx, cy)
+                        val outerHaloR = size.minDimension * 0.49f
+                        val haloBrush = Brush.radialGradient(
+                            colors = listOf(
+                                g.accent.copy(alpha = if (isRunning) 0.24f else 0.10f),
+                                Color.Transparent,
+                            ),
+                            center = center,
+                            radius = outerHaloR,
+                        )
 
-                // Soft ambient radial halo
-                drawCircle(
-                    brush = Brush.radialGradient(
-                        colors = listOf(
-                            g.ringStart.copy(alpha = if (isRunning) 0.24f else 0.10f),
-                            Color.Transparent,
-                        ),
-                        center = Offset(cx, cy),
-                        radius = outerHaloR,
-                    ),
-                    radius = outerHaloR,
-                    center = Offset(cx, cy),
-                )
+                        val innerR = size.minDimension * 0.365f
+                        val innerBrush = Brush.verticalGradient(listOf(g.ringInnerTop, g.ringInnerBottom))
+                        val innerStroke = Stroke(width = 1.dp.toPx())
+                        val innerBorderColor = g.borderTop.copy(alpha = if (g.isDark) 0.20f else 0.75f)
 
-                // Inner frosted dial disc
-                val innerR = size.minDimension * 0.365f
-                drawCircle(
-                    brush = Brush.verticalGradient(listOf(g.ringInnerTop, g.ringInnerBottom)),
-                    radius = innerR,
-                    center = Offset(cx, cy),
-                )
-                drawCircle(
-                    color = g.borderTop.copy(alpha = if (g.isDark) 0.20f else 0.75f),
-                    radius = innerR,
-                    center = Offset(cx, cy),
-                    style = Stroke(width = 1.dp.toPx()),
-                )
+                        val rOuter = size.minDimension * 0.47f
+                        val rMajor = size.minDimension * 0.436f
+                        val rMinor = size.minDimension * 0.450f
+                        val ticks = List(60) { i ->
+                            val isMajor = i % 5 == 0
+                            val angle = ((i * 6.0) - 90.0) * (PI / 180.0)
+                            val rIn = if (isMajor) rMajor else rMinor
+                            val cosA = cos(angle).toFloat()
+                            val sinA = sin(angle).toFloat()
+                            DialTick(
+                                start = Offset(cx + cosA * rIn, cy + sinA * rIn),
+                                end = Offset(cx + cosA * rOuter, cy + sinA * rOuter),
+                                isMajor = isMajor,
+                            )
+                        }
+                        val majorColor = g.textMuted.copy(alpha = 0.35f)
+                        val minorColor = g.textMuted.copy(alpha = 0.14f)
+                        val majorW = 1.8.dp.toPx()
+                        val minorW = 1.1.dp.toPx()
 
-                // 60 crisp dial ticks
-                val rOuter = size.minDimension * 0.47f
-                val rMajor = size.minDimension * 0.436f
-                val rMinor = size.minDimension * 0.450f
-                for (i in 0 until 60) {
-                    val isMajor = i % 5 == 0
-                    val angle = ((i * 6.0) - 90.0) * (PI / 180.0)
-                    val rIn = if (isMajor) rMajor else rMinor
-                    drawLine(
-                        color = g.textMuted.copy(alpha = if (isMajor) 0.35f else 0.14f),
-                        start = Offset(cx + cos(angle).toFloat() * rIn, cy + sin(angle).toFloat() * rIn),
-                        end = Offset(cx + cos(angle).toFloat() * rOuter, cy + sin(angle).toFloat() * rOuter),
-                        strokeWidth = (if (isMajor) 1.8.dp else 1.1.dp).toPx(),
-                        cap = StrokeCap.Round,
-                    )
-                }
-
-                // Track ring
-                val ringRadius = size.minDimension * 0.408f
-                val strokeW = 9.dp.toPx()
-                val arcTopLeft = Offset(cx - ringRadius, cy - ringRadius)
-                val arcSize = Size(ringRadius * 2f, ringRadius * 2f)
-
-                drawArc(
-                    color = g.ringTrack,
-                    startAngle = 0f,
-                    sweepAngle = 360f,
-                    useCenter = false,
-                    topLeft = arcTopLeft,
-                    size = arcSize,
-                    style = Stroke(width = strokeW, cap = StrokeCap.Round),
-                )
-
-                // Gradient progress arc
-                val sweep = clamped * 360f
-                if (sweep > 1f) {
-                    drawArc(
-                        brush = Brush.sweepGradient(
+                        val ringRadius = size.minDimension * 0.408f
+                        val strokeW = 9.dp.toPx()
+                        val arcStroke = Stroke(width = strokeW, cap = StrokeCap.Round)
+                        val arcTopLeft = Offset(cx - ringRadius, cy - ringRadius)
+                        val arcSize = Size(ringRadius * 2f, ringRadius * 2f)
+                        val arcBrush = Brush.sweepGradient(
                             colors = listOf(g.ringStart, g.ringEnd, g.ringStart),
-                            center = Offset(cx, cy),
-                        ),
-                        startAngle = -90f,
-                        sweepAngle = sweep,
-                        useCenter = false,
-                        topLeft = arcTopLeft,
-                        size = arcSize,
-                        alpha = if (isPaused) 0.65f else 1f,
-                        style = Stroke(width = strokeW, cap = StrokeCap.Round),
-                    )
-                }
+                            center = center,
+                        )
+                        val tipGlowRadius = 10.dp.toPx()
+                        val tipCoreRadius = 5.dp.toPx()
 
-                // Luminous tip orb while running
-                if (isRunning && clamped > 0.02f) {
-                    val tipRad = (-90.0 + sweep) * (PI / 180.0)
-                    val tx = cx + cos(tipRad).toFloat() * ringRadius
-                    val ty = cy + sin(tipRad).toFloat() * ringRadius
-                    drawCircle(
-                        color = g.ringStart.copy(alpha = 0.45f),
-                        radius = 10.dp.toPx(),
-                        center = Offset(tx, ty),
-                    )
-                    drawCircle(
-                        color = Color.White,
-                        radius = 5.dp.toPx(),
-                        center = Offset(tx, ty),
-                    )
-                }
-            }
+                        onDrawBehind {
+                            drawCircle(brush = haloBrush, radius = outerHaloR, center = center)
+                            drawCircle(brush = innerBrush, radius = innerR, center = center)
+                            drawCircle(
+                                color = innerBorderColor,
+                                radius = innerR,
+                                center = center,
+                                style = innerStroke,
+                            )
+
+                            for (t in ticks) {
+                                drawLine(
+                                    color = if (t.isMajor) majorColor else minorColor,
+                                    start = t.start,
+                                    end = t.end,
+                                    strokeWidth = if (t.isMajor) majorW else minorW,
+                                    cap = StrokeCap.Round,
+                                )
+                            }
+
+                            drawArc(
+                                color = g.ringTrack,
+                                startAngle = 0f,
+                                sweepAngle = 360f,
+                                useCenter = false,
+                                topLeft = arcTopLeft,
+                                size = arcSize,
+                                style = arcStroke,
+                            )
+
+                            val sweep = clamped * 360f
+                            if (sweep > 1f) {
+                                drawArc(
+                                    brush = arcBrush,
+                                    startAngle = -90f,
+                                    sweepAngle = sweep,
+                                    useCenter = false,
+                                    topLeft = arcTopLeft,
+                                    size = arcSize,
+                                    alpha = if (isPaused) 0.65f else 1f,
+                                    style = arcStroke,
+                                )
+                            }
+
+                            if (isRunning && clamped > 0.02f) {
+                                val tipRad = (-90.0 + sweep) * (PI / 180.0)
+                                val tipCenter = Offset(
+                                    cx + cos(tipRad).toFloat() * ringRadius,
+                                    cy + sin(tipRad).toFloat() * ringRadius,
+                                )
+                                drawCircle(
+                                    color = g.accent.copy(alpha = 0.45f),
+                                    radius = tipGlowRadius,
+                                    center = tipCenter,
+                                )
+                                drawCircle(
+                                    color = Color.White,
+                                    radius = tipCoreRadius,
+                                    center = tipCenter,
+                                )
+                            }
+                        }
+                    },
+            )
 
             Column(
                 modifier = Modifier.padding(horizontal = 24.dp),

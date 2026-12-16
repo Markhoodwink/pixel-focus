@@ -1,9 +1,11 @@
 package ru.markkun.pixelfocus.data
 
+import androidx.compose.runtime.Immutable
 import java.time.Instant
 import java.time.LocalDate
 import java.time.ZoneId
 
+@Immutable
 data class AchievementBadge(
     val id: String,
     val title: String,
