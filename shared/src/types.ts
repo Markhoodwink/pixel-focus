@@ -1,4 +1,4 @@
-export const APP_VERSION = '1.0.2';
+export const APP_VERSION = '1.0.3';
 
 export type ThemeId = 'new-year' | 'tropical-forest' | 'midnight-aurora';
 export type ColorScheme = 'light' | 'dark';
@@ -92,6 +92,8 @@ export interface ActiveSession {
   phaseAccumulatedSec?: number;
   cycleGoal?: string;
   completedFocusRounds?: number;
+  overtimeAddedSec?: number;
+  lastSavedRoundSessionId?: string | null;
 }
 
 export type CompletedSessionStatus =
@@ -278,6 +280,20 @@ export type SyncMutation =
         sessionId: string;
         extraSec?: number;
         extendedAt: string;
+      };
+    }
+  | {
+      id: string;
+      timestamp: string;
+      clientId: string;
+      type: 'session:finishFocusToBreak';
+      payload: {
+        sessionId: string;
+        endedAt: string;
+        elapsedSec: number;
+        breakDurationSec?: number;
+        note?: string;
+        focusQuality?: FocusQuality;
       };
     }
   | {

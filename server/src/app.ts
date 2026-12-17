@@ -28,6 +28,7 @@ const SESSION_MUTATION_TYPES = new Set([
   'session:cancel',
   'session:focusComplete',
   'session:extendFocus',
+  'session:finishFocusToBreak',
   'session:startBreak',
   'session:breakComplete',
   'session:extendBreak',

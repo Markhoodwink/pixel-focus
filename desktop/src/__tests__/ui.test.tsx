@@ -9,7 +9,7 @@ function createMockBridge(
 ): PixelFocusBridge {
   const defaultUpdateState: AppUpdateState = {
     status: 'dev',
-    currentVersion: '1.0.2',
+    currentVersion: '1.0.3',
   };
   return {
     getSnapshot: vi.fn().mockResolvedValue(initial),
@@ -182,7 +182,7 @@ describe('PixelFocus Desktop Pure Glassmorphism UI', () => {
     expect(screen.getByText('История сессий')).toBeTruthy();
   });
 
-  it('switches to SettingsView, displays v1.0.2, recovery settings, signature theme accents, and custom sound button', () => {
+  it('switches to SettingsView, displays v1.0.3, recovery settings, signature theme accents, and custom sound button', () => {
     window.location.hash = '#/main';
     render(<App />);
 
@@ -196,7 +196,7 @@ describe('PixelFocus Desktop Pure Glassmorphism UI', () => {
     expect(document.documentElement.dataset.scheme).toBe('light');
 
     fireEvent.click(screen.getByRole('button', { name: 'Настройки' }));
-    expect(screen.getByText('v1.0.2')).toBeTruthy();
+    expect(screen.getByText('v1.0.3')).toBeTruthy();
     expect(screen.getByText('Оформление и палитра')).toBeTruthy();
     expect(screen.getByText('Восстановление и порог усталости')).toBeTruthy();
     expect(screen.getByLabelText('Порог усталости за день в минутах')).toBeTruthy();
@@ -208,7 +208,7 @@ describe('PixelFocus Desktop Pure Glassmorphism UI', () => {
     expect(
       screen.getByText(/Режим разработки: автозапуск с Windows активируется автоматически/),
     ).toBeTruthy();
-    expect(screen.getByText(/Версия 1\.0\.2 \(2026-12-17\)/)).toBeTruthy();
+    expect(screen.getByText(/Версия 1\.0\.3 \(2026-12-17\)/)).toBeTruthy();
 
     fireEvent.click(screen.getByRole('button', { name: /Северное сияние/i }));
     expect(document.documentElement.dataset.theme).toBe('midnight-aurora');
@@ -256,7 +256,7 @@ describe('PixelFocus Desktop Pure Glassmorphism UI', () => {
       }),
     );
 
-    fireEvent.click(screen.getByRole('button', { name: 'Завершить' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Завершить цикл' }));
     const noteInput = await screen.findByLabelText(/Оценка фокуса и заметка/i);
     fireEvent.click(screen.getByRole('button', { name: 'Глубокий поток' }));
     fireEvent.change(noteInput, { target: { value: 'Решил 8 задач по физике' } });
@@ -425,7 +425,7 @@ describe('PixelFocus Desktop Pure Glassmorphism UI', () => {
     const openReleaseMock = vi.fn().mockResolvedValue(undefined);
     const checkMock = vi.fn().mockResolvedValue({
       status: 'up-to-date',
-      currentVersion: '1.0.2',
+      currentVersion: '1.0.3',
     });
 
     const updateListeners = new Set<(st: AppUpdateState) => void>();
@@ -438,7 +438,7 @@ describe('PixelFocus Desktop Pure Glassmorphism UI', () => {
       checkForUpdates: checkMock,
       getUpdateState: vi.fn().mockResolvedValue({
         status: 'up-to-date',
-        currentVersion: '1.0.2',
+        currentVersion: '1.0.3',
       }),
       onUpdateStateChanged: (listener) => {
         updateListeners.add(listener);
@@ -468,7 +468,7 @@ describe('PixelFocus Desktop Pure Glassmorphism UI', () => {
     for (const listener of updateListeners) {
       listener({
         status: 'downloaded',
-        currentVersion: '1.0.2',
+        currentVersion: '1.0.3',
         latestVersion: '1.1.0',
         progressPercent: 100,
       });
@@ -489,22 +489,70 @@ describe('PixelFocus Desktop Pure Glassmorphism UI', () => {
     expect(installMock).toHaveBeenCalledTimes(2);
     fireEvent.click(screen.getByRole('button', { name: 'Проверить обновления' }));
     expect(checkMock).toHaveBeenCalledTimes(1);
-    expect(await screen.findByText(/Установлена последняя версия \(v1\.0\.2\)/)).toBeTruthy();
+    expect(await screen.findByText(/Установлена последняя версия \(v1\.0\.3\)/)).toBeTruthy();
 
     // Error state with GitHub fallback releaseUrl renders «Открыть релиз» button
     for (const listener of updateListeners) {
       listener({
         status: 'error',
-        currentVersion: '1.0.2',
-        latestVersion: '1.0.3',
-        releaseUrl: 'https://github.com/Markhoodwink/pixel-focus/releases/tag/v1.0.3',
-        errorMessage: 'Доступна версия v1.0.3, но автообновление не сработало. Откройте релиз на GitHub.',
+        currentVersion: '1.0.3',
+        latestVersion: '1.0.4',
+        releaseUrl: 'https://github.com/Markhoodwink/pixel-focus/releases/tag/v1.0.4',
+        errorMessage: 'Доступна версия v1.0.4, но автообновление не сработало. Откройте релиз на GitHub.',
       });
     }
     const openBtn = await screen.findByRole('button', { name: 'Открыть релиз' });
     fireEvent.click(openBtn);
     expect(openReleaseMock).toHaveBeenCalledWith(
-      'https://github.com/Markhoodwink/pixel-focus/releases/tag/v1.0.3',
+      'https://github.com/Markhoodwink/pixel-focus/releases/tag/v1.0.4',
     );
+  });
+
+  it('renders unambiguous «На перерыв» and «Завершить цикл» buttons during overtime focus in Main and Popover views', async () => {
+    const dispatchMock = vi.fn().mockImplementation(async () => createMockSnapshot());
+    const snap = createMockSnapshot();
+    snap.state.activeSession = {
+      ...snap.state.activeSession!,
+      protocol: 'pomodoro_25_5',
+      phase: 'focus',
+      roundIndex: 1,
+      totalRounds: 4,
+      targetDurationSec: 1800,
+      phaseTargetSec: 1800,
+      accumulatedElapsedSec: 1620,
+      status: 'paused',
+      overtimeAddedSec: 300,
+      lastSavedRoundSessionId: 's1',
+    };
+    window.pixelFocus = createMockBridge(snap, { dispatchMutation: dispatchMock });
+
+    window.location.hash = '#/main';
+    render(<App />);
+
+    expect(await screen.findByText('Раунд 1/4 · Доп. время')).toBeTruthy();
+    expect(screen.getAllByText('Пауза · Доп. время').length).toBeGreaterThanOrEqual(2);
+    const toBreakBtn = screen.getByRole('button', { name: 'На перерыв' });
+    expect(toBreakBtn).toBeTruthy();
+    expect(screen.getByRole('button', { name: 'Завершить цикл' })).toBeTruthy();
+    expect(screen.queryByRole('button', { name: 'Завершить' })).toBeNull();
+
+    fireEvent.click(toBreakBtn);
+    expect(dispatchMock).toHaveBeenCalledWith(
+      expect.objectContaining({
+        type: 'session:finishFocusToBreak',
+        payload: expect.objectContaining({
+          sessionId: 's1',
+          elapsedSec: 1620,
+        }),
+      }),
+    );
+
+    cleanup();
+    window.location.hash = '#/popover';
+    render(<App />);
+
+    expect(await screen.findByRole('button', { name: 'На перерыв' })).toBeTruthy();
+    expect(screen.getByRole('button', { name: 'Далее' })).toBeTruthy();
+    expect(screen.getByRole('button', { name: 'Стоп цикл' })).toBeTruthy();
   });
 });

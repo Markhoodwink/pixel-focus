@@ -217,6 +217,9 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
 
     fun extendFocus(extraSec: Int = 300) = repository.extendFocus(extraSec)
 
+    fun finishFocusToBreak(note: String? = null, focusQuality: Int? = null) =
+        repository.finishFocusToBreak(System.currentTimeMillis(), note, focusQuality)
+
     fun startBreak(breakDurationSec: Int? = null) = repository.startBreak(breakDurationSec)
 
     fun extendBreak(extraSec: Int = 300) = repository.extendBreak(extraSec)

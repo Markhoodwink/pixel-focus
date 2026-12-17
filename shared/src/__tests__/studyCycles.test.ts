@@ -7,6 +7,7 @@ import {
   computePhaseRemainingSec,
   createInitialSyncState,
   FocusMode,
+  isFocusOvertime,
   isFocusShieldActive,
   resolveProtocolFromMode,
   SyncMutation,
@@ -270,5 +271,272 @@ describe('smart study cycle engine', () => {
     const resolvedCustom = resolveProtocolFromMode(legacyCustom);
     expect(resolvedCustom.protocol).toBe('custom_cycle');
     expect(resolvedCustom.customCycle.focusMin).toBe(42);
+  });
+
+  it('supports +5 min overtime from awaiting_break, early finish to break with exact elapsed time (1620s, zero duplicates), and resets on next round', () => {
+    let state = createInitialSyncState('2026-12-17T13:00:00.000Z');
+    state = applyMutation(state, {
+      id: 'ov-start',
+      timestamp: '2026-12-17T13:00:00.000Z',
+      clientId: 'pc-1',
+      type: 'session:start',
+      payload: {
+        session: {
+          id: 'ov-1',
+          modeId: 'm-pomo',
+          modeName: 'Физика',
+          modeIcon: 'flask',
+          timerKind: 'timer',
+          targetDurationSec: 1500,
+          status: 'running',
+          startedAt: '2026-12-17T13:00:00.000Z',
+          lastResumedAt: '2026-12-17T13:00:00.000Z',
+          accumulatedElapsedSec: 0,
+          resistedDistractions: 0,
+          snoozedDistractions: 0,
+          protocol: 'pomodoro_25_5',
+          phase: 'focus',
+          roundIndex: 1,
+          totalRounds: 4,
+          phaseTargetSec: 1500,
+          phaseStartedAt: '2026-12-17T13:00:00.000Z',
+          phaseAccumulatedSec: 0,
+          completedFocusRounds: 0,
+          overtimeAddedSec: 0,
+          lastSavedRoundSessionId: null,
+        },
+      },
+    }).state;
+
+    // 25/5 completes -> awaiting_break, 1500s saved, lastSavedRoundSessionId = 'ov-1'
+    state = applyMutation(state, {
+      id: 'ov-fc-1',
+      timestamp: '2026-12-17T13:25:00.000Z',
+      clientId: 'pc-1',
+      type: 'session:focusComplete',
+      payload: {
+        sessionId: 'ov-1',
+        endedAt: '2026-12-17T13:25:00.000Z',
+        elapsedSec: 1500,
+      },
+    }).state;
+
+    expect(state.activeSession?.phase).toBe('awaiting_break');
+    expect(state.activeSession?.lastSavedRoundSessionId).toBe('ov-1');
+    expect(state.sessions).toHaveLength(1);
+    expect(state.sessions[0].elapsedSec).toBe(1500);
+
+    // User clicks "Дожать +5 мин" -> overtimeAddedSec = 300, phase = focus
+    state = applyMutation(state, {
+      id: 'ov-ext-1',
+      timestamp: '2026-12-17T13:25:05.000Z',
+      clientId: 'pc-1',
+      type: 'session:extendFocus',
+      payload: {
+        sessionId: 'ov-1',
+        extraSec: 300,
+        extendedAt: '2026-12-17T13:25:05.000Z',
+      },
+    }).state;
+
+    expect(state.activeSession?.phase).toBe('focus');
+    expect(state.activeSession?.status).toBe('running');
+    expect(state.activeSession?.overtimeAddedSec).toBe(300);
+    expect(state.activeSession?.targetDurationSec).toBe(1800);
+    expect(isFocusOvertime(state.activeSession)).toBe(true);
+    expect(isFocusShieldActive(state.activeSession)).toBe(true);
+
+    // 2 minutes pass (1620s total) -> user clicks "На перерыв"
+    state = applyMutation(state, {
+      id: 'ov-ftb-1',
+      timestamp: '2026-12-17T13:27:05.000Z',
+      clientId: 'pc-1',
+      type: 'session:finishFocusToBreak',
+      payload: {
+        sessionId: 'ov-1',
+        endedAt: '2026-12-17T13:27:05.000Z',
+        elapsedSec: 1620,
+      },
+    }).state;
+
+    expect(state.sessions).toHaveLength(1);
+    expect(state.sessions[0].id).toBe('ov-1');
+    expect(state.sessions[0].elapsedSec).toBe(1620);
+    expect(state.sessions[0].status).toBe('completed');
+    expect(state.activeSession?.phase).toBe('break');
+    expect(state.activeSession?.status).toBe('running');
+    expect(state.activeSession?.phaseTargetSec).toBe(300);
+    expect(isFocusShieldActive(state.activeSession)).toBe(false);
+
+    // Complete break and start round 2 -> overtimeAddedSec resets to 0 and lastSavedRoundSessionId resets to null
+    state = applyMutation(state, {
+      id: 'ov-brk-done',
+      timestamp: '2026-12-17T13:32:05.000Z',
+      clientId: 'pc-1',
+      type: 'session:breakComplete',
+      payload: { sessionId: 'ov-1', endedAt: '2026-12-17T13:32:05.000Z' },
+    }).state;
+
+    state = applyMutation(state, {
+      id: 'ov-next-round',
+      timestamp: '2026-12-17T13:32:10.000Z',
+      clientId: 'pc-1',
+      type: 'session:startNextRound',
+      payload: { sessionId: 'ov-1', startedAt: '2026-12-17T13:32:10.000Z' },
+    }).state;
+
+    expect(state.activeSession?.roundIndex).toBe(2);
+    expect(state.activeSession?.overtimeAddedSec).toBe(0);
+    expect(state.activeSession?.lastSavedRoundSessionId).toBeNull();
+    expect(isFocusOvertime(state.activeSession)).toBe(false);
+  });
+
+  it('handles full overtime completion, mid-focus extend with early finish to break, and cycle finish during overtime without duplicates', () => {
+    // 1. Mid-focus +5 min extend + early finish to break
+    let state = createInitialSyncState('2026-12-17T14:00:00.000Z');
+    state = applyMutation(state, {
+      id: 'mf-start',
+      timestamp: '2026-12-17T14:00:00.000Z',
+      clientId: 'pc-1',
+      type: 'session:start',
+      payload: {
+        session: {
+          id: 'mf-1',
+          modeId: 'm-1',
+          modeName: 'Код',
+          modeIcon: 'code',
+          timerKind: 'timer',
+          targetDurationSec: 1500,
+          status: 'running',
+          startedAt: '2026-12-17T14:00:00.000Z',
+          lastResumedAt: '2026-12-17T14:00:00.000Z',
+          accumulatedElapsedSec: 0,
+          resistedDistractions: 0,
+          snoozedDistractions: 0,
+          protocol: 'pomodoro_25_5',
+          phase: 'focus',
+          roundIndex: 1,
+          totalRounds: 4,
+          phaseTargetSec: 1500,
+          phaseStartedAt: '2026-12-17T14:00:00.000Z',
+          phaseAccumulatedSec: 0,
+          completedFocusRounds: 0,
+        },
+      },
+    }).state;
+
+    state = applyMutation(state, {
+      id: 'mf-ext',
+      timestamp: '2026-12-17T14:10:00.000Z',
+      clientId: 'pc-1',
+      type: 'session:extendFocus',
+      payload: { sessionId: 'mf-1', extraSec: 300, extendedAt: '2026-12-17T14:10:00.000Z' },
+    }).state;
+
+    expect(state.activeSession?.targetDurationSec).toBe(1800);
+    expect(state.activeSession?.overtimeAddedSec).toBe(300);
+
+    state = applyMutation(state, {
+      id: 'mf-ftb',
+      timestamp: '2026-12-17T14:22:00.000Z',
+      clientId: 'pc-1',
+      type: 'session:finishFocusToBreak',
+      payload: { sessionId: 'mf-1', endedAt: '2026-12-17T14:22:00.000Z', elapsedSec: 1320 },
+    }).state;
+
+    expect(state.sessions).toHaveLength(1);
+    expect(state.sessions[0].elapsedSec).toBe(1320);
+    expect(state.sessions[0].status).toBe('completed_early');
+    expect(state.activeSession?.phase).toBe('break');
+    expect(state.activeSession?.status).toBe('running');
+
+    // 2. Full +5 min overtime runs to 00:00 -> updates same single session to 1800s and waits at awaiting_break
+    let s2 = createInitialSyncState('2026-12-17T15:00:00.000Z');
+    s2 = applyMutations(s2, [
+      {
+        id: 'fo-start',
+        timestamp: '2026-12-17T15:00:00.000Z',
+        clientId: 'pc-1',
+        type: 'session:start',
+        payload: {
+          session: {
+            id: 'fo-1',
+            modeId: 'm-1',
+            modeName: 'Код',
+            modeIcon: 'code',
+            timerKind: 'timer',
+            targetDurationSec: 1500,
+            status: 'running',
+            startedAt: '2026-12-17T15:00:00.000Z',
+            lastResumedAt: '2026-12-17T15:00:00.000Z',
+            accumulatedElapsedSec: 0,
+            resistedDistractions: 0,
+            snoozedDistractions: 0,
+            protocol: 'pomodoro_25_5',
+            phase: 'focus',
+            roundIndex: 1,
+            totalRounds: 4,
+            phaseTargetSec: 1500,
+            phaseStartedAt: '2026-12-17T15:00:00.000Z',
+            phaseAccumulatedSec: 0,
+            completedFocusRounds: 0,
+          },
+        },
+      },
+      {
+        id: 'fo-fc-1',
+        timestamp: '2026-12-17T15:25:00.000Z',
+        clientId: 'pc-1',
+        type: 'session:focusComplete',
+        payload: { sessionId: 'fo-1', endedAt: '2026-12-17T15:25:00.000Z', elapsedSec: 1500 },
+      },
+      {
+        id: 'fo-ext',
+        timestamp: '2026-12-17T15:25:05.000Z',
+        clientId: 'pc-1',
+        type: 'session:extendFocus',
+        payload: { sessionId: 'fo-1', extraSec: 300, extendedAt: '2026-12-17T15:25:05.000Z' },
+      },
+      {
+        id: 'fo-fc-2',
+        timestamp: '2026-12-17T15:30:05.000Z',
+        clientId: 'pc-1',
+        type: 'session:focusComplete',
+        payload: { sessionId: 'fo-1', endedAt: '2026-12-17T15:30:05.000Z', elapsedSec: 1800 },
+      },
+    ]).state;
+
+    expect(s2.sessions).toHaveLength(1);
+    expect(s2.sessions[0].elapsedSec).toBe(1800);
+    expect(s2.activeSession?.phase).toBe('awaiting_break');
+    expect(s2.activeSession?.status).toBe('paused');
+
+    // 3. Finishing whole cycle during overtime updates lastSavedRoundSessionId cleanly with exact overtime seconds
+    let s3 = applyMutation(s2, {
+      id: 'fo-ext-2',
+      timestamp: '2026-12-17T15:30:10.000Z',
+      clientId: 'pc-1',
+      type: 'session:extendFocus',
+      payload: { sessionId: 'fo-1', extraSec: 300, extendedAt: '2026-12-17T15:30:10.000Z' },
+    }).state;
+    s3 = applyMutation(s3, {
+      id: 'fo-finish-cycle',
+      timestamp: '2026-12-17T15:32:10.000Z',
+      clientId: 'pc-1',
+      type: 'session:finish',
+      payload: {
+        sessionId: 'fo-1',
+        endedAt: '2026-12-17T15:32:10.000Z',
+        elapsedSec: 1920,
+        status: 'completed_early',
+        focusQuality: 3,
+      },
+    }).state;
+
+    expect(s3.activeSession).toBeNull();
+    expect(s3.sessions).toHaveLength(1);
+    expect(s3.sessions[0].elapsedSec).toBe(1920);
+    expect(s3.sessions[0].status).toBe('completed');
+    expect(s3.sessions[0].focusQuality).toBe(3);
   });
 });

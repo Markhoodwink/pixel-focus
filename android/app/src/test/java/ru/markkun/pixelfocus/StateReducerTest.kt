@@ -11,6 +11,7 @@ import ru.markkun.pixelfocus.data.CustomSoundTrack
 import ru.markkun.pixelfocus.data.DistractionEvent
 import ru.markkun.pixelfocus.data.FocusMode
 import ru.markkun.pixelfocus.data.StateReducer
+import ru.markkun.pixelfocus.data.StudyCycles
 import ru.markkun.pixelfocus.data.SyncMutation
 import ru.markkun.pixelfocus.data.SyncMutationFactory
 import ru.markkun.pixelfocus.data.createInitialSyncState
@@ -453,5 +454,176 @@ class StateReducerTest {
 
         assertEquals(720, state.settings.dailyFatigueMinutes)
         assertEquals(10, state.settings.customBreakIdeas.size)
+    }
+
+    @Test
+    fun `handles overtime extension with early finish to break, exact elapsed time, zero duplicates, and next round reset`() {
+        var state = createInitialSyncState("2026-12-17T13:00:00Z")
+        val session = ActiveSession(
+            id = "ov-1",
+            modeId = "m1",
+            modeName = "Физика",
+            modeIcon = "flask",
+            timerKind = "timer",
+            targetDurationSec = 1500,
+            status = "running",
+            startedAt = "2026-12-17T13:00:00Z",
+            lastResumedAt = "2026-12-17T13:00:00Z",
+            accumulatedElapsedSec = 0,
+            resistedDistractions = 0,
+            snoozedDistractions = 0,
+            protocol = "pomodoro_25_5",
+            phase = "focus",
+            roundIndex = 1,
+            totalRounds = 4,
+            phaseTargetSec = 1500,
+            phaseStartedAt = "2026-12-17T13:00:00Z",
+            phaseAccumulatedSec = 0,
+            completedFocusRounds = 0,
+            overtimeAddedSec = 0,
+            lastSavedRoundSessionId = null,
+        )
+        state = StateReducer.applyMutation(
+            state,
+            SyncMutationFactory.sessionStart("ov-s1", "2026-12-17T13:00:00Z", "a1", session),
+        ).first
+
+        // 1. 25/5 completes -> awaiting_break, 1500s saved
+        state = StateReducer.applyMutation(
+            state,
+            SyncMutationFactory.sessionFocusComplete(
+                id = "ov-fc1",
+                timestamp = "2026-12-17T13:25:00Z",
+                clientId = "a1",
+                sessionId = "ov-1",
+                endedAt = "2026-12-17T13:25:00Z",
+                elapsedSec = 1500,
+                startBreakImmediately = false,
+                breakDurationSec = 300,
+            ),
+        ).first
+        assertEquals("awaiting_break", state.activeSession?.phase)
+        assertEquals("ov-1", state.activeSession?.lastSavedRoundSessionId)
+        assertEquals(1, state.sessions.size)
+        assertEquals(1500, state.sessions[0].elapsedSec)
+
+        // 2. Extend +5 min -> overtimeAddedSec = 300, phase = focus
+        state = StateReducer.applyMutation(
+            state,
+            SyncMutationFactory.sessionExtendFocus(
+                id = "ov-ext1",
+                timestamp = "2026-12-17T13:25:05Z",
+                clientId = "a1",
+                sessionId = "ov-1",
+                extraSec = 300,
+                extendedAt = "2026-12-17T13:25:05Z",
+            ),
+        ).first
+        assertEquals("focus", state.activeSession?.phase)
+        assertEquals("running", state.activeSession?.status)
+        assertEquals(300, state.activeSession?.overtimeAddedSec)
+        assertTrue(StudyCycles.isFocusOvertime(state.activeSession))
+
+        // 3. 2 min pass (1620s total) -> finishFocusToBreak -> 1 session with 1620s, break running (300s)
+        state = StateReducer.applyMutation(
+            state,
+            SyncMutationFactory.sessionFinishFocusToBreak(
+                id = "ov-ftb1",
+                timestamp = "2026-12-17T13:27:05Z",
+                clientId = "a1",
+                sessionId = "ov-1",
+                endedAt = "2026-12-17T13:27:05Z",
+                elapsedSec = 1620,
+                breakDurationSec = 300,
+            ),
+        ).first
+        assertEquals(1, state.sessions.size)
+        assertEquals("ov-1", state.sessions[0].id)
+        assertEquals(1620, state.sessions[0].elapsedSec)
+        assertEquals("completed", state.sessions[0].status)
+        assertEquals("break", state.activeSession?.phase)
+        assertEquals("running", state.activeSession?.status)
+        assertEquals(300, state.activeSession?.phaseTargetSec)
+        assertFalse(StudyCycles.isFocusShieldActive(state.activeSession))
+
+        // 4. Break completes -> startNextRound resets overtimeAddedSec and lastSavedRoundSessionId
+        state = StateReducer.applyMutation(
+            state,
+            SyncMutationFactory.sessionBreakComplete("ov-bc1", "2026-12-17T13:32:05Z", "a1", "ov-1", "2026-12-17T13:32:05Z"),
+        ).first
+        state = StateReducer.applyMutation(
+            state,
+            SyncMutationFactory.sessionStartNextRound("ov-nr1", "2026-12-17T13:32:10Z", "a1", "ov-1", "2026-12-17T13:32:10Z"),
+        ).first
+        assertEquals(2, state.activeSession?.roundIndex)
+        assertEquals(0, state.activeSession?.overtimeAddedSec)
+        assertNull(state.activeSession?.lastSavedRoundSessionId)
+        assertFalse(StudyCycles.isFocusOvertime(state.activeSession))
+    }
+
+    @Test
+    fun `handles mid-focus extend with early finish to break and full overtime completion without duplicates`() {
+        // Mid-focus extend + early finish to break
+        var mid = createInitialSyncState("2026-12-17T14:00:00Z")
+        val sMid = ActiveSession(
+            id = "mf-1",
+            modeId = "m1",
+            modeName = "Код",
+            modeIcon = "code",
+            timerKind = "timer",
+            targetDurationSec = 1500,
+            status = "running",
+            startedAt = "2026-12-17T14:00:00Z",
+            lastResumedAt = "2026-12-17T14:00:00Z",
+            accumulatedElapsedSec = 0,
+            resistedDistractions = 0,
+            snoozedDistractions = 0,
+            protocol = "pomodoro_25_5",
+            phase = "focus",
+            roundIndex = 1,
+            totalRounds = 4,
+            phaseTargetSec = 1500,
+        )
+        mid = StateReducer.applyMutations(
+            mid,
+            listOf(
+                SyncMutationFactory.sessionStart("mf-s", "2026-12-17T14:00:00Z", "a1", sMid),
+                SyncMutationFactory.sessionExtendFocus("mf-e", "2026-12-17T14:10:00Z", "a1", "mf-1", 300, "2026-12-17T14:10:00Z"),
+                SyncMutationFactory.sessionFinishFocusToBreak("mf-f", "2026-12-17T14:22:00Z", "a1", "mf-1", "2026-12-17T14:22:00Z", 1320, 300),
+            ),
+        ).first
+        assertEquals(1, mid.sessions.size)
+        assertEquals(1320, mid.sessions[0].elapsedSec)
+        assertEquals("completed_early", mid.sessions[0].status)
+        assertEquals("break", mid.activeSession?.phase)
+        assertEquals("running", mid.activeSession?.status)
+
+        // Full overtime runs out to 00:00 -> updates same session to 1800s, then session:finish updates to 1920s
+        var full = createInitialSyncState("2026-12-17T15:00:00Z")
+        full = StateReducer.applyMutations(
+            full,
+            listOf(
+                SyncMutationFactory.sessionStart("fo-s", "2026-12-17T15:00:00Z", "a1", sMid.copy(id = "fo-1", startedAt = "2026-12-17T15:00:00Z", lastResumedAt = "2026-12-17T15:00:00Z")),
+                SyncMutationFactory.sessionFocusComplete("fo-fc1", "2026-12-17T15:25:00Z", "a1", "fo-1", "2026-12-17T15:25:00Z", 1500, false, 300),
+                SyncMutationFactory.sessionExtendFocus("fo-e1", "2026-12-17T15:25:05Z", "a1", "fo-1", 300, "2026-12-17T15:25:05Z"),
+                SyncMutationFactory.sessionFocusComplete("fo-fc2", "2026-12-17T15:30:05Z", "a1", "fo-1", "2026-12-17T15:30:05Z", 1800, false, 300),
+            ),
+        ).first
+        assertEquals(1, full.sessions.size)
+        assertEquals(1800, full.sessions[0].elapsedSec)
+        assertEquals("awaiting_break", full.activeSession?.phase)
+
+        full = StateReducer.applyMutations(
+            full,
+            listOf(
+                SyncMutationFactory.sessionExtendFocus("fo-e2", "2026-12-17T15:30:10Z", "a1", "fo-1", 300, "2026-12-17T15:30:10Z"),
+                SyncMutationFactory.sessionFinish("fo-fin", "2026-12-17T15:32:10Z", "a1", "fo-1", "2026-12-17T15:32:10Z", 1920, "completed_early", focusQuality = 3),
+            ),
+        ).first
+        assertNull(full.activeSession)
+        assertEquals(1, full.sessions.size)
+        assertEquals(1920, full.sessions[0].elapsedSec)
+        assertEquals("completed", full.sessions[0].status)
+        assertEquals(3, full.sessions[0].focusQuality)
     }
 }

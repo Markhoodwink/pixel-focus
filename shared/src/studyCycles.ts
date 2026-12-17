@@ -191,6 +191,23 @@ export function isFocusShieldActive(session?: ActiveSession | null): boolean {
   return Boolean(session) && session?.status === 'running' && resolveSessionPhase(session) === 'focus';
 }
 
+export function isTimedStudyCycle(protocol: StudyProtocolId): boolean {
+  return (
+    protocol === 'pomodoro_25_5' ||
+    protocol === 'deep_50_10' ||
+    protocol === 'ultradian_90_20' ||
+    protocol === 'custom_cycle'
+  );
+}
+
+export function isFocusOvertime(session?: ActiveSession | null): boolean {
+  return (
+    Boolean(session) &&
+    resolveSessionPhase(session) === 'focus' &&
+    (session?.overtimeAddedSec ?? 0) > 0
+  );
+}
+
 export function resolveProtocolFromMode(mode: FocusMode): {
   protocol: StudyProtocolId;
   customCycle: CustomCycleConfig;

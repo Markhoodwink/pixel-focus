@@ -275,6 +275,8 @@ export function usePixelFocus() {
           phaseAccumulatedSec: 0,
           ...(cleanGoal ? { cycleGoal: cleanGoal } : {}),
           completedFocusRounds: 0,
+          overtimeAddedSec: 0,
+          lastSavedRoundSessionId: null,
         },
       });
     },
@@ -351,6 +353,26 @@ export function usePixelFocus() {
         sessionId,
         extraSec,
         extendedAt: new Date().toISOString(),
+      });
+    },
+    [dispatchMutation],
+  );
+
+  const finishFocusToBreak = useCallback(
+    async (
+      sessionId: string,
+      elapsedSec: number,
+      options?: {
+        breakDurationSec?: number;
+        note?: string;
+        focusQuality?: FocusQuality;
+      },
+    ) => {
+      await dispatchMutation('session:finishFocusToBreak', {
+        sessionId,
+        endedAt: new Date().toISOString(),
+        elapsedSec,
+        ...options,
       });
     },
     [dispatchMutation],
@@ -606,6 +628,7 @@ export function usePixelFocus() {
     finishSession,
     completeFocusPhase,
     extendFocus,
+    finishFocusToBreak,
     startBreak,
     completeBreakPhase,
     extendBreak,

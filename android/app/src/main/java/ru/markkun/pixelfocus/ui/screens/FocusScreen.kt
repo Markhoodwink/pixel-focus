@@ -75,6 +75,7 @@ fun FocusScreen(
     onResumeSession: () -> Unit,
     onCompleteFocusPhase: (Boolean) -> Unit,
     onExtendFocus: (Int) -> Unit,
+    onFinishFocusToBreak: () -> Unit,
     onStartBreak: (Int?) -> Unit,
     onExtendBreak: (Int) -> Unit,
     onStartNextRound: (String?) -> Unit,
@@ -137,6 +138,7 @@ fun FocusScreen(
 
     val phase = StudyCycles.resolveSessionPhase(active)
     val isShieldActive = StudyCycles.isFocusShieldActive(active)
+    val isOvertime = StudyCycles.isFocusOvertime(active)
     val topInsight = uiState.insights.firstOrNull()
     val showTopInsight = topInsight != null && dismissedInsightToken != "${topInsight.id}|$todayKey"
 
@@ -196,6 +198,8 @@ fun FocusScreen(
                         phase == "break" && active.status == "running" -> "Перерыв" to GlassBadgeTone.SECONDARY
                         phase == "break" -> "Перерыв (пауза)" to GlassBadgeTone.WARNING
                         phase == "awaiting_next_focus" -> "Перерыв окончен" to GlassBadgeTone.SUCCESS
+                        isOvertime && active.status == "running" -> "Доп. время" to GlassBadgeTone.SECONDARY
+                        isOvertime -> "Пауза · Доп. время" to GlassBadgeTone.WARNING
                         active.status == "running" -> "Идёт фокус" to GlassBadgeTone.ACCENT
                         else -> "На паузе" to GlassBadgeTone.WARNING
                     }
@@ -238,6 +242,7 @@ fun FocusScreen(
                     onResumeSession = onResumeSession,
                     onCompleteFocusPhase = onCompleteFocusPhase,
                     onExtendFocus = onExtendFocus,
+                    onFinishFocusToBreak = onFinishFocusToBreak,
                     onStartBreak = onStartBreak,
                     onExtendBreak = onExtendBreak,
                     onStartNextRound = onStartNextRound,
@@ -508,6 +513,7 @@ private fun LiveSessionTimerDisplay(
     onResumeSession: () -> Unit,
     onCompleteFocusPhase: (Boolean) -> Unit,
     onExtendFocus: (Int) -> Unit,
+    onFinishFocusToBreak: () -> Unit,
     onStartBreak: (Int?) -> Unit,
     onExtendBreak: (Int) -> Unit,
     onStartNextRound: (String?) -> Unit,
@@ -552,6 +558,7 @@ private fun LiveSessionTimerDisplay(
     val phase = StudyCycles.resolveSessionPhase(active)
     val activeProtocol = active?.let { StudyCycles.resolveSessionProtocol(it) } ?: draftProtocol
     val isRunning = active?.status == "running"
+    val isOvertime = StudyCycles.isFocusOvertime(active)
 
     val displaySec = when {
         active == null -> if (draftTimerKind == "timer") draftMinutes * 60 else 0
@@ -593,13 +600,18 @@ private fun LiveSessionTimerDisplay(
             "Перерыв · щит и звук временно на паузе"
         phase == "awaiting_next_focus" ->
             "Перерыв завершён · можно начинать следующий раунд"
+        isOvertime ->
+            "Доп. время (+${(active?.overtimeAddedSec ?: 0) / 60} мин) · Всего: ${Formatters.formatDurationRu(phaseElapsed)}"
         else ->
             "Прошло: ${Formatters.formatDurationRu(phaseElapsed)} · Отбито: ${active.resistedDistractions}"
     }
 
     val roundBadge = active?.let { sess ->
         val r = maxOf(1, sess.roundIndex ?: 1)
-        if (activeProtocol == "stopwatch" && r == 1) {
+        if (isOvertime) {
+            val total = sess.totalRounds?.let { "/$it" } ?: ""
+            "Раунд $r$total · Доп. время"
+        } else if (activeProtocol == "stopwatch" && r == 1) {
             StudyCycles.formatProtocolShortLabel(activeProtocol)
         } else {
             val total = sess.totalRounds?.let { "/$it" } ?: ""
@@ -615,6 +627,7 @@ private fun LiveSessionTimerDisplay(
         subtitle = timerSubtitle,
         modeLabel = active?.modeName ?: selectedMode?.name,
         phase = phase,
+        isOvertime = isOvertime,
         roundBadge = roundBadge,
         cycleGoal = active?.cycleGoal,
         modifier = Modifier.fillMaxWidth(),
@@ -630,6 +643,7 @@ private fun LiveSessionTimerDisplay(
             onResumeSession = onResumeSession,
             onCompleteFocusPhase = onCompleteFocusPhase,
             onExtendFocus = onExtendFocus,
+            onFinishFocusToBreak = onFinishFocusToBreak,
             onStartBreak = onStartBreak,
             onExtendBreak = onExtendBreak,
             onStartNextRound = onStartNextRound,

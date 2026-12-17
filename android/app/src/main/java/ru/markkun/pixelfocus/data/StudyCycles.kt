@@ -155,6 +155,19 @@ object StudyCycles {
         return session != null && session.status == "running" && resolveSessionPhase(session) == "focus"
     }
 
+    fun isTimedStudyCycle(protocol: String?): Boolean {
+        return protocol == "pomodoro_25_5" ||
+            protocol == "deep_50_10" ||
+            protocol == "ultradian_90_20" ||
+            protocol == "custom_cycle"
+    }
+
+    fun isFocusOvertime(session: ActiveSession?): Boolean {
+        return session != null &&
+            resolveSessionPhase(session) == "focus" &&
+            (session.overtimeAddedSec ?: 0) > 0
+    }
+
     fun resolveProtocolFromMode(mode: FocusMode): ResolvedModeProtocol {
         val custom = normalizeCustomCycle(mode.customCycle)
         if (isValidProtocolId(mode.defaultProtocol)) {

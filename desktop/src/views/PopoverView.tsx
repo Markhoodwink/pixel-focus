@@ -11,7 +11,9 @@ import {
   DEFAULT_CUSTOM_CYCLE,
   formatProtocolShortLabel,
   getAllBreakIdeas,
+  isFocusOvertime,
   isFocusShieldActive,
+  isTimedStudyCycle,
   resolveCycleConfig,
   resolveProtocolFromMode,
   resolveSessionPhase,
@@ -117,6 +119,8 @@ export const PopoverView: React.FC<PopoverViewProps> = ({ controller }) => {
   const isShieldRunning = isFocusShieldActive(activeSession);
   const isBreakRunning = Boolean(activeSession) && phase === 'break' && activeSession?.status === 'running';
   const isPaused = activeSession?.status === 'paused';
+  const isOvertime = isFocusOvertime(activeSession);
+  const isTimedCycle = isTimedStudyCycle(activeProtocol);
 
   const statusBadge = !activeSession ? (
     <PixelBadge tone="neutral" className="px-2 py-0 text-[11px]">Ожидание</PixelBadge>
@@ -126,6 +130,10 @@ export const PopoverView: React.FC<PopoverViewProps> = ({ controller }) => {
     <PixelBadge tone="success" className="px-2 py-0 text-[11px]">Перерыв</PixelBadge>
   ) : phase === 'awaiting_next_focus' ? (
     <PixelBadge tone="secondary" className="px-2 py-0 text-[11px]">Отдохнули</PixelBadge>
+  ) : isOvertime ? (
+    <PixelBadge tone={isShieldRunning ? 'secondary' : 'warning'} className="px-2 py-0 text-[11px]">
+      {isShieldRunning ? 'Доп. время' : 'Пауза'}
+    </PixelBadge>
   ) : isShieldRunning ? (
     <PixelBadge tone="accent" className="px-2 py-0 text-[11px]">Фокус</PixelBadge>
   ) : (
@@ -159,13 +167,17 @@ export const PopoverView: React.FC<PopoverViewProps> = ({ controller }) => {
   const cycleBadgeText = activeSession
     ? phase === 'break'
       ? `Перерыв · ${awaitingBreakMins} мин`
-      : activeProtocol === 'flowmodoro'
-        ? `Раунд ${roundIndex} · ÷5`
-        : activeProtocol === 'stopwatch'
-          ? 'Секундомер'
-          : totalRounds
-            ? `Раунд ${roundIndex}/${totalRounds} · ${formatProtocolShortLabel(activeProtocol)}`
-            : `Раунд ${roundIndex} · ${formatProtocolShortLabel(activeProtocol)}`
+      : isOvertime
+        ? totalRounds
+          ? `Раунд ${roundIndex}/${totalRounds} · Доп. время`
+          : `Раунд ${roundIndex} · Доп. время`
+        : activeProtocol === 'flowmodoro'
+          ? `Раунд ${roundIndex} · ÷5`
+          : activeProtocol === 'stopwatch'
+            ? 'Секундомер'
+            : totalRounds
+              ? `Раунд ${roundIndex}/${totalRounds} · ${formatProtocolShortLabel(activeProtocol)}`
+              : `Раунд ${roundIndex} · ${formatProtocolShortLabel(activeProtocol)}`
     : undefined;
 
   const isSoundOn = settings.ambientSound !== 'off';
@@ -364,6 +376,7 @@ export const PopoverView: React.FC<PopoverViewProps> = ({ controller }) => {
                 isRunning={isShieldRunning || isBreakRunning}
                 isPaused={Boolean(isPaused) && phase !== 'awaiting_break' && phase !== 'awaiting_next_focus'}
                 isCompleted={phase === 'awaiting_break'}
+                isOvertime={isOvertime}
                 phase={phase}
                 roundBadge={cycleBadgeText}
                 cycleGoal={activeSession?.cycleGoal}
@@ -467,7 +480,7 @@ export const PopoverView: React.FC<PopoverViewProps> = ({ controller }) => {
                     void controller.finishSession(activeSession.id, activeElapsed, 'completed')
                   }
                 >
-                  Завершить
+                  Завершить цикл
                 </PixelButton>
               </div>
             ) : phase === 'break' ? (
@@ -528,7 +541,50 @@ export const PopoverView: React.FC<PopoverViewProps> = ({ controller }) => {
                     void controller.finishSession(activeSession.id, activeElapsed, 'completed')
                   }
                 >
-                  Завершить
+                  Завершить цикл
+                </PixelButton>
+              </div>
+            ) : isTimedCycle && isOvertime ? (
+              <div className="grid grid-cols-3 gap-1.5">
+                <PixelButton
+                  size="xs"
+                  variant="primary"
+                  onClick={() =>
+                    void controller.finishFocusToBreak(activeSession.id, activeElapsed)
+                  }
+                >
+                  На перерыв
+                </PixelButton>
+                {isShieldRunning ? (
+                  <PixelButton
+                    size="xs"
+                    variant="secondary"
+                    onClick={() => void controller.pauseSession(activeSession.id, activeElapsed)}
+                  >
+                    Пауза
+                  </PixelButton>
+                ) : (
+                  <PixelButton
+                    size="xs"
+                    variant="primary"
+                    onClick={() => void controller.resumeSession(activeSession.id)}
+                  >
+                    Далее
+                  </PixelButton>
+                )}
+                <PixelButton
+                  size="xs"
+                  variant="neutral"
+                  title="Завершить весь учебный цикл"
+                  onClick={() =>
+                    void controller.finishSession(
+                      activeSession.id,
+                      activeElapsed,
+                      'completed_early',
+                    )
+                  }
+                >
+                  Стоп цикл
                 </PixelButton>
               </div>
             ) : (
@@ -561,7 +617,23 @@ export const PopoverView: React.FC<PopoverViewProps> = ({ controller }) => {
                       })
                     }
                   >
-                    Перерыв
+                    На перерыв
+                  </PixelButton>
+                ) : isTimedCycle ? (
+                  <PixelButton
+                    size="xs"
+                    variant="neutral"
+                    disabled={activeElapsed < 60}
+                    title={
+                      activeElapsed < 60
+                        ? 'Переход на перерыв доступен после 1 минуты'
+                        : 'Засчитать фокус и перейти к перерыву'
+                    }
+                    onClick={() =>
+                      void controller.finishFocusToBreak(activeSession.id, activeElapsed)
+                    }
+                  >
+                    На перерыв
                   </PixelButton>
                 ) : (
                   <PixelButton
@@ -584,13 +656,31 @@ export const PopoverView: React.FC<PopoverViewProps> = ({ controller }) => {
                     Завершить
                   </PixelButton>
                 )}
-                <PixelButton
-                  size="xs"
-                  variant="danger"
-                  onClick={() => void controller.cancelSession(activeSession.id, activeElapsed)}
-                >
-                  Сброс
-                </PixelButton>
+                {isTimedCycle &&
+                (activeElapsed >= 60 || (activeSession.completedFocusRounds ?? 0) > 0) ? (
+                  <PixelButton
+                    size="xs"
+                    variant="neutral"
+                    title="Завершить весь учебный цикл"
+                    onClick={() =>
+                      void controller.finishSession(
+                        activeSession.id,
+                        activeElapsed,
+                        'completed_early',
+                      )
+                    }
+                  >
+                    Стоп цикл
+                  </PixelButton>
+                ) : (
+                  <PixelButton
+                    size="xs"
+                    variant="danger"
+                    onClick={() => void controller.cancelSession(activeSession.id, activeElapsed)}
+                  >
+                    Сброс
+                  </PixelButton>
+                )}
               </div>
             )}
           </PixelCard>

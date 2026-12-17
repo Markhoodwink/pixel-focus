@@ -231,6 +231,7 @@ fun ActiveCyclePhaseControls(
     onResumeSession: () -> Unit,
     onCompleteFocusPhase: (startBreakImmediately: Boolean) -> Unit,
     onExtendFocus: (extraSec: Int) -> Unit,
+    onFinishFocusToBreak: () -> Unit,
     onStartBreak: (breakDurationSec: Int?) -> Unit,
     onExtendBreak: (extraSec: Int) -> Unit,
     onStartNextRound: (cycleGoal: String?) -> Unit,
@@ -244,6 +245,8 @@ fun ActiveCyclePhaseControls(
     val roundIdx = maxOf(1, active.roundIndex ?: 1)
     val nextRound = roundIdx + 1
     val completedRounds = active.completedFocusRounds ?: 0
+    val isTimedCycle = StudyCycles.isTimedStudyCycle(protocol)
+    val isOvertime = StudyCycles.isFocusOvertime(active)
 
     when (phase) {
         "awaiting_break" -> {
@@ -407,70 +410,187 @@ fun ActiveCyclePhaseControls(
         }
 
         else -> {
-            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                if (protocol == "flowmodoro") {
-                    val breakMin = StudyCycles.computeFlowmodoroBreakMinutes(elapsedSec)
+            if (isTimedCycle && isOvertime) {
+                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                     GlassButton(
-                        onClick = { onCompleteFocusPhase(false) },
-                        variant = GlassButtonVariant.SECONDARY,
+                        onClick = onFinishFocusToBreak,
+                        variant = GlassButtonVariant.PRIMARY,
                         modifier = Modifier.fillMaxWidth(),
                     ) {
                         Text(
-                            text = "На перерыв · Отдых: ~$breakMin мин",
+                            text = "На перерыв",
                             fontFamily = GlassFontFamily,
                             fontWeight = FontWeight.Bold,
-                            fontSize = 14.sp,
+                            fontSize = 15.sp,
                         )
                     }
-                }
 
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.spacedBy(8.dp),
-                ) {
-                    GlassButton(
-                        onClick = { if (isRunning) onPauseSession() else onResumeSession() },
-                        variant = if (isRunning) GlassButtonVariant.SECONDARY else GlassButtonVariant.PRIMARY,
-                        modifier = Modifier.weight(1f),
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.spacedBy(8.dp),
                     ) {
-                        Text(
-                            text = if (isRunning) "Пауза" else "Продолжить",
-                            fontFamily = GlassFontFamily,
-                            fontWeight = FontWeight.Bold,
-                        )
+                        GlassButton(
+                            onClick = { if (isRunning) onPauseSession() else onResumeSession() },
+                            variant = if (isRunning) GlassButtonVariant.SECONDARY else GlassButtonVariant.PRIMARY,
+                            modifier = Modifier.weight(1f),
+                        ) {
+                            Text(
+                                text = if (isRunning) "Пауза" else "Продолжить",
+                                fontFamily = GlassFontFamily,
+                                fontWeight = FontWeight.Bold,
+                            )
+                        }
+                        GlassButton(
+                            onClick = { onExtendFocus(300) },
+                            variant = GlassButtonVariant.NEUTRAL,
+                            modifier = Modifier.weight(0.75f),
+                        ) {
+                            Text("+5 мин", fontFamily = GlassFontFamily, fontWeight = FontWeight.Bold)
+                        }
                     }
+
                     GlassButton(
                         onClick = onOpenFinishDialog,
-                        enabled = elapsedSec >= 60 || completedRounds > 0,
-                        variant = GlassButtonVariant.NEUTRAL,
-                        modifier = Modifier.weight(1f),
-                    ) {
-                        Text("Завершить", fontFamily = GlassFontFamily, fontWeight = FontWeight.Bold)
-                    }
-                    GlassButton(
-                        onClick = onCancelSession,
-                        variant = GlassButtonVariant.DANGER,
-                        modifier = Modifier.weight(0.9f),
-                    ) {
-                        Text("Сброс", fontFamily = GlassFontFamily, fontWeight = FontWeight.Bold)
-                    }
-                }
-
-                if (active.timerKind == "timer" && protocol != "stopwatch") {
-                    Spacer(Modifier.height(0.dp))
-                    GlassButton(
-                        onClick = { onExtendFocus(300) },
                         variant = GlassButtonVariant.NEUTRAL,
                         modifier = Modifier.fillMaxWidth(),
-                        minHeight = 36.dp,
+                        minHeight = 38.dp,
                     ) {
                         Text(
-                            text = "+5 мин к фокусу",
+                            text = "Завершить цикл",
                             color = g.textMuted,
                             fontFamily = GlassFontFamily,
                             fontWeight = FontWeight.SemiBold,
-                            fontSize = 12.sp,
+                            fontSize = 13.sp,
                         )
+                    }
+                }
+            } else if (isTimedCycle) {
+                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    ) {
+                        GlassButton(
+                            onClick = { if (isRunning) onPauseSession() else onResumeSession() },
+                            variant = if (isRunning) GlassButtonVariant.SECONDARY else GlassButtonVariant.PRIMARY,
+                            modifier = Modifier.weight(1f),
+                        ) {
+                            Text(
+                                text = if (isRunning) "Пауза" else "Продолжить",
+                                fontFamily = GlassFontFamily,
+                                fontWeight = FontWeight.Bold,
+                            )
+                        }
+                        GlassButton(
+                            onClick = onFinishFocusToBreak,
+                            enabled = elapsedSec >= 60,
+                            variant = GlassButtonVariant.NEUTRAL,
+                            modifier = Modifier.weight(1f),
+                        ) {
+                            Text(
+                                text = "На перерыв",
+                                fontFamily = GlassFontFamily,
+                                fontWeight = FontWeight.Bold,
+                                fontSize = 13.sp,
+                            )
+                        }
+                        GlassButton(
+                            onClick = onCancelSession,
+                            variant = GlassButtonVariant.DANGER,
+                            modifier = Modifier.weight(0.8f),
+                        ) {
+                            Text("Сброс", fontFamily = GlassFontFamily, fontWeight = FontWeight.Bold)
+                        }
+                    }
+
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    ) {
+                        GlassButton(
+                            onClick = { onExtendFocus(300) },
+                            variant = GlassButtonVariant.NEUTRAL,
+                            modifier = Modifier.weight(1f),
+                            minHeight = 36.dp,
+                        ) {
+                            Text(
+                                text = "+5 мин",
+                                color = g.textMuted,
+                                fontFamily = GlassFontFamily,
+                                fontWeight = FontWeight.SemiBold,
+                                fontSize = 12.sp,
+                            )
+                        }
+                        GlassButton(
+                            onClick = onOpenFinishDialog,
+                            enabled = elapsedSec >= 60 || completedRounds > 0,
+                            variant = GlassButtonVariant.NEUTRAL,
+                            modifier = Modifier.weight(1.2f),
+                            minHeight = 36.dp,
+                        ) {
+                            Text(
+                                text = "Завершить цикл",
+                                color = g.textMuted,
+                                fontFamily = GlassFontFamily,
+                                fontWeight = FontWeight.SemiBold,
+                                fontSize = 12.sp,
+                            )
+                        }
+                    }
+                }
+            } else {
+                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    if (protocol == "flowmodoro") {
+                        val breakMin = StudyCycles.computeFlowmodoroBreakMinutes(elapsedSec)
+                        GlassButton(
+                            onClick = { onCompleteFocusPhase(false) },
+                            variant = GlassButtonVariant.SECONDARY,
+                            modifier = Modifier.fillMaxWidth(),
+                        ) {
+                            Text(
+                                text = "На перерыв · Отдых: ~$breakMin мин",
+                                fontFamily = GlassFontFamily,
+                                fontWeight = FontWeight.Bold,
+                                fontSize = 14.sp,
+                            )
+                        }
+                    }
+
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    ) {
+                        GlassButton(
+                            onClick = { if (isRunning) onPauseSession() else onResumeSession() },
+                            variant = if (isRunning) GlassButtonVariant.SECONDARY else GlassButtonVariant.PRIMARY,
+                            modifier = Modifier.weight(1f),
+                        ) {
+                            Text(
+                                text = if (isRunning) "Пауза" else "Продолжить",
+                                fontFamily = GlassFontFamily,
+                                fontWeight = FontWeight.Bold,
+                            )
+                        }
+                        GlassButton(
+                            onClick = onOpenFinishDialog,
+                            enabled = elapsedSec >= 60 || completedRounds > 0,
+                            variant = GlassButtonVariant.NEUTRAL,
+                            modifier = Modifier.weight(1f),
+                        ) {
+                            Text(
+                                text = if (protocol == "flowmodoro") "Завершить цикл" else "Завершить",
+                                fontFamily = GlassFontFamily,
+                                fontWeight = FontWeight.Bold,
+                                fontSize = if (protocol == "flowmodoro") 12.sp else 14.sp,
+                            )
+                        }
+                        GlassButton(
+                            onClick = onCancelSession,
+                            variant = GlassButtonVariant.DANGER,
+                            modifier = Modifier.weight(0.9f),
+                        ) {
+                            Text("Сброс", fontFamily = GlassFontFamily, fontWeight = FontWeight.Bold)
+                        }
                     }
                 }
             }

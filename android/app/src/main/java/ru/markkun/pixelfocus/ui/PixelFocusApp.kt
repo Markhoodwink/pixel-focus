@@ -227,6 +227,7 @@ fun PixelFocusApp(viewModel: MainViewModel = viewModel()) {
                             onResumeSession = viewModel::resumeSession,
                             onCompleteFocusPhase = viewModel::completeFocusPhase,
                             onExtendFocus = viewModel::extendFocus,
+                            onFinishFocusToBreak = { viewModel.finishFocusToBreak() },
                             onStartBreak = viewModel::startBreak,
                             onExtendBreak = viewModel::extendBreak,
                             onStartNextRound = viewModel::startNextRound,

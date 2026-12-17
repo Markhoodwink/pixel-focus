@@ -7,6 +7,7 @@ interface GlassCircularTimerProps {
   isRunning: boolean;
   isPaused: boolean;
   isCompleted?: boolean;
+  isOvertime?: boolean;
   phase?: SessionPhase;
   roundBadge?: string;
   cycleGoal?: string;
@@ -23,6 +24,7 @@ export const GlassCircularTimer: React.FC<GlassCircularTimerProps> = ({
   isRunning,
   isPaused,
   isCompleted = false,
+  isOvertime = false,
   phase = 'focus',
   roundBadge,
   cycleGoal,
@@ -51,6 +53,7 @@ export const GlassCircularTimer: React.FC<GlassCircularTimerProps> = ({
 
   const isBreakPhase = phase === 'break' || phase === 'awaiting_next_focus';
   const isAwaitingBreak = phase === 'awaiting_break';
+  const isFocusOvertime = isOvertime && phase === 'focus';
 
   const statusText = isCompleted || isAwaitingBreak
     ? 'Раунд завершён'
@@ -60,11 +63,15 @@ export const GlassCircularTimer: React.FC<GlassCircularTimerProps> = ({
         : 'Перерыв'
       : phase === 'awaiting_next_focus'
         ? 'Отдых завершён'
-        : isRunning
-          ? 'В потоке'
-          : isPaused
-            ? 'На паузе'
-            : 'Готов к фокусу';
+        : isFocusOvertime
+          ? isPaused
+            ? 'Пауза · Доп. время'
+            : 'Доп. время'
+          : isRunning
+            ? 'В потоке'
+            : isPaused
+              ? 'На паузе'
+              : 'Готов к фокусу';
 
   return (
     <div className={`flex flex-col items-center justify-center ${isLarge ? 'my-2 sm:my-2.5' : 'my-0.5'}`}>
@@ -207,11 +214,17 @@ export const GlassCircularTimer: React.FC<GlassCircularTimerProps> = ({
         <div className="pointer-events-none absolute inset-0 z-20 flex flex-col items-center justify-center px-6 text-center">
           {(roundBadge || (modeLabel && isLarge)) ? (
             <span
-              className="mb-1 max-w-[146px] truncate rounded-full border px-2.5 py-0.5 text-[11px] font-semibold"
+              className="mb-1 max-w-[164px] truncate rounded-full border px-2.5 py-0.5 text-[11px] font-semibold"
               style={{
-                backgroundColor: 'var(--pf-glass-inset-bg)',
-                borderColor: 'var(--pf-glass-border)',
-                color: 'var(--pf-text-muted)',
+                backgroundColor: isFocusOvertime
+                  ? 'var(--pf-glass-chip-active-bg)'
+                  : 'var(--pf-glass-inset-bg)',
+                borderColor: isFocusOvertime
+                  ? 'var(--pf-glass-chip-active-border)'
+                  : 'var(--pf-glass-border)',
+                color: isFocusOvertime
+                  ? 'var(--pf-glass-chip-active-text)'
+                  : 'var(--pf-text-muted)',
               }}
             >
               {roundBadge ?? modeLabel}

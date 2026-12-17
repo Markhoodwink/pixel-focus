@@ -77,6 +77,62 @@ object StateReducer {
         return if (round == 1) active.id else "${active.id}-r$round"
     }
 
+    fun resolveRoundRecordId(active: ActiveSession): String {
+        return active.lastSavedRoundSessionId ?: getRoundRecordId(active)
+    }
+
+    private fun buildRoundSessionRecord(
+        active: ActiveSession,
+        recordId: String,
+        existing: FocusSession?,
+        elapsedSec: Int,
+        endedAt: String,
+        status: String,
+        hadBrokenDistraction: Boolean,
+        note: String? = null,
+        focusQuality: Int? = null,
+    ): FocusSession {
+        val protocol = StudyCycles.resolveSessionProtocol(active)
+        val cycleGoal = normalizeCycleGoal(active.cycleGoal)
+        return FocusSession(
+            id = recordId,
+            modeId = active.modeId,
+            modeName = active.modeName,
+            modeIcon = active.modeIcon,
+            timerKind = active.timerKind,
+            targetDurationSec = active.targetDurationSec,
+            elapsedSec = elapsedSec,
+            status = status,
+            startedAt = existing?.startedAt ?: active.startedAt,
+            endedAt = endedAt,
+            resistedDistractions = active.resistedDistractions,
+            snoozedDistractions = active.snoozedDistractions,
+            hadBrokenDistraction = hadBrokenDistraction,
+            note = normalizeSessionNote(note) ?: existing?.note,
+            protocol = protocol,
+            cycleGoal = cycleGoal,
+            focusQuality = normalizeFocusQuality(focusQuality) ?: existing?.focusQuality,
+        )
+    }
+
+    private fun resolveBreakDurationSec(
+        active: ActiveSession,
+        roundIndex: Int,
+        focusedSec: Int,
+        requestedBreakSec: Int? = null,
+    ): Int {
+        if (requestedBreakSec != null && requestedBreakSec >= 60) {
+            return minOf(90 * 60, requestedBreakSec)
+        }
+        val protocol = StudyCycles.resolveSessionProtocol(active)
+        return StudyCycles.computeBreakDurationSec(
+            protocol = protocol,
+            roundIndex = roundIndex,
+            focusedSec = focusedSec,
+            customCycle = active.customCycle,
+        ).durationSec
+    }
+
     fun upsertSessionRecord(sessions: List<FocusSession>, record: FocusSession): List<FocusSession> {
         val existingIdx = sessions.indexOfFirst { it.id == record.id }
         if (existingIdx >= 0) {
@@ -231,7 +287,7 @@ object StateReducer {
                     state.copy(updatedAt = nextUpdatedAt, appliedMutationIds = nextIds) to true
                 } else {
                     val phase = StudyCycles.resolveSessionPhase(active)
-                    val recordId = getRoundRecordId(active)
+                    val recordId = resolveRoundRecordId(active)
                     val note = normalizeSessionNote(p["note"]?.jsonPrimitive?.contentOrNull)
                     val focusQuality = normalizeFocusQuality(p["focusQuality"]?.jsonPrimitive?.intOrNull)
 
@@ -257,31 +313,27 @@ object StateReducer {
                     }
 
                     val endedAt = p["endedAt"]?.jsonPrimitive?.contentOrNull ?: mutation.timestamp
-                    val elapsedSec = maxOf(0, p["elapsedSec"]?.jsonPrimitive?.intOrNull ?: 0)
-                    val status = p["status"]?.jsonPrimitive?.contentOrNull ?: "completed"
-                    val hadBroken = (p["hadBrokenDistraction"]?.jsonPrimitive?.booleanOrNull == true) || status == "broken"
-                    val protocol = StudyCycles.resolveSessionProtocol(active)
-                    val cycleGoal = normalizeCycleGoal(active.cycleGoal)
+                    val rawElapsed = maxOf(0, p["elapsedSec"]?.jsonPrimitive?.intOrNull ?: 0)
+                    val requestedStatus = p["status"]?.jsonPrimitive?.contentOrNull ?: "completed"
+                    val hadBroken = (p["hadBrokenDistraction"]?.jsonPrimitive?.booleanOrNull == true) || requestedStatus == "broken"
                     val existing = state.sessions.find { it.id == recordId }
+                    val finalElapsedSec = if (existing != null) maxOf(existing.elapsedSec, rawElapsed) else rawElapsed
+                    val finalStatus = if (existing?.status == "completed" && requestedStatus == "completed_early") {
+                        "completed"
+                    } else {
+                        requestedStatus
+                    }
 
-                    val completed = FocusSession(
-                        id = recordId,
-                        modeId = active.modeId,
-                        modeName = active.modeName,
-                        modeIcon = active.modeIcon,
-                        timerKind = active.timerKind,
-                        targetDurationSec = active.targetDurationSec,
-                        elapsedSec = elapsedSec,
-                        status = status,
-                        startedAt = active.startedAt,
+                    val completed = buildRoundSessionRecord(
+                        active = active,
+                        recordId = recordId,
+                        existing = existing,
+                        elapsedSec = finalElapsedSec,
                         endedAt = endedAt,
-                        resistedDistractions = active.resistedDistractions,
-                        snoozedDistractions = active.snoozedDistractions,
+                        status = finalStatus,
                         hadBrokenDistraction = hadBroken,
-                        note = note ?: existing?.note,
-                        protocol = protocol,
-                        cycleGoal = cycleGoal,
-                        focusQuality = focusQuality ?: existing?.focusQuality,
+                        note = note,
+                        focusQuality = focusQuality,
                     )
                     val sessions = upsertSessionRecord(state.sessions, completed)
                     state.copy(
@@ -303,50 +355,34 @@ object StateReducer {
                     val protocol = StudyCycles.resolveSessionProtocol(active)
                     val elapsedSec = maxOf(0, p["elapsedSec"]?.jsonPrimitive?.intOrNull ?: 0)
                     val endedAt = p["endedAt"]?.jsonPrimitive?.contentOrNull ?: mutation.timestamp
-                    val recordId = getRoundRecordId(active)
-                    val alreadyExists = state.sessions.any { it.id == recordId }
-                    val cycleGoal = normalizeCycleGoal(active.cycleGoal)
+                    val recordId = resolveRoundRecordId(active)
+                    val existing = state.sessions.find { it.id == recordId }
+                    val alreadyExists = existing != null
+                    val finalElapsedSec = if (existing != null) maxOf(existing.elapsedSec, elapsedSec) else elapsedSec
                     val note = normalizeSessionNote(p["note"]?.jsonPrimitive?.contentOrNull)
                     val focusQuality = normalizeFocusQuality(p["focusQuality"]?.jsonPrimitive?.intOrNull)
 
-                    val sessions = if (elapsedSec >= 60 || active.timerKind == "timer") {
-                        val existing = state.sessions.find { it.id == recordId }
-                        val completed = FocusSession(
-                            id = recordId,
-                            modeId = active.modeId,
-                            modeName = active.modeName,
-                            modeIcon = active.modeIcon,
-                            timerKind = active.timerKind,
-                            targetDurationSec = active.targetDurationSec,
-                            elapsedSec = elapsedSec,
-                            status = "completed",
-                            startedAt = active.startedAt,
+                    var savedRecordId = active.lastSavedRoundSessionId
+                    val sessions = if (finalElapsedSec >= 60 || active.timerKind == "timer") {
+                        val completed = buildRoundSessionRecord(
+                            active = active,
+                            recordId = recordId,
+                            existing = existing,
+                            elapsedSec = finalElapsedSec,
                             endedAt = endedAt,
-                            resistedDistractions = active.resistedDistractions,
-                            snoozedDistractions = active.snoozedDistractions,
+                            status = "completed",
                             hadBrokenDistraction = false,
-                            note = note ?: existing?.note,
-                            protocol = protocol,
-                            cycleGoal = cycleGoal,
-                            focusQuality = focusQuality ?: existing?.focusQuality,
+                            note = note,
+                            focusQuality = focusQuality,
                         )
+                        savedRecordId = recordId
                         upsertSessionRecord(state.sessions, completed)
                     } else {
                         state.sessions
                     }
 
-                    val computedBreak = StudyCycles.computeBreakDurationSec(
-                        protocol = protocol,
-                        roundIndex = roundIndex,
-                        focusedSec = elapsedSec,
-                        customCycle = active.customCycle,
-                    )
                     val requestedBreakSec = p["breakDurationSec"]?.jsonPrimitive?.intOrNull
-                    val breakSec = if (requestedBreakSec != null && requestedBreakSec >= 60) {
-                        minOf(90 * 60, requestedBreakSec)
-                    } else {
-                        computedBreak.durationSec
-                    }
+                    val breakSec = resolveBreakDurationSec(active, roundIndex, finalElapsedSec, requestedBreakSec)
 
                     val startBreakNow = p["startBreakImmediately"]?.jsonPrimitive?.booleanOrNull == true
                     val completedRounds = (active.completedFocusRounds ?: 0) + if (alreadyExists) 0 else 1
@@ -357,12 +393,14 @@ object StateReducer {
                             phase = if (startBreakNow) "break" else "awaiting_break",
                             status = if (startBreakNow) "running" else "paused",
                             roundIndex = roundIndex,
-                            accumulatedElapsedSec = elapsedSec,
+                            accumulatedElapsedSec = finalElapsedSec,
                             phaseTargetSec = breakSec,
                             phaseAccumulatedSec = 0,
                             phaseStartedAt = if (startBreakNow) endedAt else null,
                             lastResumedAt = if (startBreakNow) endedAt else null,
                             completedFocusRounds = completedRounds,
+                            overtimeAddedSec = active.overtimeAddedSec ?: 0,
+                            lastSavedRoundSessionId = savedRecordId,
                         ),
                         sessions = sessions,
                         updatedAt = nextUpdatedAt,
@@ -379,11 +417,15 @@ object StateReducer {
                 } else {
                     val extraSec = (p["extraSec"]?.jsonPrimitive?.intOrNull ?: 300).coerceIn(60, 3600)
                     val extendedAt = p["extendedAt"]?.jsonPrimitive?.contentOrNull ?: mutation.timestamp
+                    val nextOvertime = maxOf(0, active.overtimeAddedSec ?: 0) + extraSec
                     val phase = StudyCycles.resolveSessionPhase(active)
                     val nextActive = when {
                         phase == "awaiting_break" -> {
                             val baseSec = maxOf(active.accumulatedElapsedSec, active.targetDurationSec ?: 0)
                             val nextTarget = minOf(480 * 60, baseSec + extraSec)
+                            val fallbackRecordId = getRoundRecordId(active)
+                            val savedId = active.lastSavedRoundSessionId
+                                ?: if (state.sessions.any { it.id == fallbackRecordId }) fallbackRecordId else null
                             active.copy(
                                 phase = "focus",
                                 status = "running",
@@ -394,6 +436,8 @@ object StateReducer {
                                 phaseAccumulatedSec = baseSec,
                                 lastResumedAt = extendedAt,
                                 phaseStartedAt = extendedAt,
+                                overtimeAddedSec = nextOvertime,
+                                lastSavedRoundSessionId = savedId,
                             )
                         }
                         phase == "focus" && active.targetDurationSec != null -> {
@@ -401,12 +445,81 @@ object StateReducer {
                             active.copy(
                                 targetDurationSec = nextTarget,
                                 phaseTargetSec = nextTarget,
+                                overtimeAddedSec = nextOvertime,
                             )
                         }
                         else -> active
                     }
                     state.copy(
                         activeSession = nextActive,
+                        updatedAt = nextUpdatedAt,
+                        appliedMutationIds = nextIds,
+                    ) to true
+                }
+            }
+
+            "session:finishFocusToBreak" -> {
+                val sessionId = p["sessionId"]?.jsonPrimitive?.contentOrNull
+                val active = state.activeSession
+                if (active == null || active.id != sessionId || StudyCycles.resolveSessionPhase(active) != "focus") {
+                    state.copy(updatedAt = nextUpdatedAt, appliedMutationIds = nextIds) to true
+                } else {
+                    val roundIndex = maxOf(1, active.roundIndex ?: 1)
+                    val protocol = StudyCycles.resolveSessionProtocol(active)
+                    val recordId = resolveRoundRecordId(active)
+                    val existing = state.sessions.find { it.id == recordId }
+                    val alreadyExists = existing != null
+                    val rawElapsed = maxOf(0, p["elapsedSec"]?.jsonPrimitive?.intOrNull ?: 0)
+                    val finalElapsedSec = if (existing != null) maxOf(existing.elapsedSec, rawElapsed) else rawElapsed
+                    val endedAt = p["endedAt"]?.jsonPrimitive?.contentOrNull ?: mutation.timestamp
+                    val note = normalizeSessionNote(p["note"]?.jsonPrimitive?.contentOrNull)
+                    val focusQuality = normalizeFocusQuality(p["focusQuality"]?.jsonPrimitive?.intOrNull)
+
+                    val baseTarget = active.targetDurationSec?.let { maxOf(0, it - maxOf(0, active.overtimeAddedSec ?: 0)) }
+                    val status = if (existing != null || (baseTarget != null && finalElapsedSec >= baseTarget)) {
+                        "completed"
+                    } else {
+                        "completed_early"
+                    }
+
+                    var savedRecordId = active.lastSavedRoundSessionId
+                    val sessions = if (existing != null || finalElapsedSec >= 60) {
+                        val completed = buildRoundSessionRecord(
+                            active = active,
+                            recordId = recordId,
+                            existing = existing,
+                            elapsedSec = finalElapsedSec,
+                            endedAt = endedAt,
+                            status = status,
+                            hadBrokenDistraction = false,
+                            note = note,
+                            focusQuality = focusQuality,
+                        )
+                        savedRecordId = recordId
+                        upsertSessionRecord(state.sessions, completed)
+                    } else {
+                        state.sessions
+                    }
+
+                    val requestedBreakSec = p["breakDurationSec"]?.jsonPrimitive?.intOrNull
+                    val breakSec = resolveBreakDurationSec(active, roundIndex, finalElapsedSec, requestedBreakSec)
+                    val completedRounds = (active.completedFocusRounds ?: 0) + if (alreadyExists) 0 else 1
+
+                    state.copy(
+                        activeSession = active.copy(
+                            protocol = protocol,
+                            phase = "break",
+                            status = "running",
+                            roundIndex = roundIndex,
+                            accumulatedElapsedSec = finalElapsedSec,
+                            phaseTargetSec = breakSec,
+                            phaseAccumulatedSec = 0,
+                            phaseStartedAt = endedAt,
+                            lastResumedAt = endedAt,
+                            completedFocusRounds = completedRounds,
+                            lastSavedRoundSessionId = savedRecordId,
+                        ),
+                        sessions = sessions,
                         updatedAt = nextUpdatedAt,
                         appliedMutationIds = nextIds,
                     ) to true
@@ -524,6 +637,8 @@ object StateReducer {
                             resistedDistractions = 0,
                             snoozedDistractions = 0,
                             cycleGoal = nextGoal,
+                            overtimeAddedSec = 0,
+                            lastSavedRoundSessionId = null,
                         ),
                         updatedAt = nextUpdatedAt,
                         appliedMutationIds = nextIds,
@@ -545,7 +660,7 @@ object StateReducer {
                 } else {
                     val endedAt = p["endedAt"]?.jsonPrimitive?.contentOrNull ?: mutation.timestamp
                     val elapsedSec = maxOf(0, p["elapsedSec"]?.jsonPrimitive?.intOrNull ?: 0)
-                    val recordId = getRoundRecordId(active)
+                    val recordId = resolveRoundRecordId(active)
                     val alreadyRecorded = state.sessions.any { it.id == recordId }
                     val cancelled = FocusSession(
                         id = recordId,

@@ -48,6 +48,7 @@ fun GlassCircularTimer(
     subtitle: String,
     modeLabel: String? = null,
     phase: String = "focus",
+    isOvertime: Boolean = false,
     roundBadge: String? = null,
     cycleGoal: String? = null,
     modifier: Modifier = Modifier,
@@ -56,10 +57,12 @@ fun GlassCircularTimer(
     val clamped = progress.coerceIn(0f, 1f)
     val isBreakPhase = phase == "break"
     val isAwaitingPhase = phase == "awaiting_break" || phase == "awaiting_next_focus"
+    val isFocusOvertime = isOvertime && phase == "focus"
 
     val phasePrimaryColor = when {
         isAwaitingPhase -> g.success
         isBreakPhase -> g.secondary
+        isFocusOvertime -> g.secondary
         else -> g.accent
     }
     val ringStartColor = when {
@@ -78,6 +81,8 @@ fun GlassCircularTimer(
         phase == "break" && isRunning -> "Перерыв"
         phase == "break" && isPaused -> "Перерыв (пауза)"
         phase == "awaiting_next_focus" -> "Перерыв завершён"
+        isFocusOvertime && isRunning -> "Доп. время"
+        isFocusOvertime && isPaused -> "Пауза · Доп. время"
         isRunning -> "В потоке"
         isPaused -> "На паузе"
         else -> "Готов к фокусу"

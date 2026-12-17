@@ -14,7 +14,7 @@ import kotlinx.serialization.json.buildJsonObject
 import kotlinx.serialization.json.encodeToJsonElement
 import kotlinx.serialization.json.put
 
-const val APP_VERSION = "1.0.2"
+const val APP_VERSION = "1.0.3"
 const val DEFAULT_SERVER_URL = "https://focus.mark-kun.ru"
 const val DEFAULT_DAILY_GOAL_MINUTES = 120
 const val MIN_DAILY_GOAL_MINUTES = 15
@@ -99,6 +99,8 @@ data class ActiveSession(
     val phaseAccumulatedSec: Int? = null,
     val cycleGoal: String? = null,
     val completedFocusRounds: Int? = null,
+    val overtimeAddedSec: Int? = null,
+    val lastSavedRoundSessionId: String? = null,
 )
 
 @Immutable
@@ -638,6 +640,41 @@ object SyncMutationFactory {
             put("extendedAt", extendedAt)
         },
     )
+
+    fun sessionFinishFocusToBreak(
+        id: String,
+        timestamp: String,
+        clientId: String,
+        sessionId: String,
+        endedAt: String,
+        elapsedSec: Int,
+        breakDurationSec: Int? = null,
+        note: String? = null,
+        focusQuality: Int? = null,
+    ): SyncMutation {
+        val cleanNote = normalizeSessionNote(note)
+        val cleanQuality = normalizeFocusQuality(focusQuality)
+        return SyncMutation(
+            id = id,
+            timestamp = timestamp,
+            clientId = clientId,
+            type = "session:finishFocusToBreak",
+            payload = buildJsonObject {
+                put("sessionId", sessionId)
+                put("endedAt", endedAt)
+                put("elapsedSec", elapsedSec)
+                if (breakDurationSec != null) {
+                    put("breakDurationSec", breakDurationSec)
+                }
+                if (cleanNote != null) {
+                    put("note", cleanNote)
+                }
+                if (cleanQuality != null) {
+                    put("focusQuality", cleanQuality)
+                }
+            },
+        )
+    }
 
     fun sessionStartBreak(
         id: String,

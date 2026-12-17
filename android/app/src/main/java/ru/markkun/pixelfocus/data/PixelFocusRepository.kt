@@ -258,6 +258,8 @@ class PixelFocusRepository(private val appContext: Context) {
             phaseAccumulatedSec = 0,
             cycleGoal = cleanGoal,
             completedFocusRounds = 0,
+            overtimeAddedSec = 0,
+            lastSavedRoundSessionId = null,
         )
         dispatchMutation(
             SyncMutationFactory.sessionStart(
@@ -383,6 +385,38 @@ class PixelFocusRepository(private val appContext: Context) {
                 sessionId = active.id,
                 extraSec = extraSec,
                 extendedAt = now,
+            ),
+        )
+    }
+
+    fun finishFocusToBreak(
+        nowMs: Long = System.currentTimeMillis(),
+        note: String? = null,
+        focusQuality: Int? = null,
+    ) {
+        val active = _state.value.activeSession ?: return
+        if (StudyCycles.resolveSessionPhase(active) != "focus") return
+        val elapsed = StateReducer.computeActiveElapsedSec(active, nowMs)
+        val protocol = StudyCycles.resolveSessionProtocol(active)
+        val roundIndex = maxOf(1, active.roundIndex ?: 1)
+        val breakInfo = StudyCycles.computeBreakDurationSec(
+            protocol = protocol,
+            roundIndex = roundIndex,
+            focusedSec = elapsed,
+            customCycle = active.customCycle,
+        )
+        val now = Instant.now().toString()
+        dispatchMutation(
+            SyncMutationFactory.sessionFinishFocusToBreak(
+                id = UUID.randomUUID().toString(),
+                timestamp = now,
+                clientId = _localConfig.value.clientId,
+                sessionId = active.id,
+                endedAt = now,
+                elapsedSec = elapsed,
+                breakDurationSec = breakInfo.durationSec,
+                note = note,
+                focusQuality = focusQuality,
             ),
         )
     }

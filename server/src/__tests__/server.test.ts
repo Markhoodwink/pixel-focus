@@ -81,7 +81,7 @@ describe('PixelFocus sync server integration', () => {
       connectedClients: number;
     };
     expect(health.ok).toBe(true);
-    expect(APP_VERSION).toBe('1.0.2');
+    expect(APP_VERSION).toBe('1.0.3');
     expect(health.version).toBe(APP_VERSION);
 
     // 2. Protected state endpoint rejects missing or wrong token
@@ -204,6 +204,61 @@ describe('PixelFocus sync server integration', () => {
     expect(cycleWsMsg.type).toBe('session:updated');
     if (cycleWsMsg.type === 'session:updated') {
       expect(cycleWsMsg.activeSession?.phase).toBe('awaiting_break');
+    }
+
+    // Verify extending focus and finishing early to break broadcasts session:updated with break phase
+    await fetch(`${baseUrl}/api/sync/events`, {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+        Authorization: 'Bearer secret-token-123',
+      },
+      body: JSON.stringify({
+        mutations: [
+          {
+            id: 'm-extend-focus-1',
+            timestamp: '2026-12-14T12:41:10.000Z',
+            clientId: 'pc-1',
+            type: 'session:extendFocus',
+            payload: {
+              sessionId: 'sess-1',
+              extraSec: 300,
+              extendedAt: '2026-12-14T12:41:10.000Z',
+            },
+          },
+        ],
+      }),
+    });
+
+    const breakWsPromise = waitForMessage(ws, (m) => m.type === 'session:updated');
+    const finishToBreakRes = await fetch(`${baseUrl}/api/sync/events`, {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+        Authorization: 'Bearer secret-token-123',
+      },
+      body: JSON.stringify({
+        mutations: [
+          {
+            id: 'm-finish-to-break-1',
+            timestamp: '2026-12-14T12:43:10.000Z',
+            clientId: 'pc-1',
+            type: 'session:finishFocusToBreak',
+            payload: {
+              sessionId: 'sess-1',
+              endedAt: '2026-12-14T12:43:10.000Z',
+              elapsedSec: 2520,
+            },
+          },
+        ],
+      }),
+    });
+    expect(finishToBreakRes.status).toBe(200);
+    const breakWsMsg = await breakWsPromise;
+    expect(breakWsMsg.type).toBe('session:updated');
+    if (breakWsMsg.type === 'session:updated') {
+      expect(breakWsMsg.activeSession?.phase).toBe('break');
+      expect(breakWsMsg.activeSession?.status).toBe('running');
     }
 
     // 5. Idempotent replay applies 0 mutations

@@ -326,10 +326,11 @@ class FocusMonitorService : Service() {
                 val sec = StateReducer.computePhaseRemainingSec(session, nowMs)
                     ?: StateReducer.computePhaseElapsedSec(session, nowMs)
                 val clock = Formatters.formatClock(sec)
+                val overtimeTag = if ((session.overtimeAddedSec ?: 0) > 0) " · Доп. время" else ""
                 if (session.status == "running") {
-                    "${session.modeName}$roundTag · $clock" to "Фокус — PixelFocus защищает ваше внимание"
+                    "${session.modeName}$roundTag$overtimeTag · $clock" to "Фокус — PixelFocus защищает ваше внимание"
                 } else {
-                    "${session.modeName}$roundTag · $clock" to "Пауза — таймер приостановлен"
+                    "${session.modeName}$roundTag$overtimeTag · $clock" to "Пауза — таймер приостановлен"
                 }
             }
         }
