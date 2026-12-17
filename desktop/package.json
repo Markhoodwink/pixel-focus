@@ -44,6 +44,8 @@
     "appId": "ru.markkun.pixelfocus",
     "productName": "PixelFocus",
     "electronVersion": "35.7.5",
+    "npmRebuild": false,
+    "buildDependenciesFromSource": false,
     "afterPack": "scripts/after-pack.cjs",
     "directories": {
       "output": "release"
