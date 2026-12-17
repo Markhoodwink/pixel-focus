@@ -6,6 +6,10 @@ on:
       - main
   workflow_dispatch:
 
+concurrency:
+  group: deploy-${{ github.ref }}
+  cancel-in-progress: true
+
 permissions:
   contents: write
 
@@ -77,12 +81,18 @@ jobs:
           exit 1
 
   build-android:
-    needs: verify-and-deploy
     runs-on: ubuntu-latest
 
     steps:
       - name: Checkout repository
         uses: actions/checkout@v4
+
+      - name: Extract app version
+        id: meta
+        run: |
+          VERSION=$(jq -r .version package.json)
+          echo "version=${VERSION}" >> "$GITHUB_OUTPUT"
+          echo "Detected PixelFocus version: ${VERSION}"
 
       - name: Setup JDK 17
         uses: actions/setup-java@v4
@@ -127,11 +137,11 @@ jobs:
           ANDROID_KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
           ANDROID_KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
           ANDROID_KEY_PASSWORD: ${{ secrets.ANDROID_KEY_PASSWORD }}
-        run: ./gradlew testDebugUnitTest assembleRelease --no-daemon
+        run: ./gradlew testDebugUnitTest assembleRelease --no-daemon --parallel --build-cache
 
       - name: Prepare Android release APK
         env:
-          APP_VERSION: ${{ needs.verify-and-deploy.outputs.version }}
+          APP_VERSION: ${{ steps.meta.outputs.version }}
         run: |
           mkdir -p dist-release
           cp android/app/build/outputs/apk/release/app-release.apk "dist-release/PixelFocus-v${APP_VERSION}-android.apk"
@@ -140,11 +150,10 @@ jobs:
         uses: actions/upload-artifact@v4
         with:
           name: android-release-apk
-          path: dist-release/PixelFocus-v${{ needs.verify-and-deploy.outputs.version }}-android.apk
+          path: dist-release/PixelFocus-v${{ steps.meta.outputs.version }}-android.apk
           if-no-files-found: error
 
   build-windows:
-    needs: verify-and-deploy
     runs-on: windows-latest
 
     steps:
@@ -157,6 +166,23 @@ jobs:
           node-version: '22'
           cache: 'npm'
 
+      - name: Extract app version
+        id: meta
+        run: |
+          $version = node -p "require('./package.json').version"
+          "version=$version" | Out-File -FilePath $env:GITHUB_OUTPUT -Encoding utf8 -Append
+          Write-Host "Detected PixelFocus version: $version"
+
+      - name: Cache Electron and electron-builder binaries
+        uses: actions/cache@v4
+        with:
+          path: |
+            ~/AppData/Local/electron/Cache
+            ~/AppData/Local/electron-builder/Cache
+          key: ${{ runner.os }}-electron-builder-${{ hashFiles('package-lock.json') }}
+          restore-keys: |
+            ${{ runner.os }}-electron-builder-
+
       - name: Install dependencies
         run: npm ci
 
@@ -168,7 +194,7 @@ jobs:
 
       - name: Prepare Windows NSIS release artifacts
         env:
-          APP_VERSION: ${{ needs.verify-and-deploy.outputs.version }}
+          APP_VERSION: ${{ steps.meta.outputs.version }}
         run: |
           $exePath = "desktop\release\PixelFocus-Setup-$env:APP_VERSION.exe"
           $ymlPath = "desktop\release\latest.yml"

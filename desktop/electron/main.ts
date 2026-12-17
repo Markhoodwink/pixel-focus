@@ -1,7 +1,7 @@
 import crypto from 'node:crypto';
 import fs from 'node:fs';
 import path from 'node:path';
-import { app, BrowserWindow, dialog, ipcMain, Menu, Notification, Tray } from 'electron';
+import { app, BrowserWindow, dialog, ipcMain, Menu, Notification, shell, Tray } from 'electron';
 import {
   APP_VERSION,
   computeActiveElapsedSec,
@@ -24,7 +24,7 @@ import { LocalDesktopStore } from './localStore.js';
 import { DesktopSoundStore } from './soundStore.js';
 import { DesktopSyncClient } from './syncClient.js';
 import { formatTrayTooltip, getTrayIcon, TrayVisualState } from './trayIcon.js';
-import { AppUpdaterController } from './updater.js';
+import { AppUpdaterController, sanitizeReleaseUrl } from './updater.js';
 import { WindowManager } from './windowManager.js';
 import { WindowsForegroundWatcher } from './windowsWatcher.js';
 
@@ -467,6 +467,10 @@ function registerIpc(): void {
 
   ipcMain.handle(IPC_CHANNELS.UPDATER_INSTALL, () => {
     updater?.installUpdate();
+  });
+
+  ipcMain.handle(IPC_CHANNELS.UPDATER_OPEN_RELEASE, async (_event, url?: string) => {
+    await shell.openExternal(sanitizeReleaseUrl(url));
   });
 
   ipcMain.handle(IPC_CHANNELS.WINDOW_MINIMIZE, () => {

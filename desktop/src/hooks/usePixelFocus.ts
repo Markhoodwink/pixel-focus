@@ -541,15 +541,55 @@ export function usePixelFocus() {
   const checkForUpdates = useCallback(async () => {
     const bridge = window.pixelFocus;
     if (bridge && typeof bridge.checkForUpdates === 'function') {
-      const next = await bridge.checkForUpdates();
-      setUpdateState(next);
-      return next;
+      setUpdateState((prev) => {
+        if (
+          prev.status === 'dev' ||
+          prev.status === 'downloaded' ||
+          prev.status === 'downloading'
+        ) {
+          return prev;
+        }
+        return {
+          ...prev,
+          status: 'checking',
+          errorMessage: undefined,
+          releaseUrl: undefined,
+        };
+      });
+      try {
+        const next = await bridge.checkForUpdates();
+        setUpdateState(next);
+        return next;
+      } catch {
+        const fallbackError: AppUpdateState = {
+          status: 'error',
+          currentVersion: APP_VERSION,
+          errorMessage: 'Не удалось проверить обновления. Попробуйте позже.',
+          checkedAt: new Date().toISOString(),
+        };
+        setUpdateState(fallbackError);
+        return fallbackError;
+      }
     }
     return updateState;
   }, [updateState]);
 
   const installUpdate = useCallback(async () => {
     await window.pixelFocus?.installUpdate?.();
+  }, []);
+
+  const openReleaseUrl = useCallback(async (url?: string) => {
+    const bridge = window.pixelFocus;
+    if (bridge && typeof bridge.openReleaseUrl === 'function') {
+      await bridge.openReleaseUrl(url);
+      return;
+    }
+    const target =
+      typeof url === 'string' &&
+      url.startsWith('https://github.com/Markhoodwink/pixel-focus/releases')
+        ? url
+        : 'https://github.com/Markhoodwink/pixel-focus/releases/latest';
+    window.open(target, '_blank', 'noopener,noreferrer');
   }, []);
 
   return {
@@ -585,5 +625,6 @@ export function usePixelFocus() {
     saveExportFile,
     checkForUpdates,
     installUpdate,
+    openReleaseUrl,
   };
 }

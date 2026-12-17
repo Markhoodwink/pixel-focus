@@ -46,13 +46,21 @@ const MATCH_TARGET_LABEL: Record<DistractionMatchTarget, string> = {
   both: 'Процесс или заголовок',
 };
 
+function formatUpdateCheckTime(iso?: string): string | null {
+  if (!iso) return null;
+  const parsed = new Date(iso);
+  if (Number.isNaN(parsed.getTime())) return null;
+  return parsed.toLocaleTimeString('ru-RU', { hour: '2-digit', minute: '2-digit' });
+}
+
 function getUpdateStatusSummary(updateState: AppUpdateState): {
   text: string;
   tone: 'success' | 'warning' | 'accent' | 'neutral' | 'secondary';
 } {
+  const checkedTime = formatUpdateCheckTime(updateState.checkedAt);
   switch (updateState.status) {
     case 'checking':
-      return { text: 'Проверка обновлений…', tone: 'warning' };
+      return { text: 'Проверяем обновления…', tone: 'warning' };
     case 'available':
       return {
         text: updateState.latestVersion
@@ -62,7 +70,9 @@ function getUpdateStatusSummary(updateState: AppUpdateState): {
       };
     case 'downloading':
       return {
-        text: `Скачивание обновления: ${updateState.progressPercent ?? 0}%`,
+        text: updateState.latestVersion
+          ? `Скачивание v${updateState.latestVersion}: ${updateState.progressPercent ?? 0}%`
+          : `Скачивание обновления: ${updateState.progressPercent ?? 0}%`,
         tone: 'warning',
       };
     case 'downloaded':
@@ -72,8 +82,15 @@ function getUpdateStatusSummary(updateState: AppUpdateState): {
           : 'Обновление готово к установке',
         tone: 'success',
       };
-    case 'up-to-date':
-      return { text: 'Установлена последняя версия', tone: 'success' };
+    case 'up-to-date': {
+      const ver = updateState.currentVersion || APP_VERSION;
+      return {
+        text: checkedTime
+          ? `Установлена последняя версия (v${ver}) · проверено в ${checkedTime}`
+          : `Установлена последняя версия (v${ver})`,
+        tone: 'success',
+      };
+    }
     case 'error':
       return {
         text: updateState.errorMessage || 'Не удалось проверить обновления.',
@@ -819,7 +836,11 @@ export const SettingsView: React.FC<SettingsViewProps> = ({ controller }) => {
         {(() => {
           const updateMeta = getUpdateStatusSummary(updateState);
           const isBusy =
-            updateState.status === 'checking' || updateState.status === 'downloading';
+            updateState.status === 'checking' ||
+            updateState.status === 'available' ||
+            updateState.status === 'downloading';
+          const showProgress =
+            updateState.status === 'available' || updateState.status === 'downloading';
           return (
             <div
               className="mb-4 space-y-2.5 rounded-2xl border p-3.5"
@@ -842,7 +863,16 @@ export const SettingsView: React.FC<SettingsViewProps> = ({ controller }) => {
                       variant="primary"
                       onClick={() => void controller.installUpdate()}
                     >
-                      Установить и перезапустить
+                      Перезапустить и обновить
+                    </PixelButton>
+                  ) : null}
+                  {updateState.status === 'error' && updateState.releaseUrl ? (
+                    <PixelButton
+                      size="sm"
+                      variant="primary"
+                      onClick={() => void controller.openReleaseUrl(updateState.releaseUrl)}
+                    >
+                      Открыть релиз
                     </PixelButton>
                   ) : null}
                   <PixelButton
@@ -851,12 +881,14 @@ export const SettingsView: React.FC<SettingsViewProps> = ({ controller }) => {
                     disabled={isBusy}
                     onClick={() => void controller.checkForUpdates()}
                   >
-                    {updateState.status === 'checking' ? 'Проверка…' : 'Проверить обновления'}
+                    {updateState.status === 'checking'
+                      ? 'Проверяем обновления…'
+                      : 'Проверить обновления'}
                   </PixelButton>
                 </div>
               </div>
 
-              {updateState.status === 'downloading' ? (
+              {showProgress ? (
                 <div
                   className="h-1.5 w-full overflow-hidden rounded-full"
                   style={{ backgroundColor: 'var(--pf-glass-ring-track)' }}

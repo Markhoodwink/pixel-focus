@@ -49,6 +49,7 @@ const bridge: PixelFocusBridge = {
   getUpdateState: () => ipcRenderer.invoke(IPC_CHANNELS.UPDATER_GET_STATE),
   checkForUpdates: () => ipcRenderer.invoke(IPC_CHANNELS.UPDATER_CHECK),
   installUpdate: () => ipcRenderer.invoke(IPC_CHANNELS.UPDATER_INSTALL),
+  openReleaseUrl: (url?: string) => ipcRenderer.invoke(IPC_CHANNELS.UPDATER_OPEN_RELEASE, url),
   onUpdateStateChanged: (listener: (state: AppUpdateState) => void) => {
     const handler = (_event: Electron.IpcRendererEvent, state: AppUpdateState) => {
       listener(state);

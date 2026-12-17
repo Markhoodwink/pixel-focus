@@ -27,6 +27,7 @@ export const IPC_CHANNELS = {
   UPDATER_GET_STATE: 'updater:getState',
   UPDATER_CHECK: 'updater:check',
   UPDATER_INSTALL: 'updater:install',
+  UPDATER_OPEN_RELEASE: 'updater:openRelease',
   WINDOW_MINIMIZE: 'window:minimize',
   WINDOW_TOGGLE_MAXIMIZE: 'window:toggleMaximize',
   WINDOW_CLOSE: 'window:close',
@@ -51,6 +52,7 @@ export interface AppUpdateState {
   progressPercent?: number;
   errorMessage?: string;
   checkedAt?: string;
+  releaseUrl?: string;
 }
 
 export interface DistractionAlert {
@@ -125,6 +127,7 @@ export interface PixelFocusBridge {
   getUpdateState: () => Promise<AppUpdateState>;
   checkForUpdates: () => Promise<AppUpdateState>;
   installUpdate: () => Promise<void>;
+  openReleaseUrl: (url?: string) => Promise<void>;
   onUpdateStateChanged: (listener: (state: AppUpdateState) => void) => () => void;
   minimizeWindow: () => Promise<void>;
   toggleMaximizeWindow: () => Promise<boolean>;
