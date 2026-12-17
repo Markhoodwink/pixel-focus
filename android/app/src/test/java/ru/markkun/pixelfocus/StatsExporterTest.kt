@@ -108,6 +108,7 @@ class StatsExporterTest {
         )
 
         assertTrue(md7.contains("Проанализируй мою статистику учёбы и фокуса из PixelFocus за период «7 дней»"))
+        assertTrue(md7.contains("## Выводы алгоритма"))
         assertTrue(md7.contains("## Разбивка по предметам / режимам"))
         assertTrue(md7.contains("## Продуктивность по времени суток"))
         assertTrue(md7.contains("## Активность по дням недели"))
@@ -149,6 +150,7 @@ class StatsExporterTest {
         assertEquals(4, obj["byTimeOfDay"]!!.jsonArray.size)
         assertEquals(7, obj["byDayOfWeek"]!!.jsonArray.size)
         assertEquals(2, obj["topDistractions"]!!.jsonArray.size)
+        assertTrue(obj["insights"] != null)
         assertEquals(2, obj["sessions"]!!.jsonArray.size)
     }
 

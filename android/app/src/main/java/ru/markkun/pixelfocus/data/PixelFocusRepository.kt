@@ -503,11 +503,13 @@ class PixelFocusRepository(private val appContext: Context) {
         themeId: String? = null,
         colorScheme: String? = null,
         dailyGoalMinutes: Int? = null,
+        dailyFatigueMinutes: Int? = null,
         ambientSound: String? = null,
         ambientVolume: Double? = null,
         antiDistractionEnabled: Boolean? = null,
         snoozeMinutes: Int? = null,
         minimizeOnReturn: Boolean? = null,
+        customBreakIdeas: List<String>? = null,
     ) {
         val now = Instant.now().toString()
         dispatchMutation(
@@ -519,11 +521,13 @@ class PixelFocusRepository(private val appContext: Context) {
                 themeId = themeId,
                 colorScheme = colorScheme,
                 dailyGoalMinutes = dailyGoalMinutes,
+                dailyFatigueMinutes = dailyFatigueMinutes,
                 ambientSound = ambientSound,
                 ambientVolume = ambientVolume,
                 antiDistractionEnabled = antiDistractionEnabled,
                 snoozeMinutes = snoozeMinutes,
                 minimizeOnReturn = minimizeOnReturn,
+                customBreakIdeas = customBreakIdeas,
             ),
         )
     }

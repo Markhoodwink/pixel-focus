@@ -10,6 +10,7 @@ import {
   CustomCycleConfig,
   DEFAULT_CUSTOM_CYCLE,
   formatProtocolShortLabel,
+  getAllBreakIdeas,
   isFocusShieldActive,
   resolveCycleConfig,
   resolveProtocolFromMode,
@@ -22,6 +23,7 @@ import { GlassCircularTimer } from '../components/GlassCircularTimer';
 import { FocusIcon, PinIcon, SoundIcon, SunMoonIcon } from '../components/Icons';
 import { ModeFormModal } from '../components/ModeFormModal';
 import { PixelBadge, PixelButton, PixelCard } from '../components/PixelUI';
+import { PhysiologicalSighWidget } from '../components/recovery/PhysiologicalSighWidget';
 import { usePixelFocus } from '../hooks/usePixelFocus';
 import { formatClock, formatDurationRu } from '../utils/formatters';
 
@@ -37,6 +39,8 @@ export const PopoverView: React.FC<PopoverViewProps> = ({ controller }) => {
   const [protocol, setProtocol] = useState<StudyProtocolId>('pomodoro_25_5');
   const [customCycle, setCustomCycle] = useState<CustomCycleConfig>({ ...DEFAULT_CUSTOM_CYCLE });
   const [modalOpen, setModalOpen] = useState(false);
+  const [popoverRecoveryMode, setPopoverRecoveryMode] = useState<'none' | 'quiet' | 'breath'>('none');
+  const [breakIdeaIndex, setBreakIdeaIndex] = useState(0);
 
   useEffect(() => {
     if (modes.length === 0) {
@@ -67,6 +71,15 @@ export const PopoverView: React.FC<PopoverViewProps> = ({ controller }) => {
   );
 
   const phase = resolveSessionPhase(activeSession);
+  const breakIdeas = useMemo(
+    () => getAllBreakIdeas(settings.customBreakIdeas),
+    [settings.customBreakIdeas],
+  );
+  useEffect(() => {
+    if (phase !== 'break') {
+      setPopoverRecoveryMode('none');
+    }
+  }, [phase]);
   const activeProtocol = activeSession ? resolveSessionProtocol(activeSession) : protocol;
   const activeElapsed = activeSession ? computeActiveElapsedSec(activeSession, nowMs) : 0;
   const phaseElapsed = activeSession ? computePhaseElapsedSec(activeSession, nowMs) : 0;
@@ -306,18 +319,115 @@ export const PopoverView: React.FC<PopoverViewProps> = ({ controller }) => {
               </div>
             )}
 
-            <GlassCircularTimer
-              clockText={formatClock(displaySeconds)}
-              progress={progressRatio}
-              isRunning={isShieldRunning || isBreakRunning}
-              isPaused={Boolean(isPaused) && phase !== 'awaiting_break' && phase !== 'awaiting_next_focus'}
-              isCompleted={phase === 'awaiting_break'}
-              phase={phase}
-              roundBadge={cycleBadgeText}
-              cycleGoal={activeSession?.cycleGoal}
-              subtitle=""
-              size="sm"
-            />
+            {phase === 'break' && popoverRecoveryMode === 'quiet' ? (
+              <div
+                className="flex h-[154px] flex-col items-center justify-center gap-2 rounded-2xl border p-3 text-center"
+                style={{
+                  background:
+                    'radial-gradient(circle at 50% 40%, rgba(25, 36, 56, 0.92) 0%, rgba(8, 12, 22, 0.96) 80%)',
+                  borderColor: 'var(--pf-glass-border)',
+                }}
+              >
+                <span
+                  className="text-[10px] font-semibold uppercase tracking-[0.18em]"
+                  style={{ color: 'rgba(226, 232, 240, 0.58)' }}
+                >
+                  Тихая пауза
+                </span>
+                <div
+                  className="font-digits text-[32px] font-bold leading-none tabular-nums"
+                  style={{ color: 'rgba(241, 250, 238, 0.88)' }}
+                >
+                  {formatClock(displaySeconds)}
+                </div>
+                <div className="text-[11px]" style={{ color: 'rgba(226, 232, 240, 0.68)' }}>
+                  Закройте глаза на 3–5 минут
+                </div>
+                <PixelButton
+                  size="xs"
+                  variant="neutral"
+                  onClick={() => setPopoverRecoveryMode('none')}
+                >
+                  Назад
+                </PixelButton>
+              </div>
+            ) : phase === 'break' && popoverRecoveryMode === 'breath' ? (
+              <PhysiologicalSighWidget
+                compact
+                soundVolume={settings.ambientVolume}
+                onClose={() => setPopoverRecoveryMode('none')}
+              />
+            ) : (
+              <GlassCircularTimer
+                clockText={formatClock(displaySeconds)}
+                progress={progressRatio}
+                isRunning={isShieldRunning || isBreakRunning}
+                isPaused={Boolean(isPaused) && phase !== 'awaiting_break' && phase !== 'awaiting_next_focus'}
+                isCompleted={phase === 'awaiting_break'}
+                phase={phase}
+                roundBadge={cycleBadgeText}
+                cycleGoal={activeSession?.cycleGoal}
+                subtitle=""
+                size="sm"
+              />
+            )}
+
+            {phase === 'break' && popoverRecoveryMode === 'none' ? (
+              <div
+                className="flex items-center justify-between gap-1.5 rounded-xl border px-2 py-1"
+                style={{
+                  borderColor: 'var(--pf-glass-border)',
+                  backgroundColor: 'var(--pf-glass-inset-bg)',
+                }}
+              >
+                <span
+                  className="min-w-0 flex-1 truncate text-[11px]"
+                  style={{ color: 'var(--pf-text-muted)' }}
+                  title={breakIdeas[breakIdeaIndex % Math.max(1, breakIdeas.length)]}
+                >
+                  {breakIdeas[breakIdeaIndex % Math.max(1, breakIdeas.length)]}
+                </span>
+                <div className="flex shrink-0 items-center gap-1">
+                  {breakIdeas.length > 1 ? (
+                    <button
+                      type="button"
+                      onClick={() => setBreakIdeaIndex((prev) => (prev + 1) % breakIdeas.length)}
+                      className="pf-glass-btn rounded-md px-1.5 py-0.5 text-[10px]"
+                      style={{
+                        backgroundColor: 'var(--pf-glass-inset-bg)',
+                        color: 'var(--pf-text-muted)',
+                      }}
+                      title="Другая идея"
+                      aria-label="Другая идея"
+                    >
+                      ↻
+                    </button>
+                  ) : null}
+                  <button
+                    type="button"
+                    onClick={() => setPopoverRecoveryMode('quiet')}
+                    className="pf-glass-btn rounded-md px-1.5 py-0.5 text-[10px] font-semibold"
+                    style={{
+                      backgroundColor: 'var(--pf-glass-inset-bg)',
+                      color: 'var(--pf-text)',
+                    }}
+                  >
+                    Тихая пауза
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => setPopoverRecoveryMode('breath')}
+                    className="pf-glass-btn rounded-md px-1.5 py-0.5 text-[10px] font-semibold"
+                    style={{
+                      backgroundColor: 'var(--pf-glass-inset-bg)',
+                      color: 'var(--pf-text)',
+                    }}
+                  >
+                    Дыхание
+                  </button>
+                </div>
+              </div>
+            ) : null}
 
             {!activeSession ? (
               <PixelButton

@@ -4,7 +4,11 @@ import {
   APP_VERSION,
   DistractionMatchTarget,
   DistractionRule,
+  MAX_BREAK_IDEA_LENGTH,
+  MAX_CUSTOM_BREAK_IDEAS,
+  MAX_DAILY_FATIGUE_MINUTES,
   MAX_DAILY_GOAL_MINUTES,
+  MIN_DAILY_FATIGUE_MINUTES,
   MIN_DAILY_GOAL_MINUTES,
   SyncConnectionStatus,
   THEME_LIST,
@@ -57,6 +61,8 @@ export const SettingsView: React.FC<SettingsViewProps> = ({ controller }) => {
   const [soundError, setSoundError] = useState<string | null>(null);
   const [renamingSoundId, setRenamingSoundId] = useState<string | null>(null);
   const [renameDraft, setRenameDraft] = useState('');
+  const [newBreakIdea, setNewBreakIdea] = useState('');
+  const [breakIdeaError, setBreakIdeaError] = useState<string | null>(null);
 
   useEffect(() => {
     setServerUrl(localConfig.serverUrl);
@@ -104,6 +110,37 @@ export const SettingsView: React.FC<SettingsViewProps> = ({ controller }) => {
   const handleDeleteRule = async (ruleId: string) => {
     const next = settings.distractionRules.filter((r) => r.id !== ruleId);
     await controller.updateDistractionRules(next);
+  };
+
+  const handleAddBreakIdea = async (e: React.FormEvent) => {
+    e.preventDefault();
+    const trimmed = newBreakIdea.trim().slice(0, MAX_BREAK_IDEA_LENGTH).trim();
+    if (!trimmed) {
+      setBreakIdeaError('Введите короткую идею для отдыха.');
+      return;
+    }
+    if (settings.customBreakIdeas.length >= MAX_CUSTOM_BREAK_IDEAS) {
+      setBreakIdeaError(`Можно добавить не более ${MAX_CUSTOM_BREAK_IDEAS} идей.`);
+      return;
+    }
+    if (
+      settings.customBreakIdeas.some(
+        (item) => item.toLocaleLowerCase('ru-RU') === trimmed.toLocaleLowerCase('ru-RU'),
+      )
+    ) {
+      setBreakIdeaError('Такая идея уже добавлена.');
+      return;
+    }
+    await controller.updateSettings({
+      customBreakIdeas: [...settings.customBreakIdeas, trimmed],
+    });
+    setNewBreakIdea('');
+    setBreakIdeaError(null);
+  };
+
+  const handleDeleteBreakIdea = async (index: number) => {
+    const next = settings.customBreakIdeas.filter((_, idx) => idx !== index);
+    await controller.updateSettings({ customBreakIdeas: next });
   };
 
   const statusMeta = SYNC_STATUS_LABEL[syncStatus];
@@ -380,6 +417,136 @@ export const SettingsView: React.FC<SettingsViewProps> = ({ controller }) => {
               Режим разработки: автозапуск с Windows активируется автоматически после запуска из собранного .exe.
             </p>
           ) : null}
+        </div>
+      </PixelCard>
+
+      <PixelCard alt className="p-4 sm:p-5">
+        <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
+          <div>
+            <h3 className="text-[18px] font-bold leading-snug">
+              Восстановление и порог усталости
+            </h3>
+            <p className="text-[14px] leading-relaxed" style={{ color: 'var(--pf-text-muted)' }}>
+              Настройка дневного лимита концентрации для предупреждений и своих идей на время перерыва.
+            </p>
+          </div>
+          <PixelBadge tone="secondary">
+            {Math.floor(settings.dailyFatigueMinutes / 60)} ч
+            {settings.dailyFatigueMinutes % 60 > 0 ? ` ${settings.dailyFatigueMinutes % 60} м` : ''}
+          </PixelBadge>
+        </div>
+
+        <div className="space-y-4">
+          <div className="space-y-2">
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <div>
+                <div className="text-[15px] font-bold leading-snug">Порог усталости за день</div>
+                <div className="text-[13px]" style={{ color: 'var(--pf-text-muted)' }}>
+                  После этого времени алгоритм рекомендует завершить учёбу и отдохнуть до завтра.
+                </div>
+              </div>
+              <span className="text-[15px] font-bold tabular-nums" style={{ color: 'var(--pf-accent)' }}>
+                {settings.dailyFatigueMinutes} мин
+              </span>
+            </div>
+            <div className="flex flex-wrap items-center gap-2">
+              <input
+                type="range"
+                aria-label="Порог усталости за день в минутах"
+                min={MIN_DAILY_FATIGUE_MINUTES}
+                max={MAX_DAILY_FATIGUE_MINUTES}
+                step={30}
+                value={settings.dailyFatigueMinutes}
+                onChange={(e) =>
+                  void controller.updateSettings({
+                    dailyFatigueMinutes: Number(e.target.value),
+                  })
+                }
+                className="pf-slider min-w-[160px] flex-1 cursor-pointer"
+              />
+              {[
+                { mins: 240, label: '4 ч' },
+                { mins: 300, label: '5 ч' },
+                { mins: 360, label: '6 ч' },
+                { mins: 480, label: '8 ч' },
+              ].map((preset) => (
+                <PixelButton
+                  key={preset.mins}
+                  size="xs"
+                  variant={settings.dailyFatigueMinutes === preset.mins ? 'primary' : 'neutral'}
+                  onClick={() => void controller.updateSettings({ dailyFatigueMinutes: preset.mins })}
+                >
+                  {preset.label}
+                </PixelButton>
+              ))}
+            </div>
+          </div>
+
+          <div className="space-y-2 border-t pt-3" style={{ borderColor: 'var(--pf-border)' }}>
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <div>
+                <div className="text-[15px] font-bold leading-snug">Свои идеи для перерыва</div>
+                <div className="text-[13px]" style={{ color: 'var(--pf-text-muted)' }}>
+                  Короткие офлайн-действия (до {MAX_CUSTOM_BREAK_IDEAS} шт.), синхронизируются с Android.
+                </div>
+              </div>
+              <span className="text-[13px] font-bold tabular-nums" style={{ color: 'var(--pf-text-muted)' }}>
+                {settings.customBreakIdeas.length} / {MAX_CUSTOM_BREAK_IDEAS}
+              </span>
+            </div>
+
+            {settings.customBreakIdeas.length > 0 ? (
+              <div className="space-y-1.5">
+                {settings.customBreakIdeas.map((idea, idx) => (
+                  <div
+                    key={`${idea}-${idx}`}
+                    className="flex items-center justify-between gap-2 rounded-xl border px-3 py-2"
+                    style={{
+                      borderColor: 'var(--pf-glass-border)',
+                      backgroundColor: 'var(--pf-glass-inset-bg)',
+                    }}
+                  >
+                    <span className="min-w-0 flex-1 text-[13px] font-medium">{idea}</span>
+                    <PixelButton
+                      size="xs"
+                      variant="danger"
+                      onClick={() => void handleDeleteBreakIdea(idx)}
+                    >
+                      Удалить
+                    </PixelButton>
+                  </div>
+                ))}
+              </div>
+            ) : null}
+
+            <form
+              onSubmit={(e) => void handleAddBreakIdea(e)}
+              className="flex flex-wrap items-center gap-2"
+            >
+              <input
+                type="text"
+                maxLength={MAX_BREAK_IDEA_LENGTH}
+                value={newBreakIdea}
+                onChange={(e) => setNewBreakIdea(e.target.value)}
+                placeholder="Например: Сделать 10 приседаний у окна"
+                aria-label="Новая идея для перерыва"
+                className="glass-input min-w-[200px] flex-1 px-3 py-1.5 text-[14px] font-semibold"
+              />
+              <PixelButton
+                type="submit"
+                size="sm"
+                variant="primary"
+                disabled={settings.customBreakIdeas.length >= MAX_CUSTOM_BREAK_IDEAS}
+              >
+                + Добавить идею
+              </PixelButton>
+            </form>
+            {breakIdeaError ? (
+              <div className="text-[13px] font-semibold" style={{ color: 'var(--pf-danger)' }}>
+                {breakIdeaError}
+              </div>
+            ) : null}
+          </div>
         </div>
       </PixelCard>
 

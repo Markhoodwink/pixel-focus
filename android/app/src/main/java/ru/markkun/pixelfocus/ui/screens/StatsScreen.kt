@@ -52,6 +52,7 @@ import ru.markkun.pixelfocus.ui.components.GlassBadgeTone
 import ru.markkun.pixelfocus.ui.components.GlassButton
 import ru.markkun.pixelfocus.ui.components.GlassButtonVariant
 import ru.markkun.pixelfocus.ui.components.GlassCard
+import ru.markkun.pixelfocus.ui.components.InsightRowCard
 import ru.markkun.pixelfocus.ui.components.SessionJournalRow
 import ru.markkun.pixelfocus.ui.theme.GlassFontFamily
 import ru.markkun.pixelfocus.ui.theme.LocalGlassColors
@@ -84,6 +85,7 @@ fun StatsScreen(uiState: MainUiState) {
                         modes = uiState.syncState.modes,
                         dailyGoalMinutes = settings.dailyGoalMinutes,
                         period = exportPeriod,
+                        dailyFatigueMinutes = settings.dailyFatigueMinutes,
                     )
                     val clipboard = context.getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager
                     clipboard.setPrimaryClip(ClipData.newPlainText("PixelFocus отчёт для ИИ", md))
@@ -101,6 +103,7 @@ fun StatsScreen(uiState: MainUiState) {
                                 modes = uiState.syncState.modes,
                                 dailyGoalMinutes = settings.dailyGoalMinutes,
                                 period = exportPeriod,
+                                dailyFatigueMinutes = settings.dailyFatigueMinutes,
                             ),
                         )
                     } else {
@@ -113,6 +116,7 @@ fun StatsScreen(uiState: MainUiState) {
                                 modes = uiState.syncState.modes,
                                 dailyGoalMinutes = settings.dailyGoalMinutes,
                                 period = exportPeriod,
+                                dailyFatigueMinutes = settings.dailyFatigueMinutes,
                             ),
                         )
                     }
@@ -124,6 +128,49 @@ fun StatsScreen(uiState: MainUiState) {
                     )
                 },
             )
+        }
+
+        item(key = "insights_header", contentType = "section_header") {
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(horizontal = 4.dp, vertical = 2.dp),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Text(
+                    text = "Анализ и рекомендации",
+                    color = g.text,
+                    fontFamily = GlassFontFamily,
+                    fontWeight = FontWeight.Bold,
+                    fontSize = 18.sp,
+                )
+                GlassBadge(
+                    text = if (uiState.insights.isNotEmpty()) "Выводов: ${uiState.insights.size}" else "В балансе",
+                    tone = if (uiState.insights.isNotEmpty()) GlassBadgeTone.SECONDARY else GlassBadgeTone.NEUTRAL,
+                )
+            }
+        }
+
+        if (uiState.insights.isEmpty()) {
+            item(key = "insights_empty", contentType = "empty") {
+                GlassCard {
+                    Text(
+                        text = "Показатели ровные, перегруза не обнаружено. Продолжай заниматься в комфортном темпе.",
+                        color = g.textMuted,
+                        fontFamily = GlassFontFamily,
+                        fontSize = 13.sp,
+                    )
+                }
+            }
+        } else {
+            items(
+                items = uiState.insights,
+                key = { "insight_${it.id}" },
+                contentType = { "insight_row" },
+            ) { insight ->
+                InsightRowCard(insight = insight)
+            }
         }
 
         item(key = "kpi_1", contentType = "kpi_pair") {

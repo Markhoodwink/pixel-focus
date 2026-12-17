@@ -136,6 +136,7 @@ describe('AI-ready stats export engine', () => {
     });
 
     expect(md7).toContain('Проанализируй мою статистику учёбы и фокуса из PixelFocus за период «7 дней»');
+    expect(md7).toContain('## Выводы алгоритма');
     expect(md7).toContain('## Разбивка по предметам / режимам');
     expect(md7).toContain('## Эффективность по протоколам');
     expect(md7).toContain('## Продуктивность по времени суток');
@@ -189,6 +190,7 @@ describe('AI-ready stats export engine', () => {
       byTimeOfDay: Array<{ id: string; sessionCount: number }>;
       byDayOfWeek: Array<{ label: string }>;
       topDistractions: Array<{ target: string; totalCount: number }>;
+      insights: Array<{ id: string; category: string; title: string }>;
       sessions: Array<{ id: string; protocol?: string; focusQuality?: number; cycleGoal?: string }>;
     };
 
@@ -196,6 +198,7 @@ describe('AI-ready stats export engine', () => {
     expect(parsed.summary.totalMinutes).toBe(90);
     expect(parsed.summary.sessionsCount).toBe(2);
     expect(parsed.summary.daysMetGoal).toBe(1);
+    expect(Array.isArray(parsed.insights)).toBe(true);
     expect(parsed.byMode.map((m) => m.modeName)).toEqual(['Матан', 'Код']);
     expect(parsed.byProtocol.some((p) => p.protocol === 'deep_50_10' && p.avgFocusQuality === 3)).toBe(true);
     expect(parsed.sessions[0].cycleGoal).toBe('Закрыть ряды Тейлора');

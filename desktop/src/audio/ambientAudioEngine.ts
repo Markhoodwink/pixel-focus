@@ -90,6 +90,108 @@ export function playPhaseCompleteChime(kind: 'focus' | 'break', volume = 0.5): v
   }
 }
 
+/**
+ * Plays a gentle soft sine cue for eyes-closed physiological sigh transitions.
+ */
+export function playBreathCueTone(
+  phase: 'inhale1' | 'inhale2' | 'exhale',
+  volume = 0.4,
+): void {
+  const AudioCtx =
+    typeof window !== 'undefined'
+      ? (window.AudioContext ||
+          (window as unknown as { webkitAudioContext?: typeof AudioContext })
+            .webkitAudioContext)
+      : undefined;
+  if (!AudioCtx) return;
+
+  let ctx: AudioContext;
+  try {
+    ctx = new AudioCtx();
+  } catch {
+    return;
+  }
+
+  const safeVol = Math.max(0.05, Math.min(0.65, Number.isFinite(volume) ? volume : 0.4));
+  if (ctx.state === 'suspended') {
+    void ctx.resume().catch(() => undefined);
+  }
+
+  const freq = phase === 'inhale1' ? 261.63 : phase === 'inhale2' ? 329.63 : 220.0;
+  const dur = phase === 'exhale' ? 0.42 : 0.24;
+  const now = ctx.currentTime;
+
+  const osc = ctx.createOscillator();
+  osc.type = 'sine';
+  osc.frequency.setValueAtTime(freq, now);
+
+  const gain = ctx.createGain();
+  gain.gain.setValueAtTime(0.0001, now);
+  gain.gain.linearRampToValueAtTime(safeVol * 0.14, now + 0.03);
+  gain.gain.exponentialRampToValueAtTime(0.0001, now + dur);
+
+  osc.connect(gain);
+  gain.connect(ctx.destination);
+  osc.start(now);
+  osc.stop(now + dur + 0.03);
+
+  if (typeof window !== 'undefined') {
+    window.setTimeout(() => {
+      void ctx.close().catch(() => undefined);
+    }, 650);
+  }
+}
+
+/**
+ * Plays a soft chime when the 20-20-20 eye reset countdown finishes.
+ */
+export function playEyeResetChime(volume = 0.45): void {
+  const AudioCtx =
+    typeof window !== 'undefined'
+      ? (window.AudioContext ||
+          (window as unknown as { webkitAudioContext?: typeof AudioContext })
+            .webkitAudioContext)
+      : undefined;
+  if (!AudioCtx) return;
+
+  let ctx: AudioContext;
+  try {
+    ctx = new AudioCtx();
+  } catch {
+    return;
+  }
+
+  const safeVol = Math.max(0.06, Math.min(0.75, Number.isFinite(volume) ? volume : 0.45));
+  if (ctx.state === 'suspended') {
+    void ctx.resume().catch(() => undefined);
+  }
+
+  const now = ctx.currentTime;
+  [587.33, 880.0].forEach((freq, idx) => {
+    const startAt = now + idx * 0.15;
+    const dur = idx === 0 ? 0.35 : 0.55;
+    const osc = ctx.createOscillator();
+    osc.type = 'sine';
+    osc.frequency.setValueAtTime(freq, startAt);
+
+    const gain = ctx.createGain();
+    gain.gain.setValueAtTime(0.0001, startAt);
+    gain.gain.linearRampToValueAtTime(safeVol * 0.18, startAt + 0.02);
+    gain.gain.exponentialRampToValueAtTime(0.0001, startAt + dur);
+
+    osc.connect(gain);
+    gain.connect(ctx.destination);
+    osc.start(startAt);
+    osc.stop(startAt + dur + 0.03);
+  });
+
+  if (typeof window !== 'undefined') {
+    window.setTimeout(() => {
+      void ctx.close().catch(() => undefined);
+    }, 950);
+  }
+}
+
 function createNoiseBuffer(
   ctx: AudioContext,
   durationSec: number,

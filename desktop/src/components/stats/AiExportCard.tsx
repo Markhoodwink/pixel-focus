@@ -16,6 +16,7 @@ interface AiExportCardProps {
   distractionEvents: DistractionEvent[];
   modes: FocusMode[];
   dailyGoalMinutes: number;
+  dailyFatigueMinutes: number;
   onSaveFile: (input: SaveExportFileInput) => Promise<SaveExportFileResult>;
 }
 
@@ -30,6 +31,7 @@ export const AiExportCard: React.FC<AiExportCardProps> = ({
   distractionEvents,
   modes,
   dailyGoalMinutes,
+  dailyFatigueMinutes,
   onSaveFile,
 }) => {
   const [period, setPeriod] = useState<ExportPeriod>('30d');
@@ -48,6 +50,7 @@ export const AiExportCard: React.FC<AiExportCardProps> = ({
       distractionEvents,
       modes,
       dailyGoalMinutes,
+      dailyFatigueMinutes,
       period,
     });
     try {
@@ -78,6 +81,7 @@ export const AiExportCard: React.FC<AiExportCardProps> = ({
             distractionEvents,
             modes,
             dailyGoalMinutes,
+            dailyFatigueMinutes,
             period,
           })
         : buildAnalyticsJsonExport({
@@ -85,6 +89,7 @@ export const AiExportCard: React.FC<AiExportCardProps> = ({
             distractionEvents,
             modes,
             dailyGoalMinutes,
+            dailyFatigueMinutes,
             period,
           });
     const res = await onSaveFile({

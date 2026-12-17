@@ -328,4 +328,57 @@ describe('shared reducer & session helpers', () => {
     expect(state.customSounds).toEqual([]);
     expect(state.settings.ambientSound).toBe('off');
   });
+
+  it('normalizes dailyFatigueMinutes and customBreakIdeas with backward-compatible defaults', () => {
+    let state = createInitialSyncState('2026-12-17T10:00:00.000Z');
+    expect(state.settings.dailyFatigueMinutes).toBe(360);
+    expect(state.settings.customBreakIdeas).toEqual([]);
+
+    const longIdea = `  ${'Б'.repeat(100)}  `;
+    state = applyMutation(state, {
+      id: 'rec-set-1',
+      timestamp: '2026-12-17T10:05:00.000Z',
+      clientId: 'pc-1',
+      type: 'settings:update',
+      payload: {
+        dailyFatigueMinutes: 90,
+        customBreakIdeas: [
+          '  Выпить тёплого чая  ',
+          'выпить тёплого чая',
+          '   ',
+          longIdea,
+          '1',
+          '2',
+          '3',
+          '4',
+          '5',
+          '6',
+          '7',
+          '8',
+          '9',
+        ],
+        updatedAt: '2026-12-17T10:05:00.000Z',
+      },
+    }).state;
+
+    expect(state.settings.dailyFatigueMinutes).toBe(180);
+    expect(state.settings.customBreakIdeas).toHaveLength(10);
+    expect(state.settings.customBreakIdeas[0]).toBe('Выпить тёплого чая');
+    expect(state.settings.customBreakIdeas[1]).toBe('Б'.repeat(80));
+
+    // Partial update preserves existing customBreakIdeas and clamps upper fatigue bound
+    state = applyMutation(state, {
+      id: 'rec-set-2',
+      timestamp: '2026-12-17T10:06:00.000Z',
+      clientId: 'android-1',
+      type: 'settings:update',
+      payload: {
+        dailyFatigueMinutes: 999,
+        updatedAt: '2026-12-17T10:06:00.000Z',
+      },
+    }).state;
+
+    expect(state.settings.dailyFatigueMinutes).toBe(720);
+    expect(state.settings.customBreakIdeas).toHaveLength(10);
+  });
 });

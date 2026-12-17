@@ -32,6 +32,8 @@ import ru.markkun.pixelfocus.data.RecentSessionItem
 import ru.markkun.pixelfocus.data.StateReducer
 import ru.markkun.pixelfocus.data.StatsCalculator
 import ru.markkun.pixelfocus.data.StudyCycles
+import ru.markkun.pixelfocus.data.StudyInsight
+import ru.markkun.pixelfocus.data.StudyInsights
 import ru.markkun.pixelfocus.data.SyncStatusInfo
 import ru.markkun.pixelfocus.service.InstalledAppInfo
 import ru.markkun.pixelfocus.service.PermissionHelper
@@ -46,6 +48,7 @@ data class MainUiState(
     val dailyGoal: DailyGoalProgress = StatsCalculator.computeDailyGoalProgress(0, 120),
     val recentSessions: List<RecentSessionItem> = emptyList(),
     val achievements: List<AchievementBadge> = emptyList(),
+    val insights: List<StudyInsight> = emptyList(),
 )
 
 class MainViewModel(application: Application) : AndroidViewModel(application) {
@@ -81,6 +84,14 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
                 stats = stats,
                 dailyGoalMinutes = syncState.settings.dailyGoalMinutes,
             ),
+            insights = StudyInsights.computeStudyInsights(
+                sessions = syncState.sessions,
+                distractionEvents = syncState.distractionEvents,
+                modes = syncState.modes,
+                dailyGoalMinutes = syncState.settings.dailyGoalMinutes,
+                dailyFatigueMinutes = syncState.settings.dailyFatigueMinutes,
+                activeSession = syncState.activeSession,
+            ),
         )
     }.stateIn(
         scope = viewModelScope,
@@ -100,6 +111,14 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
                     sessions = s.sessions,
                     stats = st,
                     dailyGoalMinutes = s.settings.dailyGoalMinutes,
+                ),
+                insights = StudyInsights.computeStudyInsights(
+                    sessions = s.sessions,
+                    distractionEvents = s.distractionEvents,
+                    modes = s.modes,
+                    dailyGoalMinutes = s.settings.dailyGoalMinutes,
+                    dailyFatigueMinutes = s.settings.dailyFatigueMinutes,
+                    activeSession = s.activeSession,
                 ),
             )
         },
@@ -208,6 +227,10 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
     fun setTheme(themeId: String) = repository.updateSettings(themeId = themeId)
 
     fun setDailyGoalMinutes(minutes: Int) = repository.updateSettings(dailyGoalMinutes = minutes)
+
+    fun setDailyFatigueMinutes(minutes: Int) = repository.updateSettings(dailyFatigueMinutes = minutes)
+
+    fun setCustomBreakIdeas(ideas: List<String>) = repository.updateSettings(customBreakIdeas = ideas)
 
     fun setAmbientSound(sound: String) = repository.updateSettings(ambientSound = sound)
 

@@ -755,12 +755,16 @@ export function applyMutation(
 
     case 'settings:update': {
       const hasRulesUpdate = Array.isArray(mutation.payload.distractionRules);
+      const hasIdeasUpdate = Array.isArray(mutation.payload.customBreakIdeas);
       const mergedRaw = {
         ...state.settings,
         ...mutation.payload,
         distractionRules: hasRulesUpdate
           ? mutation.payload.distractionRules!.map((rule) => ({ ...rule }))
           : state.settings.distractionRules,
+        customBreakIdeas: hasIdeasUpdate
+          ? [...mutation.payload.customBreakIdeas!]
+          : state.settings.customBreakIdeas,
       };
       const settings = normalizeSyncedSettings(mergedRaw, mutation.payload.updatedAt);
       return {

@@ -608,10 +608,13 @@ object StateReducer {
                 val rulesEl = p["distractionRules"]?.jsonArray
                 val rules = rulesEl?.map { AppJson.decodeFromJsonElement<DistractionRule>(it.jsonObject) }
                     ?: cur.distractionRules
+                val ideasEl = p["customBreakIdeas"]?.jsonArray
+                val ideas = ideasEl?.mapNotNull { it.jsonPrimitive.contentOrNull } ?: cur.customBreakIdeas
                 val merged = cur.copy(
                     themeId = p["themeId"]?.jsonPrimitive?.contentOrNull ?: cur.themeId,
                     colorScheme = p["colorScheme"]?.jsonPrimitive?.contentOrNull ?: cur.colorScheme,
                     dailyGoalMinutes = p["dailyGoalMinutes"]?.jsonPrimitive?.intOrNull ?: cur.dailyGoalMinutes,
+                    dailyFatigueMinutes = p["dailyFatigueMinutes"]?.jsonPrimitive?.intOrNull ?: cur.dailyFatigueMinutes,
                     ambientSound = p["ambientSound"]?.jsonPrimitive?.contentOrNull ?: cur.ambientSound,
                     ambientVolume = p["ambientVolume"]?.jsonPrimitive?.doubleOrNull ?: cur.ambientVolume,
                     antiDistractionEnabled = p["antiDistractionEnabled"]?.jsonPrimitive?.booleanOrNull
@@ -620,6 +623,7 @@ object StateReducer {
                     minimizeOnReturn = p["minimizeOnReturn"]?.jsonPrimitive?.booleanOrNull
                         ?: cur.minimizeOnReturn,
                     distractionRules = rules,
+                    customBreakIdeas = ideas,
                     updatedAt = p["updatedAt"]?.jsonPrimitive?.contentOrNull ?: mutation.timestamp,
                 )
                 val updated = normalizeSyncedSettings(merged, mutation.timestamp)

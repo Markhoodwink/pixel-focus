@@ -1,9 +1,12 @@
 import {
+  DEFAULT_DAILY_FATIGUE_MINUTES,
   normalizeCycleGoal,
+  normalizeDailyFatigueMinutes,
   normalizeDailyGoalMinutes,
   normalizeFocusQuality,
   normalizeSessionNote,
 } from './defaults.js';
+import { computeStudyInsights, StudyInsight } from './insights.js';
 import { computeFocusStats, isCountableSession, toLocalDateKey } from './stats.js';
 import {
   formatFocusQualityLabel,
@@ -25,6 +28,7 @@ export interface StatsExportInput {
   distractionEvents: DistractionEvent[];
   modes: FocusMode[];
   dailyGoalMinutes: number;
+  dailyFatigueMinutes?: number;
   period: ExportPeriod;
   now?: Date;
 }
@@ -124,6 +128,7 @@ export interface AnalyticsExportSnapshot {
   byTimeOfDay: ExportTimeOfDayBucket[];
   byDayOfWeek: ExportDayOfWeekItem[];
   topDistractions: ExportDistractionTarget[];
+  insights: StudyInsight[];
   sessions: ExportJournalSession[];
   distractionEvents: DistractionEvent[];
 }
@@ -194,6 +199,9 @@ export function buildAnalyticsSnapshot(input: StatsExportInput): AnalyticsExport
         : null;
 
   const dailyGoalMinutes = normalizeDailyGoalMinutes(input.dailyGoalMinutes);
+  const dailyFatigueMinutes = normalizeDailyFatigueMinutes(
+    input.dailyFatigueMinutes ?? DEFAULT_DAILY_FATIGUE_MINUTES,
+  );
   const modeById = new Map(input.modes.map((m) => [m.id, m]));
 
   const inRange = (dateKey: string): boolean => {
@@ -484,6 +492,15 @@ export function buildAnalyticsSnapshot(input: StatsExportInput): AnalyticsExport
   const cleanPercent =
     totalFinishedCount > 0 ? Math.round((cleanSessionsCount / totalFinishedCount) * 100) : 100;
 
+  const insights = computeStudyInsights({
+    sessions: input.sessions,
+    distractionEvents: input.distractionEvents,
+    modes: input.modes,
+    dailyGoalMinutes,
+    dailyFatigueMinutes,
+    now,
+  });
+
   return {
     exportedAt: now.toISOString(),
     period: input.period,
@@ -514,6 +531,7 @@ export function buildAnalyticsSnapshot(input: StatsExportInput): AnalyticsExport
     byTimeOfDay,
     byDayOfWeek,
     topDistractions,
+    insights,
     sessions: journalSessions,
     distractionEvents: filteredEvents,
   };
@@ -540,8 +558,19 @@ export function buildAiMarkdownReport(input: StatsExportInput): string {
     `- **Чистые сессии:** ${s.cleanPercent}% (${s.cleanSessionsCount} из ${s.totalFinishedCount})`,
     `- **Анти-отвлечения:** отбито ${s.resistedCount}, отложено ${s.snoozedCount}, сорвано ${s.brokenCount}`,
     '',
-    '## Разбивка по предметам / режимам',
+    '## Выводы алгоритма',
   ];
+
+  if (snap.insights.length === 0) {
+    lines.push('_Пока недостаточно данных или все показатели в балансе._');
+  } else {
+    for (const insight of snap.insights) {
+      const badge = insight.metricBadge ? ` (${insight.metricBadge})` : '';
+      lines.push(`- **${escapeMdCell(insight.title)}${badge}:** ${escapeMdCell(insight.message)}`);
+    }
+  }
+
+  lines.push('', '## Разбивка по предметам / режимам');
 
   if (snap.byMode.length === 0) {
     lines.push('_Нет завершённых сессий за выбранный период._');

@@ -16,6 +16,11 @@ import {
 export const DEFAULT_DAILY_GOAL_MINUTES = 120;
 export const MIN_DAILY_GOAL_MINUTES = 15;
 export const MAX_DAILY_GOAL_MINUTES = 720;
+export const DEFAULT_DAILY_FATIGUE_MINUTES = 360;
+export const MIN_DAILY_FATIGUE_MINUTES = 180;
+export const MAX_DAILY_FATIGUE_MINUTES = 720;
+export const MAX_CUSTOM_BREAK_IDEAS = 10;
+export const MAX_BREAK_IDEA_LENGTH = 80;
 export const DEFAULT_AMBIENT_SOUND: AmbientSoundId = 'off';
 export const DEFAULT_AMBIENT_VOLUME = 0.35;
 export const MAX_SESSION_NOTE_LENGTH = 200;
@@ -111,6 +116,55 @@ export function normalizeDailyGoalMinutes(value?: unknown): number {
   );
 }
 
+export function normalizeDailyFatigueMinutes(value?: unknown): number {
+  if (typeof value !== 'number' || !Number.isFinite(value)) {
+    return DEFAULT_DAILY_FATIGUE_MINUTES;
+  }
+  return Math.max(
+    MIN_DAILY_FATIGUE_MINUTES,
+    Math.min(MAX_DAILY_FATIGUE_MINUTES, Math.round(value)),
+  );
+}
+
+export function normalizeCustomBreakIdeas(raw?: unknown): string[] {
+  if (!Array.isArray(raw)) {
+    return [];
+  }
+  const seen = new Set<string>();
+  const result: string[] = [];
+  for (const item of raw) {
+    if (typeof item !== 'string') continue;
+    const trimmed = item.trim().slice(0, MAX_BREAK_IDEA_LENGTH).trim();
+    if (!trimmed) continue;
+    const key = trimmed.toLocaleLowerCase('ru-RU');
+    if (seen.has(key)) continue;
+    seen.add(key);
+    result.push(trimmed);
+    if (result.length >= MAX_CUSTOM_BREAK_IDEAS) break;
+  }
+  return result;
+}
+
+export const DEFAULT_BREAK_IDEAS: readonly string[] = [
+  'Закрой глаза на 3–5 минут в тишине — мозг сейчас закрепляет выученное',
+  'Встань из-за стола и пройдись 2–3 минуты без телефона',
+  'Выпей стакан воды и разомни шею и плечи',
+  'Посмотри в окно на самую дальнюю точку, чтобы расслабить глаза',
+  'Сделай 4–5 циклов физиологического вздоха: двойной вдох носом, длинный выдох',
+];
+
+export function getAllBreakIdeas(customBreakIdeas?: readonly string[]): string[] {
+  const seen = new Set<string>();
+  const combined: string[] = [];
+  for (const idea of [...normalizeCustomBreakIdeas(customBreakIdeas), ...DEFAULT_BREAK_IDEAS]) {
+    const key = idea.toLocaleLowerCase('ru-RU');
+    if (seen.has(key)) continue;
+    seen.add(key);
+    combined.push(idea);
+  }
+  return combined;
+}
+
 export function normalizeAmbientSound(value?: unknown): AmbientSoundId {
   if (typeof value !== 'string') {
     return DEFAULT_AMBIENT_SOUND;
@@ -187,12 +241,14 @@ export function createDefaultSettings(nowIso = new Date().toISOString()): Synced
     themeId: 'new-year',
     colorScheme: 'light',
     dailyGoalMinutes: DEFAULT_DAILY_GOAL_MINUTES,
+    dailyFatigueMinutes: DEFAULT_DAILY_FATIGUE_MINUTES,
     ambientSound: DEFAULT_AMBIENT_SOUND,
     ambientVolume: DEFAULT_AMBIENT_VOLUME,
     antiDistractionEnabled: true,
     snoozeMinutes: 5,
     minimizeOnReturn: true,
     distractionRules: DEFAULT_DISTRACTION_RULES.map((rule) => ({ ...rule })),
+    customBreakIdeas: [],
     updatedAt: nowIso,
   };
 }
@@ -209,6 +265,7 @@ export function normalizeSyncedSettings(
     themeId: normalizeThemeId(raw.themeId),
     colorScheme: normalizeColorScheme(raw.colorScheme),
     dailyGoalMinutes: normalizeDailyGoalMinutes(raw.dailyGoalMinutes),
+    dailyFatigueMinutes: normalizeDailyFatigueMinutes(raw.dailyFatigueMinutes),
     ambientSound: normalizeAmbientSound(raw.ambientSound),
     ambientVolume: normalizeAmbientVolume(raw.ambientVolume),
     antiDistractionEnabled:
@@ -226,6 +283,7 @@ export function normalizeSyncedSettings(
     distractionRules: Array.isArray(raw.distractionRules)
       ? raw.distractionRules.map((rule) => ({ ...rule }))
       : defaults.distractionRules,
+    customBreakIdeas: normalizeCustomBreakIdeas(raw.customBreakIdeas),
     updatedAt:
       typeof raw.updatedAt === 'string' && raw.updatedAt.length > 0
         ? raw.updatedAt

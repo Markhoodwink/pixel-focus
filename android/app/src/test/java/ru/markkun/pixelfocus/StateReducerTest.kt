@@ -401,4 +401,57 @@ class StateReducerTest {
         assertEquals("Задачи", state.sessions[0].cycleGoal)
         assertEquals("Успел половину", state.sessions[0].note)
     }
+
+    @Test
+    fun `clamps dailyFatigueMinutes and normalizes customBreakIdeas while preserving omitted fields`() {
+        var state = createInitialSyncState("2026-12-17T10:00:00Z")
+        assertEquals(360, state.settings.dailyFatigueMinutes)
+        assertTrue(state.settings.customBreakIdeas.isEmpty())
+
+        val longIdea = "  ${"Б".repeat(100)}  "
+        state = StateReducer.applyMutation(
+            state,
+            SyncMutationFactory.settingsUpdate(
+                id = "fat-1",
+                timestamp = "2026-12-17T10:05:00Z",
+                clientId = "a1",
+                updatedAt = "2026-12-17T10:05:00Z",
+                dailyFatigueMinutes = 90,
+                customBreakIdeas = listOf(
+                    "  Выпить тёплого чая  ",
+                    "выпить тёплого чая",
+                    "   ",
+                    longIdea,
+                    "1",
+                    "2",
+                    "3",
+                    "4",
+                    "5",
+                    "6",
+                    "7",
+                    "8",
+                    "9",
+                ),
+            ),
+        ).first
+
+        assertEquals(180, state.settings.dailyFatigueMinutes)
+        assertEquals(10, state.settings.customBreakIdeas.size)
+        assertEquals("Выпить тёплого чая", state.settings.customBreakIdeas[0])
+        assertEquals("Б".repeat(80), state.settings.customBreakIdeas[1])
+
+        state = StateReducer.applyMutation(
+            state,
+            SyncMutationFactory.settingsUpdate(
+                id = "fat-2",
+                timestamp = "2026-12-17T10:06:00Z",
+                clientId = "pc-1",
+                updatedAt = "2026-12-17T10:06:00Z",
+                dailyFatigueMinutes = 999,
+            ),
+        ).first
+
+        assertEquals(720, state.settings.dailyFatigueMinutes)
+        assertEquals(10, state.settings.customBreakIdeas.size)
+    }
 }

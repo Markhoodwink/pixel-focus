@@ -1,4 +1,4 @@
-export const APP_VERSION = '0.8.0';
+export const APP_VERSION = '0.9.0';
 
 export type ThemeId = 'new-year' | 'tropical-forest' | 'midnight-aurora';
 export type ColorScheme = 'light' | 'dark';
@@ -147,12 +147,14 @@ export interface SyncedSettings {
   themeId: ThemeId;
   colorScheme: ColorScheme;
   dailyGoalMinutes: number;
+  dailyFatigueMinutes: number;
   ambientSound: AmbientSoundId;
   ambientVolume: number;
   antiDistractionEnabled: boolean;
   snoozeMinutes: number;
   minimizeOnReturn: boolean;
   distractionRules: DistractionRule[];
+  customBreakIdeas: string[];
   updatedAt: string;
 }
 

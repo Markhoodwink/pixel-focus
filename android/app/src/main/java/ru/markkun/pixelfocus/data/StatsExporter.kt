@@ -128,6 +128,7 @@ data class AnalyticsExportSnapshot(
     val byTimeOfDay: List<ExportTimeOfDayBucket>,
     val byDayOfWeek: List<ExportDayOfWeekItem>,
     val topDistractions: List<ExportDistractionTarget>,
+    val insights: List<StudyInsight> = emptyList(),
     val sessions: List<ExportJournalSession>,
     val distractionEvents: List<DistractionEvent>,
 )
@@ -170,6 +171,7 @@ object StatsExporter {
         modes: List<FocusMode>,
         dailyGoalMinutes: Int,
         period: ExportPeriod,
+        dailyFatigueMinutes: Int = DEFAULT_DAILY_FATIGUE_MINUTES,
         today: LocalDate = LocalDate.now(),
         zoneId: ZoneId = ZoneId.systemDefault(),
         nowIso: String = Instant.now().toString(),
@@ -435,6 +437,18 @@ object StatsExporter {
         val sessionsCount = countableSessions.size
         val cleanPct = if (finishedCount > 0) ((cleanCount.toDouble() / finishedCount) * 100.0).roundToInt() else 100
 
+        val nowEpochMs = parseInstant(nowIso)?.toEpochMilli() ?: System.currentTimeMillis()
+        val insights = StudyInsights.computeStudyInsights(
+            sessions = sessions,
+            distractionEvents = distractionEvents,
+            modes = modes,
+            dailyGoalMinutes = goalMinutes,
+            dailyFatigueMinutes = dailyFatigueMinutes,
+            today = today,
+            zoneId = zoneId,
+            nowMs = nowEpochMs,
+        )
+
         return AnalyticsExportSnapshot(
             exportedAt = nowIso,
             period = period.id,
@@ -465,6 +479,7 @@ object StatsExporter {
             byTimeOfDay = byTimeOfDay,
             byDayOfWeek = byDayOfWeek,
             topDistractions = topDistractions,
+            insights = insights,
             sessions = journal,
             distractionEvents = filteredEvents,
         )
@@ -476,6 +491,7 @@ object StatsExporter {
         modes: List<FocusMode>,
         dailyGoalMinutes: Int,
         period: ExportPeriod,
+        dailyFatigueMinutes: Int = DEFAULT_DAILY_FATIGUE_MINUTES,
         today: LocalDate = LocalDate.now(),
         zoneId: ZoneId = ZoneId.systemDefault(),
         nowIso: String = Instant.now().toString(),
@@ -486,6 +502,7 @@ object StatsExporter {
             modes = modes,
             dailyGoalMinutes = dailyGoalMinutes,
             period = period,
+            dailyFatigueMinutes = dailyFatigueMinutes,
             today = today,
             zoneId = zoneId,
             nowIso = nowIso,
@@ -511,8 +528,20 @@ object StatsExporter {
             "- **Чистые сессии:** ${s.cleanPercent}% (${s.cleanSessionsCount} из ${s.totalFinishedCount})",
             "- **Анти-отвлечения:** отбито ${s.resistedCount}, отложено ${s.snoozedCount}, сорвано ${s.brokenCount}",
             "",
-            "## Разбивка по предметам / режимам",
+            "## Выводы алгоритма",
         )
+
+        if (snap.insights.isEmpty()) {
+            lines.add("_Пока недостаточно данных или все показатели в балансе._")
+        } else {
+            for (insight in snap.insights) {
+                val badge = insight.metricBadge?.let { " ($it)" } ?: ""
+                lines.add("- **${escapeMdCell(insight.title)}$badge:** ${escapeMdCell(insight.message)}")
+            }
+        }
+
+        lines.add("")
+        lines.add("## Разбивка по предметам / режимам")
 
         if (snap.byMode.isEmpty()) {
             lines.add("_Нет завершённых сессий за выбранный период._")
@@ -597,6 +626,7 @@ object StatsExporter {
         modes: List<FocusMode>,
         dailyGoalMinutes: Int,
         period: ExportPeriod,
+        dailyFatigueMinutes: Int = DEFAULT_DAILY_FATIGUE_MINUTES,
         today: LocalDate = LocalDate.now(),
         zoneId: ZoneId = ZoneId.systemDefault(),
         nowIso: String = Instant.now().toString(),
@@ -607,6 +637,7 @@ object StatsExporter {
             modes = modes,
             dailyGoalMinutes = dailyGoalMinutes,
             period = period,
+            dailyFatigueMinutes = dailyFatigueMinutes,
             today = today,
             zoneId = zoneId,
             nowIso = nowIso,

@@ -44,8 +44,10 @@ class SyncContractTest {
         assertNull(decoded.activeSession)
         assertEquals("new-year", decoded.settings.themeId)
         assertEquals(1, decoded.settings.distractionRules.size)
-        // Legacy v0.2.x JSON without v0.5.0/v0.6.0 settings fields decodes with safe defaults
+        // Legacy v0.2.x JSON without v0.5.0/v0.6.0/v0.9.0 settings fields decodes with safe defaults
         assertEquals(120, decoded.settings.dailyGoalMinutes)
+        assertEquals(360, decoded.settings.dailyFatigueMinutes)
+        assertTrue(decoded.settings.customBreakIdeas.isEmpty())
         assertEquals("off", decoded.settings.ambientSound)
         assertEquals(0.35, decoded.settings.ambientVolume, 0.001)
 
@@ -267,5 +269,7 @@ class SyncContractTest {
         assertEquals("Термодинамика", decoded.activeSession?.cycleGoal)
         assertEquals(40, decoded.modes.first().customCycle?.focusMin)
         assertEquals(3, decoded.sessions.first().focusQuality)
+        assertEquals(360, decoded.settings.dailyFatigueMinutes)
+        assertTrue(decoded.settings.customBreakIdeas.isEmpty())
     }
 }

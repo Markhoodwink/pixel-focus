@@ -81,7 +81,7 @@ describe('PixelFocus sync server integration', () => {
       connectedClients: number;
     };
     expect(health.ok).toBe(true);
-    expect(APP_VERSION).toBe('0.8.0');
+    expect(APP_VERSION).toBe('0.9.0');
     expect(health.version).toBe(APP_VERSION);
 
     // 2. Protected state endpoint rejects missing or wrong token
@@ -378,6 +378,8 @@ describe('PixelFocus sync server integration', () => {
     expect(initialState.sessions[0]?.note).toBe('Задачи по оптике');
     expect(initialState.distractionEvents).toHaveLength(1);
     expect(initialState.settings.dailyGoalMinutes).toBe(150);
+    expect(initialState.settings.dailyFatigueMinutes).toBe(360);
+    expect(initialState.settings.customBreakIdeas).toEqual([]);
     expect(initialState.settings.ambientSound).toBe('rain');
     expect(initialState.settings.ambientVolume).toBe(0.4);
 
@@ -398,6 +400,8 @@ describe('PixelFocus sync server integration', () => {
         payload: {
           themeId: 'midnight-aurora',
           dailyGoalMinutes: 180,
+          dailyFatigueMinutes: 420,
+          customBreakIdeas: ['Выйти на балкон на 2 минуты'],
           ambientSound: 'fireplace',
           ambientVolume: 0.5,
           updatedAt: '2026-12-15T10:19:00.000Z',
@@ -421,6 +425,8 @@ describe('PixelFocus sync server integration', () => {
     expect('mascot' in syncData.state).toBe(false);
     expect(syncData.state.settings.themeId).toBe('midnight-aurora');
     expect(syncData.state.settings.dailyGoalMinutes).toBe(180);
+    expect(syncData.state.settings.dailyFatigueMinutes).toBe(420);
+    expect(syncData.state.settings.customBreakIdeas).toEqual(['Выйти на балкон на 2 минуты']);
     expect(syncData.state.settings.ambientSound).toBe('fireplace');
     expect(syncData.state.settings.ambientVolume).toBe(0.5);
 

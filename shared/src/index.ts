@@ -6,3 +6,4 @@ export * from './stats.js';
 export * from './achievements.js';
 export * from './exportReport.js';
 export * from './studyCycles.js';
+export * from './insights.js';

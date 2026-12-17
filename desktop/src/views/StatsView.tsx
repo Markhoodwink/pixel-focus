@@ -3,9 +3,11 @@ import {
   computeAchievements,
   computeDailyGoalProgress,
   computeFocusStats,
+  computeStudyInsights,
   getRecentSessions,
 } from '@pixel-focus/shared';
 import { FocusIcon } from '../components/Icons';
+import { InsightsSection } from '../components/insights/InsightsSection';
 import { PixelBadge, PixelCard } from '../components/PixelUI';
 import { AchievementsGrid } from '../components/stats/AchievementsGrid';
 import { AiExportCard } from '../components/stats/AiExportCard';
@@ -46,6 +48,25 @@ export const StatsView: React.FC<StatsViewProps> = ({ controller }) => {
     () => getRecentSessions(sessions, modes, 20),
     [sessions, modes],
   );
+  const insights = useMemo(
+    () =>
+      computeStudyInsights({
+        sessions,
+        distractionEvents,
+        modes,
+        dailyGoalMinutes: settings.dailyGoalMinutes,
+        dailyFatigueMinutes: settings.dailyFatigueMinutes,
+        activeSession: controller.snapshot.state.activeSession,
+      }),
+    [
+      sessions,
+      distractionEvents,
+      modes,
+      settings.dailyGoalMinutes,
+      settings.dailyFatigueMinutes,
+      controller.snapshot.state.activeSession,
+    ],
+  );
 
   const maxBarSec = Math.max(
     1,
@@ -74,8 +95,11 @@ export const StatsView: React.FC<StatsViewProps> = ({ controller }) => {
         distractionEvents={distractionEvents}
         modes={modes}
         dailyGoalMinutes={settings.dailyGoalMinutes}
+        dailyFatigueMinutes={settings.dailyFatigueMinutes}
         onSaveFile={controller.saveExportFile}
       />
+
+      <InsightsSection insights={insights} />
 
       <div className="grid grid-cols-1 gap-3 min-[460px]:grid-cols-2 min-[900px]:grid-cols-4">
         {kpiCards.map((card) => (

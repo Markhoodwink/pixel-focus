@@ -7,6 +7,7 @@ import {
   computeFocusStats,
   computePhaseElapsedSec,
   computePhaseRemainingSec,
+  computeStudyInsights,
   CustomCycleConfig,
   DEFAULT_CUSTOM_CYCLE,
   formatProtocolShortLabel,
@@ -30,11 +31,17 @@ import { RecentSessionsCard } from '../components/bento/RecentSessionsCard';
 import { SessionNotePrompt } from '../components/bento/SessionNotePrompt';
 import { GlassCircularTimer } from '../components/GlassCircularTimer';
 import { FocusIcon } from '../components/Icons';
+import { InsightBanner } from '../components/insights/InsightBanner';
 import { ModeFormModal } from '../components/ModeFormModal';
 import { PixelBadge, PixelButton, PixelCard } from '../components/PixelUI';
+import { BreakRecoveryPanel } from '../components/recovery/BreakRecoveryPanel';
 import { StudyProtocolPicker } from '../components/StudyProtocolPicker';
 import { usePixelFocus } from '../hooks/usePixelFocus';
 import { formatClock, formatDurationRu } from '../utils/formatters';
+import {
+  dismissInsightForToday,
+  isInsightDismissedToday,
+} from '../utils/insightDismissal';
 
 interface FocusViewProps {
   controller: ReturnType<typeof usePixelFocus>;
@@ -58,6 +65,7 @@ export const FocusView: React.FC<FocusViewProps> = ({
   const [cycleGoal, setCycleGoal] = useState<string>('');
   const [modalOpen, setModalOpen] = useState(false);
   const [finishNoteOpen, setFinishNoteOpen] = useState(false);
+  const [dismissedToken, setDismissedToken] = useState<string | null>(null);
 
   useEffect(() => {
     if (modes.length === 0) {
@@ -106,6 +114,34 @@ export const FocusView: React.FC<FocusViewProps> = ({
     () => getRecentSessions(sessions, modes, 3),
     [sessions, modes],
   );
+
+  const minuteBucket = Math.floor(nowMs / 60_000);
+  const insights = useMemo(
+    () =>
+      computeStudyInsights({
+        sessions,
+        distractionEvents,
+        modes,
+        dailyGoalMinutes: settings.dailyGoalMinutes,
+        dailyFatigueMinutes: settings.dailyFatigueMinutes,
+        activeSession,
+        now: new Date(minuteBucket * 60_000),
+      }),
+    [
+      sessions,
+      distractionEvents,
+      modes,
+      settings.dailyGoalMinutes,
+      settings.dailyFatigueMinutes,
+      activeSession,
+      minuteBucket,
+    ],
+  );
+  const topInsight = insights[0] ?? null;
+  const showTopInsight =
+    topInsight !== null &&
+    dismissedToken !== `${topInsight.id}:${todayKey}` &&
+    !isInsightDismissedToday(topInsight.id, todayKey);
 
   useEffect(() => {
     if (!activeSession) {
@@ -204,6 +240,17 @@ export const FocusView: React.FC<FocusViewProps> = ({
 
   return (
     <div className="flex flex-col gap-4">
+      {showTopInsight && topInsight ? (
+        <InsightBanner
+          insight={topInsight}
+          onOpenStats={onOpenStats}
+          onDismiss={() => {
+            dismissInsightForToday(topInsight.id, todayKey);
+            setDismissedToken(`${topInsight.id}:${todayKey}`);
+          }}
+        />
+      ) : null}
+
       <div className="grid grid-cols-1 items-start gap-4 min-[820px]:grid-cols-12">
         <PixelCard
           active={isShieldRunning}
@@ -373,6 +420,11 @@ export const FocusView: React.FC<FocusViewProps> = ({
                     Завершить цикл и оценить фокус
                   </PixelButton>
                 </div>
+                <BreakRecoveryPanel
+                  remainingSec={phaseRemaining ?? 0}
+                  customBreakIdeas={settings.customBreakIdeas}
+                  soundVolume={settings.ambientVolume}
+                />
               </div>
             ) : phase === 'awaiting_next_focus' ? (
               <div className="space-y-2.5">

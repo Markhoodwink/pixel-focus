@@ -1,5 +1,6 @@
 package ru.markkun.pixelfocus.ui.screens
 
+import android.content.Context
 import android.net.Uri
 import android.widget.Toast
 import androidx.activity.compose.rememberLauncherForActivityResult
@@ -48,6 +49,8 @@ import ru.markkun.pixelfocus.data.StudyCycles
 import ru.markkun.pixelfocus.ui.MainUiState
 import ru.markkun.pixelfocus.ui.components.ActiveCyclePhaseControls
 import ru.markkun.pixelfocus.ui.components.AmbientSoundBar
+import ru.markkun.pixelfocus.ui.components.BreakRecoverySection
+import ru.markkun.pixelfocus.ui.components.EyeReset2020Dialog
 import ru.markkun.pixelfocus.ui.components.FocusIcon
 import ru.markkun.pixelfocus.ui.components.GlassBadge
 import ru.markkun.pixelfocus.ui.components.GlassBadgeTone
@@ -55,7 +58,10 @@ import ru.markkun.pixelfocus.ui.components.GlassButton
 import ru.markkun.pixelfocus.ui.components.GlassButtonVariant
 import ru.markkun.pixelfocus.ui.components.GlassCard
 import ru.markkun.pixelfocus.ui.components.GlassCircularTimer
+import ru.markkun.pixelfocus.ui.components.InsightBanner
+import ru.markkun.pixelfocus.ui.components.PhysiologicalSighDialog
 import ru.markkun.pixelfocus.ui.components.ProtocolSelectorSection
+import ru.markkun.pixelfocus.ui.components.QuietPauseDialog
 import ru.markkun.pixelfocus.ui.components.SessionNoteDialog
 import ru.markkun.pixelfocus.ui.theme.GlassFontFamily
 import ru.markkun.pixelfocus.ui.theme.LocalGlassColors
@@ -92,6 +98,15 @@ fun FocusScreen(
     var draftCustomCycle by remember { mutableStateOf(StudyCycles.DEFAULT_CUSTOM_CYCLE) }
     var draftCycleGoal by remember { mutableStateOf("") }
     var showFinishNoteDialog by remember { mutableStateOf(false) }
+    var recoveryModalMode by remember { mutableStateOf("none") }
+
+    val uiPrefs = remember(context) {
+        context.getSharedPreferences("pixelfocus_ui_prefs", Context.MODE_PRIVATE)
+    }
+    val todayKey = remember { java.time.LocalDate.now().toString() }
+    var dismissedInsightToken by remember(uiPrefs) {
+        mutableStateOf(uiPrefs.getString("dismissed_insight", null))
+    }
 
     val selectedMode = modes.find { it.id == selectedModeId } ?: modes.firstOrNull()
 
@@ -122,12 +137,35 @@ fun FocusScreen(
 
     val phase = StudyCycles.resolveSessionPhase(active)
     val isShieldActive = StudyCycles.isFocusShieldActive(active)
+    val topInsight = uiState.insights.firstOrNull()
+    val showTopInsight = topInsight != null && dismissedInsightToken != "${topInsight.id}|$todayKey"
+
+    LaunchedEffect(active?.id, phase) {
+        if (active == null || phase != "break") {
+            recoveryModalMode = "none"
+        }
+    }
 
     LazyColumn(
         modifier = Modifier.fillMaxSize(),
         contentPadding = PaddingValues(horizontal = 14.dp, vertical = 10.dp),
         verticalArrangement = Arrangement.spacedBy(12.dp),
     ) {
+        if (showTopInsight) {
+            val bannerInsight = topInsight!!
+            item(key = "insight_banner", contentType = "insight_banner") {
+                InsightBanner(
+                    insight = bannerInsight,
+                    onOpenStats = onGoToStats,
+                    onDismiss = {
+                        val token = "${bannerInsight.id}|$todayKey"
+                        uiPrefs.edit().putString("dismissed_insight", token).apply()
+                        dismissedInsightToken = token
+                    },
+                )
+            }
+        }
+
         item(key = "hero_timer", contentType = "hero_timer") {
             GlassCard(active = isShieldActive) {
                 Row(
@@ -205,6 +243,17 @@ fun FocusScreen(
                     onStartNextRound = onStartNextRound,
                     onOpenFinishDialog = { showFinishNoteDialog = true },
                     onCancelSession = onCancelSession,
+                )
+            }
+        }
+
+        if (active != null && phase == "break") {
+            item(key = "break_recovery", contentType = "break_recovery") {
+                BreakRecoverySection(
+                    customBreakIdeas = uiState.syncState.settings.customBreakIdeas,
+                    onOpenQuietPause = { recoveryModalMode = "quiet" },
+                    onOpenBreathing = { recoveryModalMode = "breathing" },
+                    onOpenEyeReset = { recoveryModalMode = "eyes" },
                 )
             }
         }
@@ -419,6 +468,21 @@ fun FocusScreen(
                 onFinishEarly(note, focusQuality)
             },
         )
+    }
+
+    if (active != null && phase == "break") {
+        when (recoveryModalMode) {
+            "quiet" -> QuietPauseDialog(
+                activeSession = active,
+                onDismiss = { recoveryModalMode = "none" },
+            )
+            "breathing" -> PhysiologicalSighDialog(
+                onDismiss = { recoveryModalMode = "none" },
+            )
+            "eyes" -> EyeReset2020Dialog(
+                onDismiss = { recoveryModalMode = "none" },
+            )
+        }
     }
 }
 

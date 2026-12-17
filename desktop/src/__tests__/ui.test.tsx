@@ -28,12 +28,14 @@ function createMockSnapshot(): AppSnapshot {
         themeId: 'new-year' as const,
         colorScheme: 'light' as const,
         dailyGoalMinutes: 120,
+        dailyFatigueMinutes: 360,
         ambientSound: 'off' as const,
         ambientVolume: 0.35,
         antiDistractionEnabled: true,
         snoozeMinutes: 5,
         minimizeOnReturn: true,
         distractionRules: [],
+        customBreakIdeas: [],
         updatedAt: '2026-12-14T10:00:00.000Z',
       },
       updatedAt: '2026-12-14T10:00:00.000Z',
@@ -110,7 +112,7 @@ describe('PixelFocus Desktop Pure Glassmorphism UI', () => {
     expect(screen.getByRole('button', { name: 'Пауза' })).toBeTruthy();
   });
 
-  it('switches to StatsView and renders AI export card, productivity KPIs and 12 achievements', async () => {
+  it('switches to StatsView and renders AI export card, algorithmic insights, KPIs and 12 achievements', async () => {
     const writeTextMock = vi.fn().mockResolvedValue(undefined);
     Object.defineProperty(navigator, 'clipboard', {
       value: { writeText: writeTextMock },
@@ -122,6 +124,7 @@ describe('PixelFocus Desktop Pure Glassmorphism UI', () => {
 
     fireEvent.click(screen.getByRole('button', { name: 'Статистика' }));
     expect(screen.getByText('Экспорт для анализа в ИИ')).toBeTruthy();
+    expect(screen.getByText('Анализ и рекомендации')).toBeTruthy();
     fireEvent.click(screen.getByRole('button', { name: 'Скопировать отчёт для ИИ' }));
     expect(writeTextMock).toHaveBeenCalledTimes(1);
     expect(await screen.findByText('Скопировано!')).toBeTruthy();
@@ -143,7 +146,7 @@ describe('PixelFocus Desktop Pure Glassmorphism UI', () => {
     expect(screen.getByText('История сессий')).toBeTruthy();
   });
 
-  it('switches to SettingsView, displays v0.8.0, signature theme accents, and custom sound button', () => {
+  it('switches to SettingsView, displays v0.9.0, recovery settings, signature theme accents, and custom sound button', () => {
     window.location.hash = '#/main';
     render(<App />);
 
@@ -157,8 +160,11 @@ describe('PixelFocus Desktop Pure Glassmorphism UI', () => {
     expect(document.documentElement.dataset.scheme).toBe('light');
 
     fireEvent.click(screen.getByRole('button', { name: 'Настройки' }));
-    expect(screen.getByText('v0.8.0')).toBeTruthy();
+    expect(screen.getByText('v0.9.0')).toBeTruthy();
     expect(screen.getByText('Оформление и палитра')).toBeTruthy();
+    expect(screen.getByText('Восстановление и порог усталости')).toBeTruthy();
+    expect(screen.getByLabelText('Порог усталости за день в минутах')).toBeTruthy();
+    expect(screen.getByLabelText('Новая идея для перерыва')).toBeTruthy();
     expect(screen.queryByText('Стиль интерфейса')).toBeNull();
     expect(screen.getByText('Статус наблюдателя:')).toBeTruthy();
     expect(screen.getByText('Ожидание фокуса')).toBeTruthy();
@@ -166,7 +172,7 @@ describe('PixelFocus Desktop Pure Glassmorphism UI', () => {
     expect(
       screen.getByText(/Режим разработки: автозапуск с Windows активируется автоматически/),
     ).toBeTruthy();
-    expect(screen.getByText(/Версия 0\.8\.0 \(2026-12-17\)/)).toBeTruthy();
+    expect(screen.getByText(/Версия 0\.9\.0 \(2026-12-17\)/)).toBeTruthy();
 
     fireEvent.click(screen.getByRole('button', { name: /Северное сияние/i }));
     expect(document.documentElement.dataset.theme).toBe('midnight-aurora');
@@ -341,5 +347,90 @@ describe('PixelFocus Desktop Pure Glassmorphism UI', () => {
     const minBrowserBtn = screen.getByRole('button', { name: 'Свернуть браузер' });
     fireEvent.click(minBrowserBtn);
     expect(resolveMock).toHaveBeenCalledWith('resisted', 'minimize');
+  });
+
+  it('shows break recovery ONLY during break phase, keeps Popover bloat-free, and renders single dismissible insight in FocusView', async () => {
+    const snap = createMockSnapshot();
+    const now = new Date();
+    const sStart = new Date(now.getTime() - 370 * 60_000).toISOString();
+    const sEnd = new Date(now.getTime() - 5 * 60_000).toISOString();
+    snap.state.sessions = [
+      {
+        id: 'overwork-1',
+        modeId: 'm1',
+        modeName: 'Матан',
+        modeIcon: 'book',
+        timerKind: 'timer',
+        targetDurationSec: 22200,
+        elapsedSec: 22200,
+        status: 'completed',
+        startedAt: sStart,
+        endedAt: sEnd,
+        resistedDistractions: 0,
+        snoozedDistractions: 0,
+        hadBrokenDistraction: false,
+      },
+    ];
+    snap.state.activeSession = {
+      ...snap.state.activeSession!,
+      phase: 'break',
+      phaseTargetSec: 300,
+      phaseStartedAt: now.toISOString(),
+      status: 'running',
+    };
+
+    window.pixelFocus = {
+      getSnapshot: vi.fn().mockResolvedValue(snap),
+      dispatchMutation: vi.fn().mockResolvedValue(snap),
+      updateLocalConfig: vi.fn(),
+      syncNow: vi.fn(),
+      windowAction: vi.fn(),
+      resolveDistraction: vi.fn(),
+      importCustomSound: vi.fn().mockResolvedValue({ sound: null, snapshot: snap }),
+      readCustomSound: vi.fn().mockResolvedValue(null),
+      deleteCustomSound: vi.fn().mockResolvedValue(snap),
+      renameCustomSound: vi.fn().mockResolvedValue(snap),
+      saveExportFile: vi.fn().mockResolvedValue({ saved: true }),
+      onSnapshotUpdated: () => () => undefined,
+      onDistractionAlert: () => () => undefined,
+    };
+
+    // 1. PopoverView during break: shows compact recovery strip, NEVER shows insight banners
+    window.location.hash = '#/popover';
+    render(<App />);
+    expect(await screen.findByRole('button', { name: 'Тихая пауза' })).toBeTruthy();
+    expect(screen.getByRole('button', { name: 'Дыхание' })).toBeTruthy();
+    expect(screen.queryByText('Порог усталости достигнут')).toBeNull();
+
+    // Tapping Дыхание replaces dial inline with breathing widget and Назад button
+    fireEvent.click(screen.getByRole('button', { name: 'Дыхание' }));
+    expect(screen.getByText(/Цикл 1 из 6/)).toBeTruthy();
+    fireEvent.click(screen.getByRole('button', { name: 'Назад' }));
+    expect(screen.getByRole('button', { name: 'Тихая пауза' })).toBeTruthy();
+
+    cleanup();
+
+    // 2. FocusView during break: shows single dismissible insight + BreakRecoveryPanel
+    window.location.hash = '#/main';
+    render(<App />);
+    expect(await screen.findByText(/Порог усталости достигнут/)).toBeTruthy();
+    expect(screen.getByText('Восстановление')).toBeTruthy();
+    expect(screen.getByRole('button', { name: 'Глаза 20-20-20' })).toBeTruthy();
+
+    fireEvent.click(screen.getByRole('button', { name: 'Скрыть подсказку' }));
+    expect(screen.queryByText(/Порог усталости достигнут/)).toBeNull();
+
+    // 3. FocusView during focus phase: BreakRecoveryPanel is NOT rendered
+    cleanup();
+    const focusSnap = createMockSnapshot();
+    focusSnap.state.activeSession = {
+      ...focusSnap.state.activeSession!,
+      phase: 'focus',
+      status: 'running',
+    };
+    window.pixelFocus.getSnapshot = vi.fn().mockResolvedValue(focusSnap);
+    render(<App />);
+    expect(await screen.findByText('Идёт фокус')).toBeTruthy();
+    expect(screen.queryByText('Восстановление')).toBeNull();
   });
 });

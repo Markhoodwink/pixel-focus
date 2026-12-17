@@ -344,5 +344,82 @@ class AmbientAudioPlayer(
             "wind" to "Ветер",
             "brown_noise" to "Шум",
         )
+
+        private val cueScope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
+
+        fun playBreathCue(phase: String) {
+            val freq = when (phase) {
+                "inhale1" -> 261.63
+                "inhale2" -> 329.63
+                else -> 220.0
+            }
+            val durationMs = if (phase == "exhale") 360 else 220
+            playStaticTone(frequencies = doubleArrayOf(freq), stepDelayMs = 0, durationMs = durationMs, gainScale = 0.14)
+        }
+
+        fun playEyeResetChime() {
+            playStaticTone(frequencies = doubleArrayOf(587.33, 880.0), stepDelayMs = 150, durationMs = 620, gainScale = 0.24)
+        }
+
+        private fun playStaticTone(
+            frequencies: DoubleArray,
+            stepDelayMs: Int,
+            durationMs: Int,
+            gainScale: Double,
+        ) {
+            cueScope.launch {
+                val sampleRate = SAMPLE_RATE
+                val totalSamples = (sampleRate * durationMs) / 1000
+                val pcm = ShortArray(totalSamples)
+                val attackSamples = (sampleRate * 14) / 1000
+
+                for (i in 0 until totalSamples) {
+                    var mixed = 0.0
+                    for (idx in frequencies.indices) {
+                        val startSample = (sampleRate * idx * stepDelayMs) / 1000
+                        if (i >= startSample) {
+                            val localIdx = i - startSample
+                            val t = localIdx.toDouble() / sampleRate
+                            val attack = if (localIdx < attackSamples) localIdx.toDouble() / attackSamples else 1.0
+                            val env = attack * exp(-t * 6.5)
+                            mixed += sin(2.0 * PI * frequencies[idx] * t) * env
+                        }
+                    }
+                    val scaled = (mixed * gainScale).coerceIn(-0.9, 0.9)
+                    pcm[i] = (scaled * Short.MAX_VALUE).toInt().toShort()
+                }
+
+                val track = runCatching {
+                    AudioTrack.Builder()
+                        .setAudioAttributes(
+                            AudioAttributes.Builder()
+                                .setUsage(AudioAttributes.USAGE_MEDIA)
+                                .setContentType(AudioAttributes.CONTENT_TYPE_SONIFICATION)
+                                .build(),
+                        )
+                        .setAudioFormat(
+                            AudioFormat.Builder()
+                                .setEncoding(AudioFormat.ENCODING_PCM_16BIT)
+                                .setSampleRate(sampleRate)
+                                .setChannelMask(AudioFormat.CHANNEL_OUT_MONO)
+                                .build(),
+                        )
+                        .setBufferSizeInBytes(pcm.size * 2)
+                        .setTransferMode(AudioTrack.MODE_STATIC)
+                        .build()
+                }.getOrNull() ?: return@launch
+
+                try {
+                    track.write(pcm, 0, pcm.size)
+                    track.play()
+                    delay(durationMs.toLong() + 120L)
+                } catch (_: Throwable) {
+                    // Ignore interruption
+                } finally {
+                    runCatching { track.stop() }
+                    runCatching { track.release() }
+                }
+            }
+        }
     }
 }

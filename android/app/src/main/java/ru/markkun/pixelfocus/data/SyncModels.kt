@@ -14,11 +14,16 @@ import kotlinx.serialization.json.buildJsonObject
 import kotlinx.serialization.json.encodeToJsonElement
 import kotlinx.serialization.json.put
 
-const val APP_VERSION = "0.8.0"
+const val APP_VERSION = "0.9.0"
 const val DEFAULT_SERVER_URL = "https://focus.mark-kun.ru"
 const val DEFAULT_DAILY_GOAL_MINUTES = 120
 const val MIN_DAILY_GOAL_MINUTES = 15
 const val MAX_DAILY_GOAL_MINUTES = 720
+const val DEFAULT_DAILY_FATIGUE_MINUTES = 360
+const val MIN_DAILY_FATIGUE_MINUTES = 180
+const val MAX_DAILY_FATIGUE_MINUTES = 720
+const val MAX_CUSTOM_BREAK_IDEAS = 10
+const val MAX_BREAK_IDEA_LENGTH = 80
 const val DEFAULT_AMBIENT_SOUND = "off"
 const val DEFAULT_AMBIENT_VOLUME = 0.35
 const val MAX_SESSION_NOTE_LENGTH = 200
@@ -147,12 +152,14 @@ data class SyncedSettings(
     val themeId: String = "new-year",
     val colorScheme: String = "light",
     val dailyGoalMinutes: Int = DEFAULT_DAILY_GOAL_MINUTES,
+    val dailyFatigueMinutes: Int = DEFAULT_DAILY_FATIGUE_MINUTES,
     val ambientSound: String = DEFAULT_AMBIENT_SOUND,
     val ambientVolume: Double = DEFAULT_AMBIENT_VOLUME,
     val antiDistractionEnabled: Boolean = true,
     val snoozeMinutes: Int = 5,
     val minimizeOnReturn: Boolean = true,
     val distractionRules: List<DistractionRule> = defaultDistractionRules(),
+    val customBreakIdeas: List<String> = emptyList(),
     val updatedAt: String = Instant.now().toString(),
 )
 
@@ -180,6 +187,44 @@ fun normalizeColorScheme(value: String?): String =
 
 fun normalizeDailyGoalMinutes(value: Int?): Int =
     (value ?: DEFAULT_DAILY_GOAL_MINUTES).coerceIn(MIN_DAILY_GOAL_MINUTES, MAX_DAILY_GOAL_MINUTES)
+
+fun normalizeDailyFatigueMinutes(value: Int?): Int =
+    (value ?: DEFAULT_DAILY_FATIGUE_MINUTES).coerceIn(MIN_DAILY_FATIGUE_MINUTES, MAX_DAILY_FATIGUE_MINUTES)
+
+val DEFAULT_BREAK_IDEAS: List<String> = listOf(
+    "Закрой глаза на 3–5 минут в тишине — мозг сейчас закрепляет выученное",
+    "Встань из-за стола и пройдись 2–3 минуты без телефона",
+    "Выпей стакан воды и разомни шею и плечи",
+    "Посмотри в окно на самую дальнюю точку, чтобы расслабить глаза",
+    "Сделай 4–5 циклов физиологического вздоха: двойной вдох носом, длинный выдох",
+)
+
+fun normalizeCustomBreakIdeas(raw: List<String>?): List<String> {
+    if (raw == null) return emptyList()
+    val seen = mutableSetOf<String>()
+    val result = mutableListOf<String>()
+    for (item in raw) {
+        val trimmed = item.trim().take(MAX_BREAK_IDEA_LENGTH).trim()
+        if (trimmed.isEmpty()) continue
+        val key = trimmed.lowercase()
+        if (!seen.add(key)) continue
+        result.add(trimmed)
+        if (result.size >= MAX_CUSTOM_BREAK_IDEAS) break
+    }
+    return result
+}
+
+fun getAllBreakIdeas(customBreakIdeas: List<String>? = null): List<String> {
+    val seen = mutableSetOf<String>()
+    val combined = mutableListOf<String>()
+    for (idea in normalizeCustomBreakIdeas(customBreakIdeas) + DEFAULT_BREAK_IDEAS) {
+        val key = idea.lowercase()
+        if (seen.add(key)) {
+            combined.add(idea)
+        }
+    }
+    return combined
+}
 
 fun normalizeAmbientSound(value: String?): String = when {
     value == null -> DEFAULT_AMBIENT_SOUND
@@ -213,12 +258,14 @@ fun normalizeSyncedSettings(raw: SyncedSettings?, fallbackUpdatedAt: String = In
         themeId = normalizeThemeId(raw.themeId),
         colorScheme = normalizeColorScheme(raw.colorScheme),
         dailyGoalMinutes = normalizeDailyGoalMinutes(raw.dailyGoalMinutes),
+        dailyFatigueMinutes = normalizeDailyFatigueMinutes(raw.dailyFatigueMinutes),
         ambientSound = normalizeAmbientSound(raw.ambientSound),
         ambientVolume = normalizeAmbientVolume(raw.ambientVolume),
         antiDistractionEnabled = raw.antiDistractionEnabled,
         snoozeMinutes = raw.snoozeMinutes.coerceIn(1, 60),
         minimizeOnReturn = raw.minimizeOnReturn,
         distractionRules = raw.distractionRules.ifEmpty { defaultDistractionRules() },
+        customBreakIdeas = normalizeCustomBreakIdeas(raw.customBreakIdeas),
         updatedAt = raw.updatedAt.ifBlank { fallbackUpdatedAt },
     )
 }
@@ -361,12 +408,14 @@ fun createInitialSyncState(nowIso: String = Instant.now().toString()): SyncState
         themeId = "new-year",
         colorScheme = "light",
         dailyGoalMinutes = DEFAULT_DAILY_GOAL_MINUTES,
+        dailyFatigueMinutes = DEFAULT_DAILY_FATIGUE_MINUTES,
         ambientSound = DEFAULT_AMBIENT_SOUND,
         ambientVolume = DEFAULT_AMBIENT_VOLUME,
         antiDistractionEnabled = true,
         snoozeMinutes = 5,
         minimizeOnReturn = true,
         distractionRules = defaultDistractionRules(),
+        customBreakIdeas = emptyList(),
         updatedAt = nowIso,
     ),
     updatedAt = nowIso,
@@ -712,12 +761,14 @@ object SyncMutationFactory {
         themeId: String? = null,
         colorScheme: String? = null,
         dailyGoalMinutes: Int? = null,
+        dailyFatigueMinutes: Int? = null,
         ambientSound: String? = null,
         ambientVolume: Double? = null,
         antiDistractionEnabled: Boolean? = null,
         snoozeMinutes: Int? = null,
         minimizeOnReturn: Boolean? = null,
         distractionRules: List<DistractionRule>? = null,
+        customBreakIdeas: List<String>? = null,
     ): SyncMutation = SyncMutation(
         id = id,
         timestamp = timestamp,
@@ -728,6 +779,7 @@ object SyncMutationFactory {
             if (themeId != null) put("themeId", themeId)
             if (colorScheme != null) put("colorScheme", colorScheme)
             if (dailyGoalMinutes != null) put("dailyGoalMinutes", dailyGoalMinutes)
+            if (dailyFatigueMinutes != null) put("dailyFatigueMinutes", dailyFatigueMinutes)
             if (ambientSound != null) put("ambientSound", ambientSound)
             if (ambientVolume != null) put("ambientVolume", ambientVolume)
             if (antiDistractionEnabled != null) put("antiDistractionEnabled", antiDistractionEnabled)
@@ -735,6 +787,9 @@ object SyncMutationFactory {
             if (minimizeOnReturn != null) put("minimizeOnReturn", minimizeOnReturn)
             if (distractionRules != null) {
                 put("distractionRules", AppJson.encodeToJsonElement(distractionRules))
+            }
+            if (customBreakIdeas != null) {
+                put("customBreakIdeas", AppJson.encodeToJsonElement(normalizeCustomBreakIdeas(customBreakIdeas)))
             }
         },
     )

@@ -69,6 +69,7 @@ import ru.markkun.pixelfocus.ui.components.GlassButtonVariant
 import ru.markkun.pixelfocus.ui.components.GlassCard
 import ru.markkun.pixelfocus.ui.components.GlassTextField
 import ru.markkun.pixelfocus.ui.components.GlassToggle
+import ru.markkun.pixelfocus.ui.components.RecoverySettingsCard
 import ru.markkun.pixelfocus.ui.theme.GlassFontFamily
 import ru.markkun.pixelfocus.ui.theme.LocalGlassColors
 import ru.markkun.pixelfocus.ui.theme.THEME_CATALOG
@@ -80,6 +81,8 @@ fun SettingsScreen(
     onSelectTheme: (String) -> Unit,
     onToggleColorScheme: () -> Unit,
     onSetDailyGoalMinutes: (Int) -> Unit,
+    onSetDailyFatigueMinutes: (Int) -> Unit,
+    onSetCustomBreakIdeas: (List<String>) -> Unit,
     onSelectAmbientSound: (String) -> Unit,
     onChangeAmbientVolume: (Double) -> Unit,
     onImportCustomSound: (Uri, (Result<CustomSoundTrack>) -> Unit) -> Unit,
@@ -375,6 +378,15 @@ fun SettingsScreen(
                     }
                 }
             }
+        }
+
+        item(key = "recovery_settings", contentType = "recovery_settings") {
+            RecoverySettingsCard(
+                dailyFatigueMinutes = settings.dailyFatigueMinutes,
+                customBreakIdeas = settings.customBreakIdeas,
+                onSetDailyFatigueMinutes = onSetDailyFatigueMinutes,
+                onSetCustomBreakIdeas = onSetCustomBreakIdeas,
+            )
         }
 
         item(key = "anti_distraction", contentType = "permissions_card") {
