@@ -9,7 +9,7 @@ function createMockBridge(
 ): PixelFocusBridge {
   const defaultUpdateState: AppUpdateState = {
     status: 'dev',
-    currentVersion: '1.0.0',
+    currentVersion: '1.0.1',
   };
   return {
     getSnapshot: vi.fn().mockResolvedValue(initial),
@@ -181,7 +181,7 @@ describe('PixelFocus Desktop Pure Glassmorphism UI', () => {
     expect(screen.getByText('История сессий')).toBeTruthy();
   });
 
-  it('switches to SettingsView, displays v1.0.0, recovery settings, signature theme accents, and custom sound button', () => {
+  it('switches to SettingsView, displays v1.0.1, recovery settings, signature theme accents, and custom sound button', () => {
     window.location.hash = '#/main';
     render(<App />);
 
@@ -195,7 +195,7 @@ describe('PixelFocus Desktop Pure Glassmorphism UI', () => {
     expect(document.documentElement.dataset.scheme).toBe('light');
 
     fireEvent.click(screen.getByRole('button', { name: 'Настройки' }));
-    expect(screen.getByText('v1.0.0')).toBeTruthy();
+    expect(screen.getByText('v1.0.1')).toBeTruthy();
     expect(screen.getByText('Оформление и палитра')).toBeTruthy();
     expect(screen.getByText('Восстановление и порог усталости')).toBeTruthy();
     expect(screen.getByLabelText('Порог усталости за день в минутах')).toBeTruthy();
@@ -207,7 +207,7 @@ describe('PixelFocus Desktop Pure Glassmorphism UI', () => {
     expect(
       screen.getByText(/Режим разработки: автозапуск с Windows активируется автоматически/),
     ).toBeTruthy();
-    expect(screen.getByText(/Версия 1\.0\.0 \(2026-12-17\)/)).toBeTruthy();
+    expect(screen.getByText(/Версия 1\.0\.1 \(2026-12-17\)/)).toBeTruthy();
 
     fireEvent.click(screen.getByRole('button', { name: /Северное сияние/i }));
     expect(document.documentElement.dataset.theme).toBe('midnight-aurora');
@@ -423,7 +423,7 @@ describe('PixelFocus Desktop Pure Glassmorphism UI', () => {
     const installMock = vi.fn().mockResolvedValue(undefined);
     const checkMock = vi.fn().mockResolvedValue({
       status: 'up-to-date',
-      currentVersion: '1.0.0',
+      currentVersion: '1.0.1',
     });
 
     const updateListeners = new Set<(st: AppUpdateState) => void>();
@@ -435,7 +435,7 @@ describe('PixelFocus Desktop Pure Glassmorphism UI', () => {
       checkForUpdates: checkMock,
       getUpdateState: vi.fn().mockResolvedValue({
         status: 'up-to-date',
-        currentVersion: '1.0.0',
+        currentVersion: '1.0.1',
       }),
       onUpdateStateChanged: (listener) => {
         updateListeners.add(listener);
@@ -465,7 +465,7 @@ describe('PixelFocus Desktop Pure Glassmorphism UI', () => {
     for (const listener of updateListeners) {
       listener({
         status: 'downloaded',
-        currentVersion: '1.0.0',
+        currentVersion: '1.0.1',
         latestVersion: '1.1.0',
         progressPercent: 100,
       });

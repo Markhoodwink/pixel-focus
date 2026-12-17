@@ -9,6 +9,8 @@ import android.graphics.PixelFormat
 import android.graphics.Typeface
 import android.graphics.drawable.GradientDrawable
 import android.os.Build
+import android.os.Handler
+import android.os.Looper
 import android.provider.Settings
 import android.util.TypedValue
 import android.view.Gravity
@@ -29,10 +31,18 @@ import ru.markkun.pixelfocus.ui.theme.resolveGlassColors
  */
 class DistractionOverlayController(private val context: Context) {
 
+    private val mainHandler = Handler(Looper.getMainLooper())
     private val windowManager = context.getSystemService(Context.WINDOW_SERVICE) as WindowManager
     private var overlayView: View? = null
+    private var titleView: TextView? = null
+    private var subtitleView: TextView? = null
+    private var timerLabelView: TextView? = null
     private var timerView: TextView? = null
+    private var snoozeButtonView: TextView? = null
+    private var actionCallback: ((String) -> Unit)? = null
     private var activePkg: String? = null
+    private var wasAttached: Boolean = false
+    private var actionDispatched: Boolean = false
 
     fun isShowing(): Boolean = overlayView != null
 
@@ -45,11 +55,53 @@ class DistractionOverlayController(private val context: Context) {
         settings: SyncedSettings,
         onAction: (action: String) -> Unit,
     ) {
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.M && !Settings.canDrawOverlays(context)) {
-            return
+        runOnMain {
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.M && !Settings.canDrawOverlays(context)) {
+                return@runOnMain
+            }
+            val existing = overlayView
+            if (existing != null && (!wasAttached || existing.isAttachedToWindow)) {
+                updateInPlace(packageName, appLabel, session, settings, onAction)
+                return@runOnMain
+            }
+            if (existing != null) {
+                clearState()
+            }
+            createAndAttach(packageName, appLabel, session, settings, onAction)
         }
-        dismiss()
+    }
+
+    private fun updateInPlace(
+        packageName: String,
+        appLabel: String,
+        session: ActiveSession,
+        settings: SyncedSettings,
+        onAction: (action: String) -> Unit,
+    ) {
+        if (activePkg != packageName) {
+            actionDispatched = false
+        }
         activePkg = packageName
+        actionCallback = onAction
+
+        setTextIfChanged(titleView, formatTitle(session))
+        setTextIfChanged(subtitleView, formatSubtitle(appLabel))
+        setTextIfChanged(timerLabelView, formatTimerLabel(session))
+        setTextIfChanged(timerView, formatSessionTime(session))
+        setTextIfChanged(snoozeButtonView, formatSnoozeLabel(settings))
+    }
+
+    private fun createAndAttach(
+        packageName: String,
+        appLabel: String,
+        session: ActiveSession,
+        settings: SyncedSettings,
+        onAction: (action: String) -> Unit,
+    ) {
+        activePkg = packageName
+        actionCallback = onAction
+        wasAttached = false
+        actionDispatched = false
 
         val glass = resolveGlassColors(settings.themeId, settings.colorScheme)
         val isDark = settings.colorScheme != "light"
@@ -139,15 +191,16 @@ class DistractionOverlayController(private val context: Context) {
             },
         )
 
-        val titleView = TextView(context).apply {
-            text = "Идёт режим фокуса «${session.modeName}»"
+        val tTitleView = TextView(context).apply {
+            text = formatTitle(session)
             setTextColor(textColor)
             setTextSize(TypedValue.COMPLEX_UNIT_SP, 20f)
             typeface = Typeface.create(Typeface.SANS_SERIF, Typeface.BOLD)
             gravity = Gravity.CENTER
         }
+        titleView = tTitleView
         card.addView(
-            titleView,
+            tTitleView,
             LinearLayout.LayoutParams(
                 LinearLayout.LayoutParams.MATCH_PARENT,
                 LinearLayout.LayoutParams.WRAP_CONTENT,
@@ -156,15 +209,16 @@ class DistractionOverlayController(private val context: Context) {
             },
         )
 
-        val subtitleView = TextView(context).apply {
-            text = "Обнаружено отвлечение: $appLabel — вернитесь к задаче"
+        val tSubtitleView = TextView(context).apply {
+            text = formatSubtitle(appLabel)
             setTextColor(mutedColor)
             setTextSize(TypedValue.COMPLEX_UNIT_SP, 14f)
             typeface = Typeface.SANS_SERIF
             gravity = Gravity.CENTER
         }
+        subtitleView = tSubtitleView
         card.addView(
-            subtitleView,
+            tSubtitleView,
             LinearLayout.LayoutParams(
                 LinearLayout.LayoutParams.MATCH_PARENT,
                 LinearLayout.LayoutParams.WRAP_CONTENT,
@@ -184,15 +238,15 @@ class DistractionOverlayController(private val context: Context) {
                 setStroke(dp(1), glass.borderBottom.toArgb())
             }
         }
-        timerBox.addView(
-            TextView(context).apply {
-                text = if (session.timerKind == "stopwatch") "СЕКУНДОМЕР" else "ОСТАЛОСЬ ВРЕМЕНИ"
-                setTextColor(mutedColor)
-                setTextSize(TypedValue.COMPLEX_UNIT_SP, 10f)
-                typeface = Typeface.create(Typeface.SANS_SERIF, Typeface.BOLD)
-                letterSpacing = 0.08f
-            },
-        )
+        val tLabelView = TextView(context).apply {
+            text = formatTimerLabel(session)
+            setTextColor(mutedColor)
+            setTextSize(TypedValue.COMPLEX_UNIT_SP, 10f)
+            typeface = Typeface.create(Typeface.SANS_SERIF, Typeface.BOLD)
+            letterSpacing = 0.08f
+        }
+        timerLabelView = tLabelView
+        timerBox.addView(tLabelView)
         val tView = TextView(context).apply {
             text = formatSessionTime(session)
             setTextColor(textColor)
@@ -227,7 +281,7 @@ class DistractionOverlayController(private val context: Context) {
             fgColor = accentTextColor,
             borderColor = accentColor,
         ) {
-            onAction("resisted")
+            dispatchAction("resisted")
         }
         card.addView(
             returnBtn,
@@ -240,13 +294,14 @@ class DistractionOverlayController(private val context: Context) {
         )
 
         val snoozeBtn = createGlassButton(
-            label = "Ещё ${settings.snoozeMinutes} мин",
+            label = formatSnoozeLabel(settings),
             bgColor = withAlpha(warningColor, if (isDark) 0x24 else 0x18),
             fgColor = warningColor,
             borderColor = withAlpha(warningColor, 0x66),
         ) {
-            onAction("snoozed")
+            dispatchAction("snoozed")
         }
+        snoozeButtonView = snoozeBtn
         card.addView(
             snoozeBtn,
             LinearLayout.LayoutParams(
@@ -263,7 +318,7 @@ class DistractionOverlayController(private val context: Context) {
             fgColor = dangerColor,
             borderColor = withAlpha(dangerColor, 0x66),
         ) {
-            onAction("broken")
+            dispatchAction("broken")
         }
         card.addView(
             breakBtn,
@@ -285,6 +340,20 @@ class DistractionOverlayController(private val context: Context) {
         }
         root.addView(card, cardParams)
 
+        root.addOnAttachStateChangeListener(object : View.OnAttachStateChangeListener {
+            override fun onViewAttachedToWindow(v: View) {
+                if (overlayView === v) {
+                    wasAttached = true
+                }
+            }
+
+            override fun onViewDetachedFromWindow(v: View) {
+                if (overlayView === v) {
+                    clearState()
+                }
+            }
+        })
+
         val type = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
             WindowManager.LayoutParams.TYPE_APPLICATION_OVERLAY
         } else {
@@ -299,32 +368,87 @@ class DistractionOverlayController(private val context: Context) {
             WindowManager.LayoutParams.FLAG_LAYOUT_IN_SCREEN or
                 WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON,
             PixelFormat.TRANSLUCENT,
-        )
+        ).apply {
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) {
+                layoutInDisplayCutoutMode =
+                    WindowManager.LayoutParams.LAYOUT_IN_DISPLAY_CUTOUT_MODE_SHORT_EDGES
+            }
+        }
 
         runCatching {
             windowManager.addView(root, params)
             overlayView = root
         }.onFailure {
-            activePkg = null
-            timerView = null
+            clearState()
         }
     }
 
     fun updateTimer(session: ActiveSession) {
-        timerView?.text = formatSessionTime(session)
+        runOnMain {
+            if (overlayView == null) return@runOnMain
+            setTextIfChanged(timerLabelView, formatTimerLabel(session))
+            setTextIfChanged(timerView, formatSessionTime(session))
+        }
     }
 
     fun dismiss() {
-        val current = overlayView ?: return
-        runCatching {
-            windowManager.removeViewImmediate(current)
-        }.onFailure {
-            runCatching { windowManager.removeView(current) }
+        runOnMain {
+            val current = overlayView ?: return@runOnMain
+            clearState()
+            runCatching {
+                windowManager.removeViewImmediate(current)
+            }.onFailure {
+                runCatching { windowManager.removeView(current) }
+            }
         }
-        overlayView = null
-        timerView = null
-        activePkg = null
     }
+
+    private fun dispatchAction(action: String) {
+        if (actionDispatched) return
+        actionDispatched = true
+        actionCallback?.invoke(action)
+    }
+
+    private fun clearState() {
+        overlayView = null
+        titleView = null
+        subtitleView = null
+        timerLabelView = null
+        timerView = null
+        snoozeButtonView = null
+        actionCallback = null
+        activePkg = null
+        wasAttached = false
+        actionDispatched = false
+    }
+
+    private fun runOnMain(block: () -> Unit) {
+        if (Looper.myLooper() == Looper.getMainLooper()) {
+            block()
+        } else {
+            mainHandler.post(block)
+        }
+    }
+
+    private fun setTextIfChanged(view: TextView?, nextText: String) {
+        if (view != null && view.text?.toString() != nextText) {
+            view.text = nextText
+        }
+    }
+
+    private fun formatTitle(session: ActiveSession): String =
+        "Идёт режим фокуса «${session.modeName}»"
+
+    private fun formatSubtitle(appLabel: String): String =
+        "Обнаружено отвлечение: $appLabel — вернитесь к задаче"
+
+    private fun formatTimerLabel(session: ActiveSession): String {
+        val remaining = StateReducer.computePhaseRemainingSec(session)
+        return if (remaining == null) "СЕКУНДОМЕР" else "ОСТАЛОСЬ ВРЕМЕНИ"
+    }
+
+    private fun formatSnoozeLabel(settings: SyncedSettings): String =
+        "Ещё ${settings.snoozeMinutes} мин"
 
     private fun createGlassButton(
         label: String,
@@ -353,11 +477,8 @@ class DistractionOverlayController(private val context: Context) {
     }
 
     private fun formatSessionTime(session: ActiveSession): String {
-        val sec = if (session.timerKind == "stopwatch") {
-            StateReducer.computeActiveElapsedSec(session)
-        } else {
-            StateReducer.computeRemainingSec(session) ?: 0
-        }
+        val remaining = StateReducer.computePhaseRemainingSec(session)
+        val sec = remaining ?: StateReducer.computeActiveElapsedSec(session)
         return Formatters.formatClock(sec)
     }
 

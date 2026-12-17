@@ -26,8 +26,7 @@ class FocusMonitorService : Service() {
     private val handler = Handler(Looper.getMainLooper())
     private lateinit var overlayController: DistractionOverlayController
     private lateinit var ambientPlayer: AmbientAudioPlayer
-    private val snoozedUntilByPackage = mutableMapOf<String, Long>()
-    private var lastDetectedPackage: String? = null
+    private lateinit var shieldTracker: DistractionShieldTracker
     private var lastNotificationTickMs: Long = 0L
 
     private val pollRunnable = object : Runnable {
@@ -42,6 +41,7 @@ class FocusMonitorService : Service() {
         val repo = (application as PixelFocusApplication).repository
         ambientPlayer = AmbientAudioPlayer { soundId -> repo.resolveCustomSoundFile(soundId) }
         overlayController = DistractionOverlayController(this)
+        shieldTracker = DistractionShieldTracker(packageName)
         ensureChannel()
     }
 
@@ -68,6 +68,7 @@ class FocusMonitorService : Service() {
     override fun onDestroy() {
         handler.removeCallbacks(pollRunnable)
         ambientPlayer.stop()
+        shieldTracker.onForceDismiss()
         overlayController.dismiss()
         super.onDestroy()
     }
@@ -80,6 +81,7 @@ class FocusMonitorService : Service() {
         val active = state.activeSession
         if (active == null) {
             ambientPlayer.stop()
+            shieldTracker.onForceDismiss()
             overlayController.dismiss()
             stopSelf()
             return
@@ -99,6 +101,7 @@ class FocusMonitorService : Service() {
                 val remaining = StateReducer.computePhaseRemainingSec(active, nowMs)
                 if (remaining != null && remaining <= 0) {
                     repo.completeFocusPhase(nowMs = nowMs, startBreakImmediately = false)
+                    shieldTracker.onForceDismiss()
                     overlayController.dismiss()
                     ambientPlayer.playPhaseCompleteChime(isBreakEnd = false)
                     postPhaseNotification(
@@ -115,6 +118,7 @@ class FocusMonitorService : Service() {
                 val remaining = StateReducer.computePhaseRemainingSec(active, nowMs)
                 if (remaining != null && remaining <= 0) {
                     repo.completeBreakPhase(nowMs = nowMs)
+                    shieldTracker.onForceDismiss()
                     overlayController.dismiss()
                     ambientPlayer.playPhaseCompleteChime(isBreakEnd = true)
                     postPhaseNotification(
@@ -139,13 +143,10 @@ class FocusMonitorService : Service() {
             }
         }
 
-        if (!shieldActive || !state.settings.antiDistractionEnabled) {
-            overlayController.dismiss()
-            return
-        }
-
         val blocked = repo.localConfig.value.blockedPackages.toSet()
-        if (blocked.isEmpty()) {
+        val shieldEnabled = shieldActive && state.settings.antiDistractionEnabled
+        if (!shieldEnabled || blocked.isEmpty()) {
+            shieldTracker.onForceDismiss()
             overlayController.dismiss()
             return
         }
@@ -154,38 +155,40 @@ class FocusMonitorService : Service() {
             return
         }
 
-        val foregroundPkg = queryForegroundPackage(nowMs) ?: lastDetectedPackage
-        if (foregroundPkg != null) {
-            lastDetectedPackage = foregroundPkg
-        }
-
-        if (foregroundPkg == null) return
-
+        val isSelfActivityResumed = MainActivity.isActivityResumed
+        val polledPackage = queryForegroundPackage(nowMs, isSelfActivityResumed)
         val launchers = PermissionHelper.getDefaultLauncherPackages(this)
-        if (foregroundPkg == packageName || foregroundPkg == "com.android.systemui" || launchers.contains(foregroundPkg)) {
-            overlayController.dismiss()
-            return
-        }
 
-        if (!blocked.contains(foregroundPkg)) {
-            overlayController.dismiss()
-            return
-        }
+        when (
+            val decision = shieldTracker.evaluatePoll(
+                polledPackage = polledPackage,
+                nowMs = nowMs,
+                shieldEnabled = true,
+                blockedPackages = blocked,
+                launcherPackages = launchers,
+                isSelfActivityResumed = isSelfActivityResumed,
+            )
+        ) {
+            is ShieldDecision.ShowOrUpdate -> {
+                val targetPkg = decision.packageName
+                val appLabel = PermissionHelper.resolveAppLabel(this, targetPkg)
+                overlayController.show(
+                    packageName = targetPkg,
+                    appLabel = appLabel,
+                    session = active,
+                    settings = state.settings,
+                ) { action ->
+                    handleOverlayAction(targetPkg, appLabel, action, state.settings.snoozeMinutes)
+                }
+            }
 
-        val snoozedUntil = snoozedUntilByPackage[foregroundPkg] ?: 0L
-        if (snoozedUntil > nowMs) {
-            overlayController.dismiss()
-            return
-        }
+            ShieldDecision.Dismiss -> {
+                overlayController.dismiss()
+            }
 
-        val appLabel = PermissionHelper.resolveAppLabel(this, foregroundPkg)
-        overlayController.show(
-            packageName = foregroundPkg,
-            appLabel = appLabel,
-            session = active,
-            settings = state.settings,
-        ) { action ->
-            handleOverlayAction(foregroundPkg, appLabel, action, state.settings.snoozeMinutes)
+            ShieldDecision.KeepCurrent -> {
+                // Keep existing overlay state untouched to avoid flicker.
+            }
         }
     }
 
@@ -197,10 +200,17 @@ class FocusMonitorService : Service() {
     ) {
         val repo = (application as PixelFocusApplication).repository
         val nowMs = System.currentTimeMillis()
+        val accepted = shieldTracker.onExplicitAction(
+            packageName = pkg,
+            action = action,
+            nowMs = nowMs,
+            snoozeMinutes = snoozeMinutes,
+        )
+        overlayController.dismiss()
+        if (!accepted) return
+
         when (action) {
             "resisted" -> {
-                snoozedUntilByPackage[pkg] = nowMs + 4000L
-                overlayController.dismiss()
                 repo.logDistractionResolution(pkg, appLabel, "resisted", nowMs)
                 val homeIntent = Intent(Intent.ACTION_MAIN).apply {
                     addCategory(Intent.CATEGORY_HOME)
@@ -210,35 +220,40 @@ class FocusMonitorService : Service() {
             }
 
             "snoozed" -> {
-                snoozedUntilByPackage[pkg] = nowMs + maxOf(1, snoozeMinutes) * 60_000L
-                overlayController.dismiss()
                 repo.logDistractionResolution(pkg, appLabel, "snoozed", nowMs)
             }
 
             "broken" -> {
-                overlayController.dismiss()
                 repo.logDistractionResolution(pkg, appLabel, "broken", nowMs)
                 stopSelf()
             }
         }
     }
 
-    private fun queryForegroundPackage(nowMs: Long): String? {
+    private fun queryForegroundPackage(nowMs: Long, isSelfActivityResumed: Boolean): String? {
         val usm = getSystemService(Context.USAGE_STATS_SERVICE) as? UsageStatsManager ?: return null
-        val events = usm.queryEvents(nowMs - 8000L, nowMs)
+        val events = usm.queryEvents(nowMs - USAGE_LOOKBACK_MS, nowMs)
         val event = UsageEvents.Event()
-        var latestPkg: String? = null
-        var latestTs = 0L
+        val parsed = mutableListOf<ForegroundUsageEvent>()
         while (events.hasNextEvent()) {
             events.getNextEvent(event)
             val isResumed = event.eventType == UsageEvents.Event.ACTIVITY_RESUMED ||
                 (Build.VERSION.SDK_INT < Build.VERSION_CODES.Q && event.eventType == 1)
-            if (isResumed && event.timeStamp >= latestTs) {
-                latestTs = event.timeStamp
-                latestPkg = event.packageName
+            if (isResumed && !event.packageName.isNullOrBlank()) {
+                parsed.add(
+                    ForegroundUsageEvent(
+                        packageName = event.packageName,
+                        timestampMs = event.timeStamp,
+                        isResumed = true,
+                        className = event.className,
+                    ),
+                )
             }
         }
-        return latestPkg
+        return shieldTracker.selectLatestForegroundPackage(
+            events = parsed,
+            isSelfActivityResumed = isSelfActivityResumed,
+        )
     }
 
     private fun ensureChannel() {
@@ -335,5 +350,6 @@ class FocusMonitorService : Service() {
         private const val NOTIFICATION_ID = 1002
         private const val PHASE_NOTIFICATION_ID = 1003
         private const val POLL_INTERVAL_MS = 500L
+        private const val USAGE_LOOKBACK_MS = 30_000L
     }
 }

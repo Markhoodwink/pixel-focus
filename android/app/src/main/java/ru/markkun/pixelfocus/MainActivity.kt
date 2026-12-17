@@ -17,6 +17,16 @@ class MainActivity : ComponentActivity() {
         }
     }
 
+    override fun onResume() {
+        super.onResume()
+        isActivityResumed = true
+    }
+
+    override fun onPause() {
+        isActivityResumed = false
+        super.onPause()
+    }
+
     private fun requestHighRefreshRate() {
         runCatching {
             val activeDisplay = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
@@ -41,5 +51,11 @@ class MainActivity : ComponentActivity() {
                 window.attributes = attrs
             }
         }
+    }
+
+    companion object {
+        @Volatile
+        var isActivityResumed: Boolean = false
+            private set
     }
 }
