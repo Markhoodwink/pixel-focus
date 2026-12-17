@@ -5,6 +5,7 @@ import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
@@ -46,11 +47,37 @@ fun GlassCircularTimer(
     isPaused: Boolean,
     subtitle: String,
     modeLabel: String? = null,
+    phase: String = "focus",
+    roundBadge: String? = null,
+    cycleGoal: String? = null,
     modifier: Modifier = Modifier,
 ) {
     val g = LocalGlassColors.current
     val clamped = progress.coerceIn(0f, 1f)
+    val isBreakPhase = phase == "break"
+    val isAwaitingPhase = phase == "awaiting_break" || phase == "awaiting_next_focus"
+
+    val phasePrimaryColor = when {
+        isAwaitingPhase -> g.success
+        isBreakPhase -> g.secondary
+        else -> g.accent
+    }
+    val ringStartColor = when {
+        isAwaitingPhase -> g.success
+        isBreakPhase -> g.secondary
+        else -> g.ringStart
+    }
+    val ringEndColor = when {
+        isAwaitingPhase -> g.secondary
+        isBreakPhase -> g.success
+        else -> g.ringEnd
+    }
+
     val statusText = when {
+        phase == "awaiting_break" -> "Раунд завершён"
+        phase == "break" && isRunning -> "Перерыв"
+        phase == "break" && isPaused -> "Перерыв (пауза)"
+        phase == "awaiting_next_focus" -> "Перерыв завершён"
         isRunning -> "В потоке"
         isPaused -> "На паузе"
         else -> "Готов к фокусу"
@@ -75,7 +102,7 @@ fun GlassCircularTimer(
                         val outerHaloR = size.minDimension * 0.49f
                         val haloBrush = Brush.radialGradient(
                             colors = listOf(
-                                g.accent.copy(alpha = if (isRunning) 0.24f else 0.10f),
+                                phasePrimaryColor.copy(alpha = if (isRunning || isAwaitingPhase) 0.24f else 0.10f),
                                 Color.Transparent,
                             ),
                             center = center,
@@ -113,7 +140,7 @@ fun GlassCircularTimer(
                         val arcTopLeft = Offset(cx - ringRadius, cy - ringRadius)
                         val arcSize = Size(ringRadius * 2f, ringRadius * 2f)
                         val arcBrush = Brush.sweepGradient(
-                            colors = listOf(g.ringStart, g.ringEnd, g.ringStart),
+                            colors = listOf(ringStartColor, ringEndColor, ringStartColor),
                             center = center,
                         )
                         val tipGlowRadius = 10.dp.toPx()
@@ -158,7 +185,7 @@ fun GlassCircularTimer(
                                     useCenter = false,
                                     topLeft = arcTopLeft,
                                     size = arcSize,
-                                    alpha = if (isPaused) 0.65f else 1f,
+                                    alpha = if (isPaused && !isAwaitingPhase) 0.65f else 1f,
                                     style = arcStroke,
                                 )
                             }
@@ -170,7 +197,7 @@ fun GlassCircularTimer(
                                     cy + sin(tipRad).toFloat() * ringRadius,
                                 )
                                 drawCircle(
-                                    color = g.accent.copy(alpha = 0.45f),
+                                    color = phasePrimaryColor.copy(alpha = 0.45f),
                                     radius = tipGlowRadius,
                                     center = tipCenter,
                                 )
@@ -189,23 +216,48 @@ fun GlassCircularTimer(
                 horizontalAlignment = Alignment.CenterHorizontally,
                 verticalArrangement = Arrangement.spacedBy(4.dp),
             ) {
-                if (!modeLabel.isNullOrBlank()) {
-                    Box(
-                        modifier = Modifier
-                            .clip(RoundedCornerShape(999.dp))
-                            .background(g.insetBg)
-                            .border(1.dp, g.borderBottom, RoundedCornerShape(999.dp))
-                            .padding(horizontal = 10.dp, vertical = 2.dp),
+                if (!modeLabel.isNullOrBlank() || !roundBadge.isNullOrBlank()) {
+                    Row(
+                        horizontalArrangement = Arrangement.spacedBy(4.dp),
+                        verticalAlignment = Alignment.CenterVertically,
                     ) {
-                        Text(
-                            text = modeLabel,
-                            color = g.textMuted,
-                            fontFamily = GlassFontFamily,
-                            fontWeight = FontWeight.SemiBold,
-                            fontSize = 11.sp,
-                            maxLines = 1,
-                            overflow = TextOverflow.Ellipsis,
-                        )
+                        if (!modeLabel.isNullOrBlank()) {
+                            Box(
+                                modifier = Modifier
+                                    .clip(RoundedCornerShape(999.dp))
+                                    .background(g.insetBg)
+                                    .border(1.dp, g.borderBottom, RoundedCornerShape(999.dp))
+                                    .padding(horizontal = 8.dp, vertical = 2.dp),
+                            ) {
+                                Text(
+                                    text = modeLabel,
+                                    color = g.textMuted,
+                                    fontFamily = GlassFontFamily,
+                                    fontWeight = FontWeight.SemiBold,
+                                    fontSize = 10.sp,
+                                    maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis,
+                                )
+                            }
+                        }
+                        if (!roundBadge.isNullOrBlank()) {
+                            Box(
+                                modifier = Modifier
+                                    .clip(RoundedCornerShape(999.dp))
+                                    .background(phasePrimaryColor.copy(alpha = if (g.isDark) 0.22f else 0.14f))
+                                    .border(1.dp, phasePrimaryColor.copy(alpha = 0.42f), RoundedCornerShape(999.dp))
+                                    .padding(horizontal = 7.dp, vertical = 2.dp),
+                            ) {
+                                Text(
+                                    text = roundBadge,
+                                    color = if (g.isDark) g.text else phasePrimaryColor,
+                                    fontFamily = GlassFontFamily,
+                                    fontWeight = FontWeight.Bold,
+                                    fontSize = 10.sp,
+                                    maxLines = 1,
+                                )
+                            }
+                        }
                     }
                 }
 
@@ -223,7 +275,7 @@ fun GlassCircularTimer(
 
                 Text(
                     text = statusText,
-                    color = if (isRunning) g.accent else g.textMuted,
+                    color = if (isRunning || isAwaitingPhase) phasePrimaryColor else g.textMuted,
                     fontFamily = GlassFontFamily,
                     fontWeight = FontWeight.SemiBold,
                     fontSize = 12.sp,
@@ -238,6 +290,18 @@ fun GlassCircularTimer(
                 fontFamily = GlassFontFamily,
                 fontWeight = FontWeight.Medium,
                 fontSize = 13.sp,
+            )
+        }
+
+        if (!cycleGoal.isNullOrBlank()) {
+            Text(
+                text = "Цель: $cycleGoal",
+                color = g.text,
+                fontFamily = GlassFontFamily,
+                fontWeight = FontWeight.SemiBold,
+                fontSize = 12.sp,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
             )
         }
     }

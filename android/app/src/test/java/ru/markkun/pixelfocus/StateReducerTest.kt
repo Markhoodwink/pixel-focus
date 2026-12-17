@@ -239,4 +239,166 @@ class StateReducerTest {
         assertTrue(state.customSounds.isEmpty())
         assertEquals("off", state.settings.ambientSound)
     }
+
+    @Test
+    fun `handles manual study cycle phase transitions and +5 min extend without duplicate session`() {
+        var state = createInitialSyncState("2026-12-17T10:00:00Z")
+        val mode = FocusMode(
+            id = "m-cycle",
+            name = "Физика",
+            icon = "flask",
+            defaultTimerKind = "timer",
+            defaultDurationMinutes = 25,
+            defaultProtocol = "pomodoro_25_5",
+            order = 0,
+            createdAt = "2026-12-17T10:00:00Z",
+            updatedAt = "2026-12-17T10:00:00Z",
+        )
+        state = StateReducer.applyMutation(
+            state,
+            SyncMutationFactory.modeCreate("mc-1", "2026-12-17T10:00:01Z", "a1", mode),
+        ).first
+
+        val active = ActiveSession(
+            id = "cycle-1",
+            modeId = "m-cycle",
+            modeName = "Физика",
+            modeIcon = "flask",
+            timerKind = "timer",
+            targetDurationSec = 1500,
+            status = "running",
+            startedAt = "2026-12-17T10:01:00Z",
+            lastResumedAt = "2026-12-17T10:01:00Z",
+            accumulatedElapsedSec = 0,
+            resistedDistractions = 0,
+            snoozedDistractions = 0,
+            protocol = "pomodoro_25_5",
+            phase = "focus",
+            roundIndex = 1,
+            totalRounds = 4,
+            phaseTargetSec = 1500,
+            phaseStartedAt = "2026-12-17T10:01:00Z",
+            phaseAccumulatedSec = 0,
+            cycleGoal = "Глава 4",
+            completedFocusRounds = 0,
+        )
+        state = StateReducer.applyMutation(
+            state,
+            SyncMutationFactory.sessionStart("cs-1", "2026-12-17T10:01:00Z", "a1", active),
+        ).first
+
+        // Focus hits 00:00 -> awaiting_break (never auto-starts break)
+        state = StateReducer.applyMutation(
+            state,
+            SyncMutationFactory.sessionFocusComplete(
+                id = "cs-2",
+                timestamp = "2026-12-17T10:26:00Z",
+                clientId = "a1",
+                sessionId = "cycle-1",
+                endedAt = "2026-12-17T10:26:00Z",
+                elapsedSec = 1500,
+                startBreakImmediately = false,
+                breakDurationSec = 300,
+            ),
+        ).first
+        assertEquals("awaiting_break", state.activeSession?.phase)
+        assertEquals("paused", state.activeSession?.status)
+        assertEquals(1, state.activeSession?.completedFocusRounds)
+        assertEquals(1, state.sessions.size)
+        assertEquals(1500, state.sessions[0].elapsedSec)
+
+        // Extend focus +5 min from awaiting_break -> back to focus without duplicate session
+        state = StateReducer.applyMutation(
+            state,
+            SyncMutationFactory.sessionExtendFocus(
+                id = "cs-3",
+                timestamp = "2026-12-17T10:26:10Z",
+                clientId = "a1",
+                sessionId = "cycle-1",
+                extraSec = 300,
+                extendedAt = "2026-12-17T10:26:10Z",
+            ),
+        ).first
+        assertEquals("focus", state.activeSession?.phase)
+        assertEquals("running", state.activeSession?.status)
+        assertEquals(1800, state.activeSession?.targetDurationSec)
+
+        // Complete extended focus -> upserts existing record cycle-1 instead of creating duplicate
+        state = StateReducer.applyMutation(
+            state,
+            SyncMutationFactory.sessionFocusComplete(
+                id = "cs-4",
+                timestamp = "2026-12-17T10:31:10Z",
+                clientId = "a1",
+                sessionId = "cycle-1",
+                endedAt = "2026-12-17T10:31:10Z",
+                elapsedSec = 1800,
+                startBreakImmediately = false,
+                breakDurationSec = 300,
+            ),
+        ).first
+        assertEquals(1, state.sessions.size)
+        assertEquals("cycle-1", state.sessions[0].id)
+        assertEquals(1800, state.sessions[0].elapsedSec)
+        assertEquals(1, state.activeSession?.completedFocusRounds)
+
+        // Start break manually, pause/resume break, extend break, complete break
+        state = StateReducer.applyMutation(
+            state,
+            SyncMutationFactory.sessionStartBreak("cs-5", "2026-12-17T10:31:15Z", "a1", "cycle-1", "2026-12-17T10:31:15Z", 300),
+        ).first
+        assertEquals("break", state.activeSession?.phase)
+        assertEquals("running", state.activeSession?.status)
+
+        state = StateReducer.applyMutation(
+            state,
+            SyncMutationFactory.sessionPause("cs-6", "2026-12-17T10:32:15Z", "a1", "cycle-1", 60, "2026-12-17T10:32:15Z"),
+        ).first
+        assertEquals("paused", state.activeSession?.status)
+        assertEquals(60, state.activeSession?.phaseAccumulatedSec)
+        assertEquals(1800, state.activeSession?.accumulatedElapsedSec)
+
+        state = StateReducer.applyMutation(
+            state,
+            SyncMutationFactory.sessionResume("cs-7", "2026-12-17T10:32:30Z", "a1", "cycle-1", "2026-12-17T10:32:30Z"),
+        ).first
+        assertEquals("running", state.activeSession?.status)
+
+        state = StateReducer.applyMutation(
+            state,
+            SyncMutationFactory.sessionBreakComplete("cs-8", "2026-12-17T10:36:30Z", "a1", "cycle-1", "2026-12-17T10:36:30Z"),
+        ).first
+        assertEquals("awaiting_next_focus", state.activeSession?.phase)
+        assertEquals("paused", state.activeSession?.status)
+
+        // Start round 2 and finish early with note and focusQuality
+        state = StateReducer.applyMutation(
+            state,
+            SyncMutationFactory.sessionStartNextRound("cs-9", "2026-12-17T10:37:00Z", "a1", "cycle-1", "2026-12-17T10:37:00Z", "Задачи"),
+        ).first
+        assertEquals("focus", state.activeSession?.phase)
+        assertEquals(2, state.activeSession?.roundIndex)
+        assertEquals("Задачи", state.activeSession?.cycleGoal)
+
+        state = StateReducer.applyMutation(
+            state,
+            SyncMutationFactory.sessionFinish(
+                id = "cs-10",
+                timestamp = "2026-12-17T10:47:00Z",
+                clientId = "a1",
+                sessionId = "cycle-1",
+                endedAt = "2026-12-17T10:47:00Z",
+                elapsedSec = 600,
+                status = "completed_early",
+                note = "Успел половину",
+                focusQuality = 3,
+            ),
+        ).first
+        assertNull(state.activeSession)
+        assertEquals(2, state.sessions.size)
+        assertEquals("cycle-1-r2", state.sessions[0].id)
+        assertEquals(3, state.sessions[0].focusQuality)
+        assertEquals("Задачи", state.sessions[0].cycleGoal)
+        assertEquals("Успел половину", state.sessions[0].note)
+    }
 }

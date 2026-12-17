@@ -2,8 +2,8 @@ import path from 'node:path';
 import { BrowserWindow, screen, type Tray } from 'electron';
 import type { WindowBounds } from './distractionMatcher.js';
 
-export const POPOVER_WIDTH = 340;
-export const POPOVER_HEIGHT = 430;
+export const POPOVER_WIDTH = 368;
+export const POPOVER_HEIGHT = 520;
 export const POPOVER_IDLE_DESTROY_MS = 20_000;
 export const OVERLAY_MIN_WIDTH = 520;
 export const OVERLAY_MIN_HEIGHT = 340;
@@ -307,12 +307,16 @@ export class WindowManager {
     const display = screen.getDisplayNearestPoint(anchorPoint);
     const workArea = display.workArea;
     const margin = 8;
+    const targetHeight = Math.min(
+      540,
+      Math.min(POPOVER_HEIGHT, Math.max(380, workArea.height - 24)),
+    );
 
     let x = anchorPoint.x - Math.round(POPOVER_WIDTH / 2);
     let y =
       trayBounds.height > 0 && trayBounds.y > workArea.y + workArea.height / 2
-        ? trayBounds.y - POPOVER_HEIGHT - margin
-        : workArea.y + workArea.height - POPOVER_HEIGHT - margin;
+        ? trayBounds.y - targetHeight - margin
+        : workArea.y + workArea.height - targetHeight - margin;
 
     if (trayBounds.height > 0 && trayBounds.y < workArea.y + 80) {
       y = trayBounds.y + trayBounds.height + margin;
@@ -324,15 +328,17 @@ export class WindowManager {
     );
     y = Math.max(
       workArea.y + margin,
-      Math.min(y, workArea.y + workArea.height - POPOVER_HEIGHT - margin),
+      Math.min(y, workArea.y + workArea.height - targetHeight - margin),
     );
 
+    win.setResizable(true);
     win.setBounds({
       x: Math.round(x),
       y: Math.round(y),
       width: POPOVER_WIDTH,
-      height: POPOVER_HEIGHT,
+      height: targetHeight,
     });
+    win.setResizable(false);
   }
 
   showOverlay(target?: {

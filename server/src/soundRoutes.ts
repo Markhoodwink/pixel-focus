@@ -158,7 +158,7 @@ export function registerSoundRoutes(
     if (sizeBytes <= 0 || sizeBytes > MAX_CUSTOM_SOUND_BYTES) {
       res.status(400).json({
         ok: false,
-        error: 'Размер аудиофайла должен быть от 1 байта до 25 МБ.',
+        error: 'Размер аудиофайла должен быть от 1 байта до 60 МБ.',
       });
       return;
     }
@@ -256,7 +256,7 @@ export function registerSoundRoutes(
         void fs.promises.unlink(session.tempPath).catch(() => undefined);
         res.status(413).json({
           ok: false,
-          error: 'Превышен максимальный размер аудиофайла 25 МБ.',
+          error: 'Превышен максимальный размер аудиофайла 60 МБ.',
         });
         return;
       }

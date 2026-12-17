@@ -1,5 +1,9 @@
 import React from 'react';
-import { FocusMode } from '@pixel-focus/shared';
+import {
+  FocusMode,
+  formatProtocolShortLabel,
+  resolveProtocolFromMode,
+} from '@pixel-focus/shared';
 import { FocusIcon } from '../Icons';
 import { PixelButton, PixelCard } from '../PixelUI';
 
@@ -69,9 +73,7 @@ export const QuickModesCard: React.FC<QuickModesCardProps> = ({
                 <FocusIcon id={mode.icon} size={15} />
                 <span className="max-w-[140px] truncate">{mode.name}</span>
                 <span className="opacity-70 tabular-nums">
-                  {mode.defaultTimerKind === 'timer'
-                    ? `${mode.defaultDurationMinutes}м`
-                    : '∞'}
+                  {formatProtocolShortLabel(resolveProtocolFromMode(mode).protocol)}
                 </span>
               </button>
             );

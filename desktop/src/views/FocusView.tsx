@@ -1,12 +1,24 @@
 import React, { useEffect, useMemo, useState } from 'react';
 import {
   computeActiveElapsedSec,
+  computeBreakDurationSec,
   computeDailyGoalProgress,
+  computeFlowmodoroBreakMinutes,
   computeFocusStats,
-  computeRemainingSec,
+  computePhaseElapsedSec,
+  computePhaseRemainingSec,
+  CustomCycleConfig,
+  DEFAULT_CUSTOM_CYCLE,
+  formatProtocolShortLabel,
   getRecentSessions,
+  getStudyProtocolPreset,
   isCountableSession,
-  TimerKind,
+  isFocusShieldActive,
+  resolveCycleConfig,
+  resolveProtocolFromMode,
+  resolveSessionPhase,
+  resolveSessionProtocol,
+  StudyProtocolId,
   toLocalDateKey,
 } from '@pixel-focus/shared';
 import { ActivitySparklineCard } from '../components/bento/ActivitySparklineCard';
@@ -20,6 +32,7 @@ import { GlassCircularTimer } from '../components/GlassCircularTimer';
 import { FocusIcon } from '../components/Icons';
 import { ModeFormModal } from '../components/ModeFormModal';
 import { PixelBadge, PixelButton, PixelCard } from '../components/PixelUI';
+import { StudyProtocolPicker } from '../components/StudyProtocolPicker';
 import { usePixelFocus } from '../hooks/usePixelFocus';
 import { formatClock, formatDurationRu } from '../utils/formatters';
 
@@ -40,8 +53,9 @@ export const FocusView: React.FC<FocusViewProps> = ({
   const { activeSession, modes, sessions, distractionEvents, customSounds, settings } = snapshot.state;
 
   const [selectedModeId, setSelectedModeId] = useState<string>('');
-  const [timerKind, setTimerKind] = useState<TimerKind>('timer');
-  const [durationMinutes, setDurationMinutes] = useState<number>(25);
+  const [protocol, setProtocol] = useState<StudyProtocolId>('pomodoro_25_5');
+  const [customCycle, setCustomCycle] = useState<CustomCycleConfig>({ ...DEFAULT_CUSTOM_CYCLE });
+  const [cycleGoal, setCycleGoal] = useState<string>('');
   const [modalOpen, setModalOpen] = useState(false);
   const [finishNoteOpen, setFinishNoteOpen] = useState(false);
 
@@ -53,9 +67,10 @@ export const FocusView: React.FC<FocusViewProps> = ({
     const existing = modes.find((m) => m.id === selectedModeId);
     if (!existing) {
       const first = modes[0];
+      const resolved = resolveProtocolFromMode(first);
       setSelectedModeId(first.id);
-      setTimerKind(first.defaultTimerKind);
-      setDurationMinutes(first.defaultDurationMinutes);
+      setProtocol(resolved.protocol);
+      setCustomCycle(resolved.customCycle);
     }
   }, [modes, selectedModeId]);
 
@@ -98,22 +113,39 @@ export const FocusView: React.FC<FocusViewProps> = ({
     }
   }, [activeSession]);
 
+  const phase = resolveSessionPhase(activeSession);
+  const activeProtocol = activeSession ? resolveSessionProtocol(activeSession) : protocol;
   const activeElapsed = activeSession ? computeActiveElapsedSec(activeSession, nowMs) : 0;
-  const activeRemaining = activeSession ? computeRemainingSec(activeSession, nowMs) : null;
+  const phaseElapsed = activeSession ? computePhaseElapsedSec(activeSession, nowMs) : 0;
+  const phaseRemaining = activeSession ? computePhaseRemainingSec(activeSession, nowMs) : null;
+
+  const draftCfg = resolveCycleConfig(protocol, customCycle);
   const clockSec = activeSession
-    ? activeSession.timerKind === 'timer'
-      ? (activeRemaining ?? 0)
-      : activeElapsed
-    : timerKind === 'timer'
-      ? durationMinutes * 60
+    ? phase === 'focus'
+      ? phaseRemaining !== null
+        ? phaseRemaining
+        : activeElapsed
+      : (phaseRemaining ?? 0)
+    : draftCfg
+      ? draftCfg.focusMin * 60
       : 0;
 
   const timerProgress = activeSession
-    ? activeSession.timerKind === 'timer' && activeSession.targetDurationSec
-      ? Math.min(1, activeElapsed / Math.max(1, activeSession.targetDurationSec))
-      : dailyGoal.todayMinutes > 0
-        ? dailyGoal.todayGoalPercent / 100
-        : (activeElapsed % 60) / 60
+    ? phase === 'awaiting_break'
+      ? 1
+      : phase === 'awaiting_next_focus'
+        ? 0
+        : phase === 'break' && activeSession.phaseTargetSec
+          ? Math.min(1, phaseElapsed / Math.max(1, activeSession.phaseTargetSec))
+          : activeSession.timerKind === 'timer' && (activeSession.phaseTargetSec ?? activeSession.targetDurationSec)
+            ? Math.min(
+                1,
+                activeElapsed /
+                  Math.max(1, activeSession.phaseTargetSec ?? activeSession.targetDurationSec ?? 1),
+              )
+            : dailyGoal.todayMinutes > 0
+              ? dailyGoal.todayGoalPercent / 100
+              : (activeElapsed % 60) / 60
     : dailyGoal.todayMinutes > 0
       ? Math.max(0.05, dailyGoal.todayGoalPercent / 100)
       : 1;
@@ -121,27 +153,60 @@ export const FocusView: React.FC<FocusViewProps> = ({
   const handleChooseMode = (modeId: string) => {
     const mode = modes.find((m) => m.id === modeId);
     if (!mode) return;
+    const resolved = resolveProtocolFromMode(mode);
     setSelectedModeId(mode.id);
-    setTimerKind(mode.defaultTimerKind);
-    setDurationMinutes(mode.defaultDurationMinutes);
+    setProtocol(resolved.protocol);
+    setCustomCycle(resolved.customCycle);
   };
 
-  const timerSubtitle = activeSession
-    ? `Прошло: ${formatDurationRu(activeElapsed)} · Отбито отвлечений: ${activeSession.resistedDistractions}`
-    : timerKind === 'timer'
-      ? `Таймер на ${durationMinutes} мин`
-      : 'Свободный секундомер без ограничения';
+  const flowBreakMinutes = computeFlowmodoroBreakMinutes(activeElapsed);
+  const roundIndex = Math.max(1, activeSession?.roundIndex ?? 1);
+  const totalRounds = activeSession?.totalRounds;
+  const roundBadge = activeSession
+    ? activeProtocol === 'flowmodoro'
+      ? `Раунд ${roundIndex} · Поток ÷5`
+      : activeProtocol === 'stopwatch'
+        ? 'Секундомер'
+        : totalRounds
+          ? `Раунд ${roundIndex}/${totalRounds} · ${formatProtocolShortLabel(activeProtocol)}`
+          : `Раунд ${roundIndex} · ${formatProtocolShortLabel(activeProtocol)}`
+    : undefined;
 
-  const isFocusing = activeSession?.status === 'running';
+  const nextBreakInfo = activeSession
+    ? computeBreakDurationSec(
+        activeProtocol,
+        roundIndex,
+        activeElapsed,
+        activeSession.customCycle,
+      )
+    : null;
+  const awaitingBreakMins = activeSession
+    ? Math.max(1, Math.round((activeSession.phaseTargetSec ?? nextBreakInfo?.durationSec ?? 300) / 60))
+    : 5;
+
+  const timerSubtitle = activeSession
+    ? phase === 'awaiting_break'
+      ? `Раунд ${roundIndex} выполнен (${formatDurationRu(activeElapsed)}) · Перерыв ${awaitingBreakMins} мин готов`
+      : phase === 'break'
+        ? 'Свободный перерыв · щит анти-отвлечения на паузе'
+        : phase === 'awaiting_next_focus'
+          ? `Перерыв окончен · ждём старта раунда ${roundIndex + 1}`
+          : activeProtocol === 'flowmodoro'
+            ? `Прошло: ${formatDurationRu(activeElapsed)} · Отдых: ~${flowBreakMinutes} мин`
+            : `Прошло: ${formatDurationRu(activeElapsed)} · Отбито отвлечений: ${activeSession.resistedDistractions}`
+    : draftCfg
+      ? `${getStudyProtocolPreset(protocol).name} · ${draftCfg.focusMin} мин фокус`
+      : getStudyProtocolPreset(protocol).name;
+
+  const isShieldRunning = isFocusShieldActive(activeSession);
+  const isBreakRunning = Boolean(activeSession) && phase === 'break' && activeSession?.status === 'running';
   const isPaused = activeSession?.status === 'paused';
 
   return (
     <div className="flex flex-col gap-4">
-      {/* 12-column Clean Bento Grid */}
       <div className="grid grid-cols-1 items-start gap-4 min-[820px]:grid-cols-12">
-        {/* Left Hero Column (7 cols): Primary Luminous Timer */}
         <PixelCard
-          active={isFocusing}
+          active={isShieldRunning}
           className="flex flex-col overflow-hidden min-[820px]:col-span-7"
         >
           <div className="glass-card-header flex flex-wrap items-center justify-between gap-2 px-5 py-3">
@@ -165,12 +230,20 @@ export const FocusView: React.FC<FocusViewProps> = ({
               </div>
             )}
 
-            {activeSession ? (
-              <PixelBadge tone={isFocusing ? 'accent' : 'warning'}>
-                {isFocusing ? 'Идёт фокус' : 'На паузе'}
-              </PixelBadge>
-            ) : (
+            {!activeSession ? (
               <PixelBadge tone="neutral">Готов к старту</PixelBadge>
+            ) : phase === 'awaiting_break' ? (
+              <PixelBadge tone="success">Раунд завершён</PixelBadge>
+            ) : phase === 'break' ? (
+              <PixelBadge tone="success">
+                {activeSession.status === 'running' ? 'Свободный перерыв' : 'Пауза перерыва'}
+              </PixelBadge>
+            ) : phase === 'awaiting_next_focus' ? (
+              <PixelBadge tone="secondary">Перерыв окончен</PixelBadge>
+            ) : (
+              <PixelBadge tone={isShieldRunning ? 'accent' : 'warning'}>
+                {isShieldRunning ? 'Идёт фокус' : 'На паузе'}
+              </PixelBadge>
             )}
           </div>
 
@@ -178,8 +251,12 @@ export const FocusView: React.FC<FocusViewProps> = ({
             <GlassCircularTimer
               clockText={formatClock(clockSec)}
               progress={timerProgress}
-              isRunning={isFocusing}
-              isPaused={isPaused}
+              isRunning={isShieldRunning || isBreakRunning}
+              isPaused={Boolean(isPaused) && phase !== 'awaiting_break' && phase !== 'awaiting_next_focus'}
+              isCompleted={phase === 'awaiting_break'}
+              phase={phase}
+              roundBadge={roundBadge}
+              cycleGoal={activeSession?.cycleGoal}
               subtitle={timerSubtitle}
               modeLabel={activeSession?.modeName ?? selectedMode?.name}
               size="lg"
@@ -187,54 +264,14 @@ export const FocusView: React.FC<FocusViewProps> = ({
 
             {!activeSession ? (
               <div className="space-y-3">
-                <div className="flex flex-wrap items-center justify-between gap-2">
-                  <div className="pf-glass-segmented">
-                    <button
-                      type="button"
-                      onClick={() => setTimerKind('timer')}
-                      className={`pf-glass-segmented-btn ${
-                        timerKind === 'timer' ? 'pf-glass-segmented-btn-active' : ''
-                      }`}
-                    >
-                      Таймер
-                    </button>
-                    <button
-                      type="button"
-                      onClick={() => setTimerKind('stopwatch')}
-                      className={`pf-glass-segmented-btn ${
-                        timerKind === 'stopwatch' ? 'pf-glass-segmented-btn-active' : ''
-                      }`}
-                    >
-                      Секундомер
-                    </button>
-                  </div>
-
-                  {timerKind === 'timer' ? (
-                    <div className="flex flex-wrap items-center gap-1.5">
-                      {[25, 45, 60].map((preset) => (
-                        <PixelButton
-                          key={preset}
-                          size="xs"
-                          variant={durationMinutes === preset ? 'secondary' : 'neutral'}
-                          onClick={() => setDurationMinutes(preset)}
-                        >
-                          {preset}м
-                        </PixelButton>
-                      ))}
-                      <input
-                        type="number"
-                        min={1}
-                        max={480}
-                        aria-label="Своя длительность в минутах"
-                        value={durationMinutes}
-                        onChange={(e) =>
-                          setDurationMinutes(Math.max(1, Number(e.target.value) || 1))
-                        }
-                        className="glass-input w-14 px-2 py-1 text-center text-[13px] font-bold tabular-nums"
-                      />
-                    </div>
-                  ) : null}
-                </div>
+                <StudyProtocolPicker
+                  protocol={protocol}
+                  customCycle={customCycle}
+                  cycleGoal={cycleGoal}
+                  onChangeProtocol={setProtocol}
+                  onChangeCustomCycle={setCustomCycle}
+                  onChangeCycleGoal={setCycleGoal}
+                />
 
                 <PixelButton
                   variant="primary"
@@ -242,7 +279,7 @@ export const FocusView: React.FC<FocusViewProps> = ({
                   disabled={!selectedMode}
                   onClick={() => {
                     if (selectedMode) {
-                      void controller.startSession(selectedMode, timerKind, durationMinutes);
+                      void controller.startSession(selectedMode, protocol, customCycle, cycleGoal);
                     }
                   }}
                 >
@@ -252,20 +289,128 @@ export const FocusView: React.FC<FocusViewProps> = ({
             ) : finishNoteOpen ? (
               <SessionNotePrompt
                 onCancelPrompt={() => setFinishNoteOpen(false)}
-                onSave={(note) => {
+                onSave={(note, focusQuality) => {
                   setFinishNoteOpen(false);
                   void controller.finishSession(
                     activeSession.id,
                     activeElapsed,
-                    'completed_early',
+                    phase === 'focus' ? 'completed_early' : 'completed',
                     note,
+                    focusQuality,
                   );
                 }}
               />
+            ) : phase === 'awaiting_break' ? (
+              <div className="space-y-2.5">
+                <div
+                  className="rounded-xl border px-3 py-2 text-center text-[13px] font-medium"
+                  style={{
+                    backgroundColor: 'var(--pf-glass-inset-bg)',
+                    borderColor: 'var(--pf-glass-border)',
+                    color: 'var(--pf-text)',
+                  }}
+                >
+                  Отличная работа! Щит отвлечений на паузе — перерыв начнётся только по вашему клику.
+                </div>
+                <div className="grid grid-cols-1 gap-2 min-[460px]:grid-cols-3">
+                  <PixelButton
+                    variant="primary"
+                    onClick={() => void controller.startBreak(activeSession.id)}
+                  >
+                    Начать перерыв ({awaitingBreakMins} мин)
+                  </PixelButton>
+                  <PixelButton
+                    variant="secondary"
+                    onClick={() => void controller.extendFocus(activeSession.id, 300)}
+                  >
+                    Дожать +5 мин
+                  </PixelButton>
+                  <PixelButton
+                    variant="neutral"
+                    onClick={() => setFinishNoteOpen(true)}
+                  >
+                    Завершить цикл
+                  </PixelButton>
+                </div>
+              </div>
+            ) : phase === 'break' ? (
+              <div className="space-y-2.5">
+                <div className="grid grid-cols-1 gap-2 min-[460px]:grid-cols-3">
+                  {activeSession.status === 'running' ? (
+                    <PixelButton
+                      variant="secondary"
+                      onClick={() => void controller.pauseSession(activeSession.id, phaseElapsed)}
+                    >
+                      Пауза
+                    </PixelButton>
+                  ) : (
+                    <PixelButton
+                      variant="primary"
+                      onClick={() => void controller.resumeSession(activeSession.id)}
+                    >
+                      Продолжить
+                    </PixelButton>
+                  )}
+                  <PixelButton
+                    variant="neutral"
+                    onClick={() => void controller.extendBreak(activeSession.id, 300)}
+                  >
+                    +5 мин
+                  </PixelButton>
+                  <PixelButton
+                    variant="primary"
+                    onClick={() => void controller.startNextRound(activeSession.id)}
+                  >
+                    К раунду {roundIndex + 1}
+                  </PixelButton>
+                </div>
+                <div className="flex justify-center">
+                  <PixelButton
+                    size="xs"
+                    variant="neutral"
+                    onClick={() => setFinishNoteOpen(true)}
+                  >
+                    Завершить цикл и оценить фокус
+                  </PixelButton>
+                </div>
+              </div>
+            ) : phase === 'awaiting_next_focus' ? (
+              <div className="space-y-2.5">
+                <div
+                  className="rounded-xl border px-3 py-2 text-center text-[13px] font-medium"
+                  style={{
+                    backgroundColor: 'var(--pf-glass-inset-bg)',
+                    borderColor: 'var(--pf-glass-border)',
+                    color: 'var(--pf-text)',
+                  }}
+                >
+                  Перерыв окончен · ждём тебя. Щит включится сразу после старта раунда.
+                </div>
+                <div className="grid grid-cols-1 gap-2 min-[460px]:grid-cols-3">
+                  <PixelButton
+                    variant="primary"
+                    onClick={() => void controller.startNextRound(activeSession.id)}
+                  >
+                    Начать раунд {roundIndex + 1}
+                  </PixelButton>
+                  <PixelButton
+                    variant="secondary"
+                    onClick={() => void controller.extendBreak(activeSession.id, 300)}
+                  >
+                    Ещё +5 мин
+                  </PixelButton>
+                  <PixelButton
+                    variant="neutral"
+                    onClick={() => setFinishNoteOpen(true)}
+                  >
+                    Завершить цикл
+                  </PixelButton>
+                </div>
+              </div>
             ) : (
               <div className="space-y-2.5">
                 <div className="grid grid-cols-1 gap-2 min-[440px]:grid-cols-3">
-                  {isFocusing ? (
+                  {isShieldRunning ? (
                     <PixelButton
                       variant="secondary"
                       onClick={() => void controller.pauseSession(activeSession.id, activeElapsed)}
@@ -281,18 +426,32 @@ export const FocusView: React.FC<FocusViewProps> = ({
                     </PixelButton>
                   )}
 
-                  <PixelButton
-                    variant="neutral"
-                    disabled={activeElapsed < 60}
-                    title={
-                      activeElapsed < 60
-                        ? 'Досрочное завершение засчитывается от 1 минуты'
-                        : 'Засчитать прошедшее время и добавить заметку'
-                    }
-                    onClick={() => setFinishNoteOpen(true)}
-                  >
-                    Завершить
-                  </PixelButton>
+                  {activeProtocol === 'flowmodoro' ? (
+                    <PixelButton
+                      variant="primary"
+                      onClick={() =>
+                        void controller.completeFocusPhase(activeSession.id, activeElapsed, {
+                          startBreakImmediately: true,
+                          breakDurationSec: flowBreakMinutes * 60,
+                        })
+                      }
+                    >
+                      На перерыв ({flowBreakMinutes}м)
+                    </PixelButton>
+                  ) : (
+                    <PixelButton
+                      variant="neutral"
+                      disabled={activeElapsed < 60}
+                      title={
+                        activeElapsed < 60
+                          ? 'Досрочное завершение засчитывается от 1 минуты'
+                          : 'Засчитать прошедшее время и добавить заметку'
+                      }
+                      onClick={() => setFinishNoteOpen(true)}
+                    >
+                      Завершить
+                    </PixelButton>
+                  )}
 
                   <PixelButton
                     variant="danger"
@@ -301,7 +460,29 @@ export const FocusView: React.FC<FocusViewProps> = ({
                     Отменить
                   </PixelButton>
                 </div>
-                {activeElapsed < 60 ? (
+
+                <div className="flex flex-wrap items-center justify-center gap-2">
+                  {activeSession.timerKind === 'timer' ? (
+                    <PixelButton
+                      size="xs"
+                      variant="neutral"
+                      onClick={() => void controller.extendFocus(activeSession.id, 300)}
+                    >
+                      +5 мин к раунду
+                    </PixelButton>
+                  ) : null}
+                  {activeProtocol === 'flowmodoro' && activeElapsed >= 60 ? (
+                    <PixelButton
+                      size="xs"
+                      variant="neutral"
+                      onClick={() => setFinishNoteOpen(true)}
+                    >
+                      Завершить с оценкой
+                    </PixelButton>
+                  ) : null}
+                </div>
+
+                {activeElapsed < 60 && activeProtocol !== 'flowmodoro' ? (
                   <div className="text-center text-[12px]" style={{ color: 'var(--pf-text-muted)' }}>
                     Кнопка «Завершить» станет активна после 1 минуты фокуса.
                   </div>
@@ -322,7 +503,6 @@ export const FocusView: React.FC<FocusViewProps> = ({
           </div>
         </PixelCard>
 
-        {/* Right Productivity Column (5 cols) */}
         <div className="flex flex-col gap-4 min-[820px]:col-span-5">
           <QuickModesCard
             modes={modes}
@@ -347,14 +527,13 @@ export const FocusView: React.FC<FocusViewProps> = ({
         </div>
       </div>
 
-      {/* Bottom Compact 4-KPI Bento Strip */}
       <FocusKpiStrip
         stats={stats}
         dailyGoal={dailyGoal}
         todaySessionsCount={todaySessionsCount}
         antiDistractionEnabled={settings.antiDistractionEnabled}
-        isFocusing={isFocusing}
-        isPaused={isPaused}
+        isFocusing={isShieldRunning}
+        isPaused={Boolean(isPaused) && phase === 'focus'}
         syncStatus={snapshot.syncStatus}
       />
 
@@ -364,9 +543,10 @@ export const FocusView: React.FC<FocusViewProps> = ({
         onClose={() => setModalOpen(false)}
         onSave={async (data) => {
           const created = await controller.createMode(data);
+          const resolved = resolveProtocolFromMode(created);
           setSelectedModeId(created.id);
-          setTimerKind(created.defaultTimerKind);
-          setDurationMinutes(created.defaultDurationMinutes);
+          setProtocol(resolved.protocol);
+          setCustomCycle(resolved.customCycle);
         }}
       />
     </div>

@@ -21,6 +21,7 @@ import kotlinx.coroutines.launch
 import ru.markkun.pixelfocus.PixelFocusApplication
 import ru.markkun.pixelfocus.data.AchievementBadge
 import ru.markkun.pixelfocus.data.Achievements
+import ru.markkun.pixelfocus.data.CustomCycleConfig
 import ru.markkun.pixelfocus.data.CustomSoundTrack
 import ru.markkun.pixelfocus.data.DailyGoalProgress
 import ru.markkun.pixelfocus.data.FocusMode
@@ -30,6 +31,7 @@ import ru.markkun.pixelfocus.data.PublicSyncState
 import ru.markkun.pixelfocus.data.RecentSessionItem
 import ru.markkun.pixelfocus.data.StateReducer
 import ru.markkun.pixelfocus.data.StatsCalculator
+import ru.markkun.pixelfocus.data.StudyCycles
 import ru.markkun.pixelfocus.data.SyncStatusInfo
 import ru.markkun.pixelfocus.service.InstalledAppInfo
 import ru.markkun.pixelfocus.service.PermissionHelper
@@ -108,20 +110,41 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
             _installedApps.value = PermissionHelper.loadLaunchableApps(getApplication())
         }
 
-        // Only ticks when a countdown timer session is actively running; zero UI emission
+        // Fallback phase countdown watcher when service isn't running; zero UI emission
         viewModelScope.launch {
             repository.state
                 .map { it.activeSession }
                 .distinctUntilChanged()
                 .collectLatest { active ->
-                    if (active == null || active.status != "running" || active.timerKind != "timer") {
+                    if (active == null || active.status != "running") {
+                        return@collectLatest
+                    }
+                    val phase = StudyCycles.resolveSessionPhase(active)
+                    if (phase != "focus" && phase != "break") {
                         return@collectLatest
                     }
                     while (isActive) {
                         val now = System.currentTimeMillis()
-                        val remaining = StateReducer.computeRemainingSec(active, now)
+                        val remaining = StateReducer.computePhaseRemainingSec(active, now)
                         if (remaining != null && remaining <= 0) {
-                            repository.finishActiveSession("completed", now)
+                            // Give FocusMonitorService a window to handle chime + notification first
+                            delay(1200L)
+                            val latest = repository.state.value.activeSession
+                            if (latest != null &&
+                                latest.id == active.id &&
+                                latest.status == "running" &&
+                                StudyCycles.resolveSessionPhase(latest) == phase
+                            ) {
+                                val checkNow = System.currentTimeMillis()
+                                val latestRem = StateReducer.computePhaseRemainingSec(latest, checkNow)
+                                if (latestRem != null && latestRem <= 0) {
+                                    if (phase == "focus") {
+                                        repository.completeFocusPhase(checkNow, startBreakImmediately = false)
+                                    } else {
+                                        repository.completeBreakPhase(checkNow)
+                                    }
+                                }
+                            }
                             break
                         }
                         delay(500L)
@@ -130,23 +153,53 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
         }
     }
 
-    fun createMode(name: String, icon: String, timerKind: String, durationMinutes: Int): FocusMode =
-        repository.createMode(name, icon, timerKind, durationMinutes)
+    fun createMode(
+        name: String,
+        icon: String,
+        timerKind: String,
+        durationMinutes: Int,
+        defaultProtocol: String? = null,
+        customCycle: CustomCycleConfig? = null,
+    ): FocusMode = repository.createMode(name, icon, timerKind, durationMinutes, defaultProtocol, customCycle)
 
-    fun updateMode(id: String, name: String, icon: String, timerKind: String, durationMinutes: Int) =
-        repository.updateMode(id, name, icon, timerKind, durationMinutes)
+    fun updateMode(
+        id: String,
+        name: String,
+        icon: String,
+        timerKind: String,
+        durationMinutes: Int,
+        defaultProtocol: String? = null,
+        customCycle: CustomCycleConfig? = null,
+    ) = repository.updateMode(id, name, icon, timerKind, durationMinutes, defaultProtocol, customCycle)
 
     fun deleteMode(id: String) = repository.deleteMode(id)
 
-    fun startSession(mode: FocusMode, timerKind: String, durationMinutes: Int) =
-        repository.startSession(mode, timerKind, durationMinutes)
+    fun startSession(
+        mode: FocusMode,
+        timerKind: String,
+        durationMinutes: Int,
+        protocol: String? = null,
+        customCycle: CustomCycleConfig? = null,
+        cycleGoal: String? = null,
+    ) = repository.startSession(mode, timerKind, durationMinutes, protocol, customCycle, cycleGoal)
 
     fun pauseSession() = repository.pauseActiveSession(System.currentTimeMillis())
 
     fun resumeSession() = repository.resumeActiveSession()
 
-    fun finishSessionEarly(note: String? = null) =
-        repository.finishActiveSession("completed_early", System.currentTimeMillis(), note)
+    fun completeFocusPhase(startBreakImmediately: Boolean = false) =
+        repository.completeFocusPhase(System.currentTimeMillis(), startBreakImmediately)
+
+    fun extendFocus(extraSec: Int = 300) = repository.extendFocus(extraSec)
+
+    fun startBreak(breakDurationSec: Int? = null) = repository.startBreak(breakDurationSec)
+
+    fun extendBreak(extraSec: Int = 300) = repository.extendBreak(extraSec)
+
+    fun startNextRound(cycleGoal: String? = null) = repository.startNextRound(cycleGoal)
+
+    fun finishSessionEarly(note: String? = null, focusQuality: Int? = null) =
+        repository.finishActiveSession("completed_early", System.currentTimeMillis(), note, focusQuality)
 
     fun cancelSession() = repository.cancelActiveSession(System.currentTimeMillis())
 

@@ -38,12 +38,15 @@ import androidx.compose.ui.unit.sp
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.isActive
 import ru.markkun.pixelfocus.data.ActiveSession
+import ru.markkun.pixelfocus.data.CustomCycleConfig
 import ru.markkun.pixelfocus.data.CustomSoundTrack
 import ru.markkun.pixelfocus.data.DailyGoalProgress
 import ru.markkun.pixelfocus.data.FocusMode
 import ru.markkun.pixelfocus.data.Formatters
 import ru.markkun.pixelfocus.data.StateReducer
+import ru.markkun.pixelfocus.data.StudyCycles
 import ru.markkun.pixelfocus.ui.MainUiState
+import ru.markkun.pixelfocus.ui.components.ActiveCyclePhaseControls
 import ru.markkun.pixelfocus.ui.components.AmbientSoundBar
 import ru.markkun.pixelfocus.ui.components.FocusIcon
 import ru.markkun.pixelfocus.ui.components.GlassBadge
@@ -52,6 +55,7 @@ import ru.markkun.pixelfocus.ui.components.GlassButton
 import ru.markkun.pixelfocus.ui.components.GlassButtonVariant
 import ru.markkun.pixelfocus.ui.components.GlassCard
 import ru.markkun.pixelfocus.ui.components.GlassCircularTimer
+import ru.markkun.pixelfocus.ui.components.ProtocolSelectorSection
 import ru.markkun.pixelfocus.ui.components.SessionNoteDialog
 import ru.markkun.pixelfocus.ui.theme.GlassFontFamily
 import ru.markkun.pixelfocus.ui.theme.LocalGlassColors
@@ -60,10 +64,15 @@ import ru.markkun.pixelfocus.ui.theme.LocalGlassColors
 @Composable
 fun FocusScreen(
     uiState: MainUiState,
-    onStartSession: (FocusMode, String, Int) -> Unit,
+    onStartSession: (FocusMode, String, Int, String, CustomCycleConfig?, String?) -> Unit,
     onPauseSession: () -> Unit,
     onResumeSession: () -> Unit,
-    onFinishEarly: (note: String?) -> Unit,
+    onCompleteFocusPhase: (Boolean) -> Unit,
+    onExtendFocus: (Int) -> Unit,
+    onStartBreak: (Int?) -> Unit,
+    onExtendBreak: (Int) -> Unit,
+    onStartNextRound: (String?) -> Unit,
+    onFinishEarly: (note: String?, focusQuality: Int?) -> Unit,
     onCancelSession: () -> Unit,
     onOpenCreateMode: () -> Unit,
     onSelectAmbientSound: (String) -> Unit,
@@ -79,6 +88,9 @@ fun FocusScreen(
     var selectedModeId by remember { mutableStateOf<String?>(null) }
     var draftTimerKind by remember { mutableStateOf("timer") }
     var draftMinutes by remember { mutableIntStateOf(25) }
+    var draftProtocol by remember { mutableStateOf("pomodoro_25_5") }
+    var draftCustomCycle by remember { mutableStateOf(StudyCycles.DEFAULT_CUSTOM_CYCLE) }
+    var draftCycleGoal by remember { mutableStateOf("") }
     var showFinishNoteDialog by remember { mutableStateOf(false) }
 
     val selectedMode = modes.find { it.id == selectedModeId } ?: modes.firstOrNull()
@@ -86,8 +98,11 @@ fun FocusScreen(
     LaunchedEffect(selectedMode?.id) {
         if (selectedMode != null) {
             selectedModeId = selectedMode.id
-            draftTimerKind = selectedMode.defaultTimerKind
-            draftMinutes = selectedMode.defaultDurationMinutes
+            val resolved = StudyCycles.resolveProtocolFromMode(selectedMode)
+            draftProtocol = resolved.protocol
+            draftCustomCycle = resolved.customCycle
+            draftTimerKind = StudyCycles.getPreset(resolved.protocol).timerKind
+            draftMinutes = resolved.durationMinutes
         }
     }
 
@@ -105,7 +120,8 @@ fun FocusScreen(
         }
     }
 
-    val isRunning = active?.status == "running"
+    val phase = StudyCycles.resolveSessionPhase(active)
+    val isShieldActive = StudyCycles.isFocusShieldActive(active)
 
     LazyColumn(
         modifier = Modifier.fillMaxSize(),
@@ -113,7 +129,7 @@ fun FocusScreen(
         verticalArrangement = Arrangement.spacedBy(12.dp),
     ) {
         item(key = "hero_timer", contentType = "hero_timer") {
-            GlassCard(active = isRunning) {
+            GlassCard(active = isShieldActive) {
                 Row(
                     modifier = Modifier.fillMaxWidth(),
                     horizontalArrangement = Arrangement.SpaceBetween,
@@ -136,17 +152,18 @@ fun FocusScreen(
                             fontSize = 16.sp,
                         )
                     }
+                    val (badgeText, badgeTone) = when {
+                        active == null -> "Готов" to GlassBadgeTone.NEUTRAL
+                        phase == "awaiting_break" -> "Раунд завершён" to GlassBadgeTone.SUCCESS
+                        phase == "break" && active.status == "running" -> "Перерыв" to GlassBadgeTone.SECONDARY
+                        phase == "break" -> "Перерыв (пауза)" to GlassBadgeTone.WARNING
+                        phase == "awaiting_next_focus" -> "Перерыв окончен" to GlassBadgeTone.SUCCESS
+                        active.status == "running" -> "Идёт фокус" to GlassBadgeTone.ACCENT
+                        else -> "На паузе" to GlassBadgeTone.WARNING
+                    }
                     GlassBadge(
-                        text = when {
-                            isRunning -> "Идёт фокус"
-                            active?.status == "paused" -> "На паузе"
-                            else -> "Готов"
-                        },
-                        tone = when {
-                            isRunning -> GlassBadgeTone.ACCENT
-                            active?.status == "paused" -> GlassBadgeTone.WARNING
-                            else -> GlassBadgeTone.NEUTRAL
-                        },
+                        text = badgeText,
+                        tone = badgeTone,
                     )
                 }
 
@@ -156,13 +173,36 @@ fun FocusScreen(
                     active = active,
                     draftTimerKind = draftTimerKind,
                     draftMinutes = draftMinutes,
+                    draftProtocol = draftProtocol,
+                    draftCustomCycle = draftCustomCycle,
+                    draftCycleGoal = draftCycleGoal,
                     selectedMode = selectedMode,
                     dailyGoal = uiState.dailyGoal,
-                    onChangeDraftTimerKind = { draftTimerKind = it },
-                    onChangeDraftMinutes = { draftMinutes = it },
+                    onSelectProtocol = { nextProto ->
+                        draftProtocol = nextProto
+                        val preset = StudyCycles.getPreset(nextProto)
+                        draftTimerKind = preset.timerKind
+                        if (nextProto == "custom_cycle") {
+                            draftMinutes = draftCustomCycle.focusMin
+                        } else {
+                            preset.config?.let { draftMinutes = it.focusMin }
+                        }
+                    },
+                    onChangeCustomCycle = { nextCfg ->
+                        draftCustomCycle = nextCfg
+                        if (draftProtocol == "custom_cycle") {
+                            draftMinutes = nextCfg.focusMin
+                        }
+                    },
+                    onChangeCycleGoal = { draftCycleGoal = it },
                     onStartSession = onStartSession,
                     onPauseSession = onPauseSession,
                     onResumeSession = onResumeSession,
+                    onCompleteFocusPhase = onCompleteFocusPhase,
+                    onExtendFocus = onExtendFocus,
+                    onStartBreak = onStartBreak,
+                    onExtendBreak = onExtendBreak,
+                    onStartNextRound = onStartNextRound,
                     onOpenFinishDialog = { showFinishNoteDialog = true },
                     onCancelSession = onCancelSession,
                 )
@@ -228,6 +268,12 @@ fun FocusScreen(
                     ) {
                         for (mode in modes) {
                             val selected = selectedMode?.id == mode.id
+                            val modeProto = StudyCycles.resolveProtocolFromMode(mode)
+                            val protoTag = when (modeProto.protocol) {
+                                "stopwatch" -> "∞"
+                                "custom_cycle" -> "${modeProto.durationMinutes}м"
+                                else -> StudyCycles.formatProtocolShortLabel(modeProto.protocol)
+                            }
                             Row(
                                 modifier = Modifier
                                     .clip(chipShape)
@@ -247,7 +293,7 @@ fun FocusScreen(
                                     fontSize = 13.sp,
                                 )
                                 Text(
-                                    text = if (mode.defaultTimerKind == "timer") "${mode.defaultDurationMinutes}м" else "∞",
+                                    text = protoTag,
                                     color = g.textMuted,
                                     fontFamily = GlassFontFamily,
                                     fontSize = 12.sp,
@@ -368,9 +414,9 @@ fun FocusScreen(
     if (showFinishNoteDialog) {
         SessionNoteDialog(
             onDismiss = { showFinishNoteDialog = false },
-            onConfirm = { note ->
+            onConfirm = { note, focusQuality ->
                 showFinishNoteDialog = false
-                onFinishEarly(note)
+                onFinishEarly(note, focusQuality)
             },
         )
     }
@@ -385,57 +431,116 @@ private fun LiveSessionTimerDisplay(
     active: ActiveSession?,
     draftTimerKind: String,
     draftMinutes: Int,
+    draftProtocol: String,
+    draftCustomCycle: CustomCycleConfig,
+    draftCycleGoal: String,
     selectedMode: FocusMode?,
     dailyGoal: DailyGoalProgress,
-    onChangeDraftTimerKind: (String) -> Unit,
-    onChangeDraftMinutes: (Int) -> Unit,
-    onStartSession: (FocusMode, String, Int) -> Unit,
+    onSelectProtocol: (String) -> Unit,
+    onChangeCustomCycle: (CustomCycleConfig) -> Unit,
+    onChangeCycleGoal: (String) -> Unit,
+    onStartSession: (FocusMode, String, Int, String, CustomCycleConfig?, String?) -> Unit,
     onPauseSession: () -> Unit,
     onResumeSession: () -> Unit,
+    onCompleteFocusPhase: (Boolean) -> Unit,
+    onExtendFocus: (Int) -> Unit,
+    onStartBreak: (Int?) -> Unit,
+    onExtendBreak: (Int) -> Unit,
+    onStartNextRound: (String?) -> Unit,
     onOpenFinishDialog: () -> Unit,
     onCancelSession: () -> Unit,
 ) {
-    var elapsed by remember(active?.id, active?.status, active?.accumulatedElapsedSec, active?.lastResumedAt) {
+    var phaseElapsed by remember(
+        active?.id,
+        active?.status,
+        active?.phase,
+        active?.accumulatedElapsedSec,
+        active?.phaseAccumulatedSec,
+        active?.lastResumedAt,
+        active?.phaseStartedAt,
+    ) {
         mutableIntStateOf(
-            if (active != null) StateReducer.computeActiveElapsedSec(active) else 0,
+            if (active != null) StateReducer.computePhaseElapsedSec(active) else 0,
         )
     }
 
-    LaunchedEffect(active?.id, active?.status, active?.lastResumedAt) {
+    LaunchedEffect(
+        active?.id,
+        active?.status,
+        active?.phase,
+        active?.lastResumedAt,
+        active?.phaseStartedAt,
+    ) {
         if (active == null) {
-            elapsed = 0
+            phaseElapsed = 0
             return@LaunchedEffect
         }
-        elapsed = StateReducer.computeActiveElapsedSec(active)
-        if (active.status == "running") {
+        phaseElapsed = StateReducer.computePhaseElapsedSec(active)
+        val phase = StudyCycles.resolveSessionPhase(active)
+        if (active.status == "running" && (phase == "focus" || phase == "break")) {
             while (isActive) {
                 delay(1000L)
-                elapsed = StateReducer.computeActiveElapsedSec(active)
+                phaseElapsed = StateReducer.computePhaseElapsedSec(active)
             }
         }
     }
 
+    val phase = StudyCycles.resolveSessionPhase(active)
+    val activeProtocol = active?.let { StudyCycles.resolveSessionProtocol(it) } ?: draftProtocol
     val isRunning = active?.status == "running"
+
     val displaySec = when {
-        active != null && active.timerKind == "timer" && active.targetDurationSec != null ->
-            maxOf(0, active.targetDurationSec - elapsed)
-        active != null -> elapsed
-        draftTimerKind == "timer" -> draftMinutes * 60
-        else -> 0
+        active == null -> if (draftTimerKind == "timer") draftMinutes * 60 else 0
+        phase == "awaiting_break" -> active.phaseTargetSec ?: 300
+        phase == "awaiting_next_focus" -> 0
+        phase == "break" -> maxOf(0, (active.phaseTargetSec ?: 300) - phaseElapsed)
+        active.timerKind == "timer" && active.targetDurationSec != null ->
+            maxOf(0, (active.phaseTargetSec ?: active.targetDurationSec) - phaseElapsed)
+        else -> phaseElapsed
     }
+
     val ringProgress = when {
-        active != null && active.timerKind == "timer" && active.targetDurationSec != null ->
-            (elapsed.toFloat() / maxOf(1, active.targetDurationSec).toFloat()).coerceIn(0f, 1f)
-        active != null ->
-            if (dailyGoal.todayMinutes > 0) dailyGoal.todayGoalPercent / 100f else (elapsed % 60) / 60f
-        dailyGoal.todayMinutes > 0 ->
+        active == null -> if (dailyGoal.todayMinutes > 0) {
             (dailyGoal.todayGoalPercent / 100f).coerceAtLeast(0.05f)
-        else -> 1f
+        } else {
+            1f
+        }
+        phase == "awaiting_break" || phase == "awaiting_next_focus" -> 1f
+        phase == "break" -> {
+            val target = maxOf(1, active.phaseTargetSec ?: 300)
+            (phaseElapsed.toFloat() / target.toFloat()).coerceIn(0f, 1f)
+        }
+        active.timerKind == "timer" && (active.phaseTargetSec ?: active.targetDurationSec) != null -> {
+            val target = maxOf(1, active.phaseTargetSec ?: active.targetDurationSec ?: 1)
+            (phaseElapsed.toFloat() / target.toFloat()).coerceIn(0f, 1f)
+        }
+        else -> if (dailyGoal.todayMinutes > 0) dailyGoal.todayGoalPercent / 100f else (phaseElapsed % 60) / 60f
     }
+
     val timerSubtitle = when {
-        active != null -> "Прошло: ${Formatters.formatDurationRu(elapsed)} · Отбито: ${active.resistedDistractions}"
-        draftTimerKind == "timer" -> "Таймер на $draftMinutes мин"
-        else -> "Свободный секундомер"
+        active == null -> when (draftProtocol) {
+            "flowmodoro" -> "Flowmodoro · отдых 1/5 от времени фокуса"
+            "stopwatch" -> "Свободный секундомер"
+            else -> "Фокус $draftMinutes мин · ${StudyCycles.formatProtocolShortLabel(draftProtocol)}"
+        }
+        phase == "awaiting_break" ->
+            "Раунд завершён (${Formatters.formatDurationRu(active.accumulatedElapsedSec)}) · можно начать перерыв"
+        phase == "break" ->
+            "Перерыв · щит и звук временно на паузе"
+        phase == "awaiting_next_focus" ->
+            "Перерыв завершён · можно начинать следующий раунд"
+        else ->
+            "Прошло: ${Formatters.formatDurationRu(phaseElapsed)} · Отбито: ${active.resistedDistractions}"
+    }
+
+    val roundBadge = active?.let { sess ->
+        val r = maxOf(1, sess.roundIndex ?: 1)
+        if (activeProtocol == "stopwatch" && r == 1) {
+            StudyCycles.formatProtocolShortLabel(activeProtocol)
+        } else {
+            val total = sess.totalRounds?.let { "/$it" } ?: ""
+            "Раунд $r$total"
+        }
     }
 
     GlassCircularTimer(
@@ -445,99 +550,53 @@ private fun LiveSessionTimerDisplay(
         isPaused = active?.status == "paused",
         subtitle = timerSubtitle,
         modeLabel = active?.modeName ?: selectedMode?.name,
+        phase = phase,
+        roundBadge = roundBadge,
+        cycleGoal = active?.cycleGoal,
         modifier = Modifier.fillMaxWidth(),
     )
 
     Spacer(Modifier.height(12.dp))
 
     if (active != null) {
-        Row(
-            modifier = Modifier.fillMaxWidth(),
-            horizontalArrangement = Arrangement.spacedBy(8.dp),
-        ) {
-            GlassButton(
-                onClick = { if (isRunning) onPauseSession() else onResumeSession() },
-                variant = if (isRunning) GlassButtonVariant.SECONDARY else GlassButtonVariant.PRIMARY,
-                modifier = Modifier.weight(1f),
-            ) {
-                Text(
-                    text = if (isRunning) "Пауза" else "Продолжить",
-                    fontFamily = GlassFontFamily,
-                    fontWeight = FontWeight.Bold,
-                )
-            }
-            GlassButton(
-                onClick = onOpenFinishDialog,
-                enabled = elapsed >= 60,
-                variant = GlassButtonVariant.NEUTRAL,
-                modifier = Modifier.weight(1f),
-            ) {
-                Text("Завершить", fontFamily = GlassFontFamily, fontWeight = FontWeight.Bold)
-            }
-            GlassButton(
-                onClick = onCancelSession,
-                variant = GlassButtonVariant.DANGER,
-                modifier = Modifier.weight(0.9f),
-            ) {
-                Text("Сброс", fontFamily = GlassFontFamily, fontWeight = FontWeight.Bold)
-            }
-        }
+        ActiveCyclePhaseControls(
+            active = active,
+            elapsedSec = phaseElapsed,
+            onPauseSession = onPauseSession,
+            onResumeSession = onResumeSession,
+            onCompleteFocusPhase = onCompleteFocusPhase,
+            onExtendFocus = onExtendFocus,
+            onStartBreak = onStartBreak,
+            onExtendBreak = onExtendBreak,
+            onStartNextRound = onStartNextRound,
+            onOpenFinishDialog = onOpenFinishDialog,
+            onCancelSession = onCancelSession,
+        )
     } else {
-        Row(
-            modifier = Modifier.fillMaxWidth(),
-            horizontalArrangement = Arrangement.spacedBy(8.dp),
-        ) {
-            GlassButton(
-                onClick = { onChangeDraftTimerKind("timer") },
-                variant = if (draftTimerKind == "timer") GlassButtonVariant.SECONDARY else GlassButtonVariant.NEUTRAL,
-                modifier = Modifier.weight(1f),
-                minHeight = 40.dp,
-            ) {
-                Text("Таймер", fontFamily = GlassFontFamily, fontWeight = FontWeight.SemiBold, fontSize = 13.sp)
-            }
-            GlassButton(
-                onClick = { onChangeDraftTimerKind("stopwatch") },
-                variant = if (draftTimerKind == "stopwatch") GlassButtonVariant.SECONDARY else GlassButtonVariant.NEUTRAL,
-                modifier = Modifier.weight(1f),
-                minHeight = 40.dp,
-            ) {
-                Text("Секундомер", fontFamily = GlassFontFamily, fontWeight = FontWeight.SemiBold, fontSize = 13.sp)
-            }
-        }
-
-        if (draftTimerKind == "timer") {
-            Spacer(Modifier.height(8.dp))
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.spacedBy(6.dp),
-                verticalAlignment = Alignment.CenterVertically,
-            ) {
-                for (preset in listOf(25, 45, 60)) {
-                    GlassButton(
-                        onClick = { onChangeDraftMinutes(preset) },
-                        variant = if (draftMinutes == preset) GlassButtonVariant.SECONDARY else GlassButtonVariant.NEUTRAL,
-                        modifier = Modifier.weight(1f),
-                        minHeight = 36.dp,
-                    ) {
-                        Text("${preset}м", fontFamily = GlassFontFamily, fontWeight = FontWeight.Bold, fontSize = 13.sp)
-                    }
-                }
-                GlassButton(
-                    onClick = { onChangeDraftMinutes(minOf(480, draftMinutes + 5)) },
-                    variant = GlassButtonVariant.NEUTRAL,
-                    minHeight = 36.dp,
-                ) {
-                    Text("+5м", fontFamily = GlassFontFamily, fontWeight = FontWeight.Bold, fontSize = 13.sp)
-                }
-            }
-        }
+        ProtocolSelectorSection(
+            selectedProtocol = draftProtocol,
+            customCycle = draftCustomCycle,
+            cycleGoal = draftCycleGoal,
+            onSelectProtocol = onSelectProtocol,
+            onChangeCustomCycle = onChangeCustomCycle,
+            onChangeCycleGoal = onChangeCycleGoal,
+            showGoalInput = true,
+        )
 
         Spacer(Modifier.height(10.dp))
 
         GlassButton(
             onClick = {
                 if (selectedMode != null) {
-                    onStartSession(selectedMode, draftTimerKind, draftMinutes)
+                    val goalToStart = draftCycleGoal.trim().ifEmpty { null }
+                    onStartSession(
+                        selectedMode,
+                        draftTimerKind,
+                        draftMinutes,
+                        draftProtocol,
+                        if (draftProtocol == "custom_cycle") draftCustomCycle else null,
+                        goalToStart,
+                    )
                 }
             },
             enabled = selectedMode != null,

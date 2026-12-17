@@ -25,6 +25,7 @@ import java.time.ZoneId
 import java.time.format.DateTimeFormatter
 import ru.markkun.pixelfocus.data.Formatters
 import ru.markkun.pixelfocus.data.RecentSessionItem
+import ru.markkun.pixelfocus.data.StudyCycles
 import ru.markkun.pixelfocus.ui.theme.GlassFontFamily
 import ru.markkun.pixelfocus.ui.theme.LocalGlassColors
 
@@ -115,6 +116,12 @@ fun SessionJournalRow(
                     text = if (item.isClean) "Чисто" else "Срыв",
                     tone = if (item.isClean) GlassBadgeTone.SUCCESS else GlassBadgeTone.WARNING,
                 )
+                if (!item.protocol.isNullOrBlank()) {
+                    GlassBadge(
+                        text = StudyCycles.formatProtocolShortLabel(item.protocol),
+                        tone = GlassBadgeTone.SECONDARY,
+                    )
+                }
             }
             Text(
                 text = "${Formatters.formatShortDurationRu(item.elapsedSec)}${if (formattedTime.isNotEmpty()) " · $formattedTime" else ""}",
@@ -122,6 +129,18 @@ fun SessionJournalRow(
                 fontFamily = GlassFontFamily,
                 fontWeight = FontWeight.SemiBold,
                 fontSize = 11.sp,
+            )
+        }
+        if (item.focusQuality != null || !item.cycleGoal.isNullOrBlank()) {
+            val details = buildList {
+                item.focusQuality?.let { add("Фокус: ${StudyCycles.formatFocusQualityLabel(it)}") }
+                item.cycleGoal?.let { add("Цель: $it") }
+            }.joinToString(" · ")
+            Text(
+                text = details,
+                color = g.textMuted,
+                fontFamily = GlassFontFamily,
+                fontSize = 12.sp,
             )
         }
         if (!item.note.isNullOrBlank()) {

@@ -76,6 +76,9 @@ data class RecentSessionItem(
     val isClean: Boolean,
     val endedAt: String,
     val note: String? = null,
+    val protocol: String? = null,
+    val cycleGoal: String? = null,
+    val focusQuality: Int? = null,
 )
 
 object StatsCalculator {
@@ -337,6 +340,9 @@ object StatsCalculator {
                     isClean = !session.hadBrokenDistraction && session.status != "broken",
                     endedAt = session.endedAt.ifBlank { session.startedAt },
                     note = normalizeSessionNote(session.note),
+                    protocol = session.protocol,
+                    cycleGoal = normalizeCycleGoal(session.cycleGoal),
+                    focusQuality = normalizeFocusQuality(session.focusQuality),
                 )
             }
     }

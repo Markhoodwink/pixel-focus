@@ -5,6 +5,7 @@ import java.time.Instant
 import java.time.LocalDate
 import java.time.ZoneId
 import java.time.format.DateTimeFormatter
+import java.util.Locale
 import kotlin.math.roundToInt
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.encodeToString
@@ -57,6 +58,18 @@ data class ExportModeItem(
 )
 
 @Serializable
+data class ExportProtocolItem(
+    val protocol: String,
+    val label: String,
+    val totalSec: Int,
+    val totalMinutes: Int,
+    val sessionCount: Int,
+    val cleanPercent: Int,
+    val ratedCount: Int,
+    val avgFocusQuality: Double? = null,
+)
+
+@Serializable
 data class ExportTimeOfDayBucket(
     val id: String,
     val label: String,
@@ -96,6 +109,11 @@ data class ExportJournalSession(
     val resistedDistractions: Int,
     val snoozedDistractions: Int,
     val note: String? = null,
+    val protocol: String? = null,
+    val protocolLabel: String? = null,
+    val cycleGoal: String? = null,
+    val focusQuality: Int? = null,
+    val focusQualityLabel: String? = null,
 )
 
 @Serializable
@@ -106,6 +124,7 @@ data class AnalyticsExportSnapshot(
     val dateRange: ExportDateRange,
     val summary: ExportSummary,
     val byMode: List<ExportModeItem>,
+    val byProtocol: List<ExportProtocolItem>,
     val byTimeOfDay: List<ExportTimeOfDayBucket>,
     val byDayOfWeek: List<ExportDayOfWeekItem>,
     val topDistractions: List<ExportDistractionTarget>,
@@ -194,6 +213,16 @@ object StatsExporter {
         )
         val modeMap = mutableMapOf<String, ModeAcc>()
 
+        data class ProtocolAcc(
+            val protocol: String,
+            var totalSec: Int = 0,
+            var count: Int = 0,
+            var cleanCount: Int = 0,
+            var qualitySum: Int = 0,
+            var ratedCount: Int = 0,
+        )
+        val protocolMap = mutableMapOf<String, ProtocolAcc>()
+
         data class BucketAcc(
             val id: String,
             val label: String,
@@ -249,6 +278,22 @@ object StatsExporter {
                 arr[1] += 1
             }
 
+            val note = normalizeSessionNote(s.note)
+            val protocol = StudyCycles.inferLegacySessionProtocol(s)
+            val protocolLabel = StudyCycles.formatProtocolShortLabel(protocol)
+            val cycleGoal = normalizeCycleGoal(s.cycleGoal)
+            val focusQuality = normalizeFocusQuality(s.focusQuality)
+            val focusQualityLabel = focusQuality?.let { StudyCycles.formatFocusQualityLabel(it) }
+
+            val pAcc = protocolMap.getOrPut(protocol) { ProtocolAcc(protocol) }
+            pAcc.totalSec += sec
+            pAcc.count += 1
+            if (isClean) pAcc.cleanCount += 1
+            if (focusQuality != null) {
+                pAcc.qualitySum += focusQuality
+                pAcc.ratedCount += 1
+            }
+
             journal.add(
                 ExportJournalSession(
                     id = s.id,
@@ -260,7 +305,12 @@ object StatsExporter {
                     status = if (isClean) "clean" else "broken",
                     resistedDistractions = s.resistedDistractions,
                     snoozedDistractions = s.snoozedDistractions,
-                    note = normalizeSessionNote(s.note),
+                    note = note,
+                    protocol = protocol,
+                    protocolLabel = protocolLabel,
+                    cycleGoal = cycleGoal,
+                    focusQuality = focusQuality,
+                    focusQualityLabel = focusQualityLabel,
                 ),
             )
         }
@@ -329,6 +379,25 @@ object StatsExporter {
                 )
             }
 
+        val byProtocol = protocolMap.values
+            .sortedByDescending { it.totalSec }
+            .map { p ->
+                ExportProtocolItem(
+                    protocol = p.protocol,
+                    label = StudyCycles.formatProtocolShortLabel(p.protocol),
+                    totalSec = p.totalSec,
+                    totalMinutes = (p.totalSec / 60.0).roundToInt(),
+                    sessionCount = p.count,
+                    cleanPercent = if (p.count > 0) ((p.cleanCount.toDouble() / p.count) * 100.0).roundToInt() else 100,
+                    ratedCount = p.ratedCount,
+                    avgFocusQuality = if (p.ratedCount > 0) {
+                        ((p.qualitySum.toDouble() / p.ratedCount.toDouble()) * 10.0).roundToInt() / 10.0
+                    } else {
+                        null
+                    },
+                )
+            }
+
         val byTimeOfDay = buckets.values.map { b ->
             ExportTimeOfDayBucket(
                 id = b.id,
@@ -392,6 +461,7 @@ object StatsExporter {
                 brokenCount = brokenCount,
             ),
             byMode = byMode,
+            byProtocol = byProtocol,
             byTimeOfDay = byTimeOfDay,
             byDayOfWeek = byDayOfWeek,
             topDistractions = topDistractions,
@@ -428,7 +498,7 @@ object StatsExporter {
         }
 
         val lines = mutableListOf(
-            "> **Запрос для ИИ:** Проанализируй мою статистику учёбы и фокуса из PixelFocus за период «${snap.periodLabel}» ($rangeText), выяви пиковые часы продуктивности, главные источники отвлечений, динамику по предметам и дай 5 конкретных рекомендаций, как улучшить концентрацию.",
+            "> **Запрос для ИИ:** Проанализируй мою статистику учёбы и фокуса из PixelFocus за период «${snap.periodLabel}» ($rangeText), выяви пиковые часы продуктивности, эффективность учебных протоколов и качество концентрации, главные источники отвлечений, динамику по предметам и дай 5 конкретных рекомендаций, как улучшить фокус.",
             "",
             "# Отчёт PixelFocus (${snap.periodLabel})",
             "",
@@ -451,6 +521,23 @@ object StatsExporter {
             lines.add("| --- | ---: | ---: | ---: | ---: | ---: |")
             for (m in snap.byMode) {
                 lines.add("| ${escapeMdCell(m.modeName)} | ${Formatters.formatDurationRu(m.totalSec)} | ${m.percent}% | ${m.sessionCount} | ${m.avgSessionMinutes} мин | ${m.cleanPercent}% |")
+            }
+        }
+
+        lines.add("")
+        lines.add("## Эффективность по протоколам")
+        if (snap.byProtocol.isEmpty()) {
+            lines.add("_Нет данных по протоколам за выбранный период._")
+        } else {
+            lines.add("| Протокол | Время | Сессий | Чистых | Ср. качество (1–3) |")
+            lines.add("| --- | ---: | ---: | ---: | ---: |")
+            for (p in snap.byProtocol) {
+                val qualText = if (p.avgFocusQuality != null) {
+                    String.format(Locale.US, "%.1f (%d)", p.avgFocusQuality, p.ratedCount)
+                } else {
+                    "—"
+                }
+                lines.add("| ${escapeMdCell(p.label)} | ${Formatters.formatDurationRu(p.totalSec)} | ${p.sessionCount} | ${p.cleanPercent}% | $qualText |")
             }
         }
 
@@ -487,12 +574,17 @@ object StatsExporter {
         if (snap.sessions.isEmpty()) {
             lines.add("_Журнал за выбранный период пуст._")
         } else {
-            lines.add("| Дата | Время | Режим | Длительность | Статус | Заметка |")
-            lines.add("| --- | --- | --- | ---: | --- | --- |")
+            lines.add("| Дата | Время | Режим | Протокол | Длительность | Статус | Качество | Цель / Заметка |")
+            lines.add("| --- | --- | --- | --- | ---: | --- | --- | --- |")
             for (sess in snap.sessions) {
                 val statusRu = if (sess.status == "clean") "Чисто" else "Срыв"
-                val noteText = sess.note?.let { escapeMdCell(it) } ?: "—"
-                lines.add("| ${sess.date} | ${sess.time} | ${escapeMdCell(sess.modeName)} | ${sess.durationMinutes} мин | $statusRu | $noteText |")
+                val protoText = sess.protocolLabel?.let { escapeMdCell(it) } ?: "—"
+                val qualText = sess.focusQualityLabel?.let { escapeMdCell(it) } ?: "—"
+                val parts = mutableListOf<String>()
+                sess.cycleGoal?.let { parts.add("Цель: ${escapeMdCell(it)}") }
+                sess.note?.let { parts.add(escapeMdCell(it)) }
+                val detailText = if (parts.isNotEmpty()) parts.joinToString(" · ") else "—"
+                lines.add("| ${sess.date} | ${sess.time} | ${escapeMdCell(sess.modeName)} | $protoText | ${sess.durationMinutes} мин | $statusRu | $qualText | $detailText |")
             }
         }
 

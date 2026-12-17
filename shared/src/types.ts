@@ -1,4 +1,4 @@
-export const APP_VERSION = '0.7.0';
+export const APP_VERSION = '0.8.0';
 
 export type ThemeId = 'new-year' | 'tropical-forest' | 'midnight-aurora';
 export type ColorScheme = 'light' | 'dark';
@@ -31,12 +31,37 @@ export type FocusIconId =
 
 export type TimerKind = 'timer' | 'stopwatch';
 
+export type StudyProtocolId =
+  | 'pomodoro_25_5'
+  | 'deep_50_10'
+  | 'ultradian_90_20'
+  | 'flowmodoro'
+  | 'custom_cycle'
+  | 'stopwatch';
+
+export type SessionPhase =
+  | 'focus'
+  | 'awaiting_break'
+  | 'break'
+  | 'awaiting_next_focus';
+
+export type FocusQuality = 1 | 2 | 3;
+
+export interface CustomCycleConfig {
+  focusMin: number;
+  shortBreakMin: number;
+  longBreakMin: number;
+  roundsBeforeLongBreak: number;
+}
+
 export interface FocusMode {
   id: string;
   name: string;
   icon: FocusIconId;
   defaultTimerKind: TimerKind;
   defaultDurationMinutes: number;
+  defaultProtocol?: StudyProtocolId;
+  customCycle?: CustomCycleConfig;
   order: number;
   createdAt: string;
   updatedAt: string;
@@ -57,6 +82,16 @@ export interface ActiveSession {
   accumulatedElapsedSec: number;
   resistedDistractions: number;
   snoozedDistractions: number;
+  protocol?: StudyProtocolId;
+  customCycle?: CustomCycleConfig;
+  phase?: SessionPhase;
+  roundIndex?: number;
+  totalRounds?: number;
+  phaseTargetSec?: number | null;
+  phaseStartedAt?: string | null;
+  phaseAccumulatedSec?: number;
+  cycleGoal?: string;
+  completedFocusRounds?: number;
 }
 
 export type CompletedSessionStatus =
@@ -80,6 +115,9 @@ export interface FocusSession {
   snoozedDistractions: number;
   hadBrokenDistraction: boolean;
   note?: string;
+  protocol?: StudyProtocolId;
+  cycleGoal?: string;
+  focusQuality?: FocusQuality;
 }
 
 export type DistractionMatchTarget = 'process' | 'title' | 'both';
@@ -160,6 +198,8 @@ export type SyncMutation =
         icon: FocusIconId;
         defaultTimerKind: TimerKind;
         defaultDurationMinutes: number;
+        defaultProtocol?: StudyProtocolId;
+        customCycle?: CustomCycleConfig;
       };
     }
   | {
@@ -209,6 +249,76 @@ export type SyncMutation =
         status: 'completed' | 'completed_early' | 'broken';
         hadBrokenDistraction?: boolean;
         note?: string;
+        focusQuality?: FocusQuality;
+      };
+    }
+  | {
+      id: string;
+      timestamp: string;
+      clientId: string;
+      type: 'session:focusComplete';
+      payload: {
+        sessionId: string;
+        endedAt: string;
+        elapsedSec: number;
+        startBreakImmediately?: boolean;
+        breakDurationSec?: number;
+        note?: string;
+        focusQuality?: FocusQuality;
+      };
+    }
+  | {
+      id: string;
+      timestamp: string;
+      clientId: string;
+      type: 'session:extendFocus';
+      payload: {
+        sessionId: string;
+        extraSec?: number;
+        extendedAt: string;
+      };
+    }
+  | {
+      id: string;
+      timestamp: string;
+      clientId: string;
+      type: 'session:startBreak';
+      payload: {
+        sessionId: string;
+        startedAt: string;
+        breakDurationSec?: number;
+      };
+    }
+  | {
+      id: string;
+      timestamp: string;
+      clientId: string;
+      type: 'session:breakComplete';
+      payload: {
+        sessionId: string;
+        endedAt: string;
+      };
+    }
+  | {
+      id: string;
+      timestamp: string;
+      clientId: string;
+      type: 'session:extendBreak';
+      payload: {
+        sessionId: string;
+        extraSec?: number;
+        extendedAt: string;
+      };
+    }
+  | {
+      id: string;
+      timestamp: string;
+      clientId: string;
+      type: 'session:startNextRound';
+      payload: {
+        sessionId: string;
+        startedAt: string;
+        cycleGoal?: string;
       };
     }
   | {

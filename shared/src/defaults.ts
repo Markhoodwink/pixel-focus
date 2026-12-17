@@ -6,6 +6,7 @@ import {
   CustomSoundTrack,
   DistractionRule,
   FocusIconId,
+  FocusQuality,
   LocalDesktopConfig,
   SyncedSettings,
   SyncState,
@@ -18,8 +19,9 @@ export const MAX_DAILY_GOAL_MINUTES = 720;
 export const DEFAULT_AMBIENT_SOUND: AmbientSoundId = 'off';
 export const DEFAULT_AMBIENT_VOLUME = 0.35;
 export const MAX_SESSION_NOTE_LENGTH = 200;
+export const MAX_CYCLE_GOAL_LENGTH = 140;
 export const MAX_CUSTOM_SOUND_NAME_LENGTH = 60;
-export const MAX_CUSTOM_SOUND_BYTES = 25 * 1024 * 1024;
+export const MAX_CUSTOM_SOUND_BYTES = 60 * 1024 * 1024;
 export const SOUND_UPLOAD_CHUNK_SIZE = 384_000;
 
 const VALID_THEMES = new Set<ThemeId>(['new-year', 'tropical-forest', 'midnight-aurora']);
@@ -136,6 +138,21 @@ export function normalizeSessionNote(value?: unknown): string | undefined {
   }
   const trimmed = value.trim().slice(0, MAX_SESSION_NOTE_LENGTH);
   return trimmed.length > 0 ? trimmed : undefined;
+}
+
+export function normalizeCycleGoal(value?: unknown): string | undefined {
+  if (typeof value !== 'string') {
+    return undefined;
+  }
+  const trimmed = value.trim().slice(0, MAX_CYCLE_GOAL_LENGTH);
+  return trimmed.length > 0 ? trimmed : undefined;
+}
+
+export function normalizeFocusQuality(value?: unknown): FocusQuality | undefined {
+  if (value === 1 || value === 2 || value === 3) {
+    return value;
+  }
+  return undefined;
 }
 
 export const DEFAULT_SERVER_URL = 'https://focus.mark-kun.ru';

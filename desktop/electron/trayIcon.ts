@@ -3,7 +3,8 @@ import { nativeImage, type NativeImage } from 'electron';
 import {
   ActiveSession,
   computeActiveElapsedSec,
-  computeRemainingSec,
+  computePhaseRemainingSec,
+  resolveSessionPhase,
   ThemeId,
 } from '@pixel-focus/shared';
 
@@ -194,10 +195,22 @@ export function formatTrayTooltip(
   if (!activeSession) {
     return 'PixelFocus — Режим покоя (0% нагрузки)';
   }
-  const timeSec =
-    activeSession.timerKind === 'timer'
-      ? (computeRemainingSec(activeSession, nowMs) ?? 0)
-      : computeActiveElapsedSec(activeSession, nowMs);
-  const stateLabel = activeSession.status === 'paused' ? 'Пауза' : 'Фокус';
+  const phase = resolveSessionPhase(activeSession);
+  if (phase === 'awaiting_break') {
+    return `PixelFocus — Раунд завершён: ${activeSession.modeName}`;
+  }
+  if (phase === 'awaiting_next_focus') {
+    return `PixelFocus — Перерыв окончен: ${activeSession.modeName}`;
+  }
+  const remaining = computePhaseRemainingSec(activeSession, nowMs);
+  const timeSec = remaining !== null ? remaining : computeActiveElapsedSec(activeSession, nowMs);
+  const stateLabel =
+    phase === 'break'
+      ? activeSession.status === 'paused'
+        ? 'Пауза перерыва'
+        : 'Перерыв'
+      : activeSession.status === 'paused'
+        ? 'Пауза'
+        : 'Фокус';
   return `PixelFocus — ${stateLabel}: ${activeSession.modeName} (${formatClockBrief(timeSec)})`;
 }

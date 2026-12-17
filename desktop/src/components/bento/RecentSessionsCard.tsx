@@ -1,5 +1,9 @@
 import React from 'react';
-import { RecentSessionItem } from '@pixel-focus/shared';
+import {
+  formatFocusQualityLabel,
+  formatProtocolShortLabel,
+  RecentSessionItem,
+} from '@pixel-focus/shared';
 import { formatShortDurationRu } from '../../utils/formatters';
 import { FocusIcon } from '../Icons';
 import { PixelBadge, PixelCard } from '../PixelUI';
@@ -71,11 +75,26 @@ export const RecentSessionsCard: React.FC<RecentSessionsCardProps> = ({
                   <PixelBadge tone={item.isClean ? 'success' : 'warning'} className="px-1.5 py-0 text-[10px]">
                     {item.isClean ? 'Чисто' : 'Срыв'}
                   </PixelBadge>
+                  {item.protocol ? (
+                    <span className="text-[11px] font-medium" style={{ color: 'var(--pf-text-muted)' }}>
+                      {formatProtocolShortLabel(item.protocol)}
+                    </span>
+                  ) : null}
+                  {item.focusQuality ? (
+                    <span className="text-[11px] font-semibold" style={{ color: 'var(--pf-accent)' }}>
+                      · {formatFocusQualityLabel(item.focusQuality)}
+                    </span>
+                  ) : null}
                 </div>
                 <span className="shrink-0 text-[12px] font-semibold tabular-nums" style={{ color: 'var(--pf-text-muted)' }}>
                   {formatShortDurationRu(item.elapsedSec)} · {formatTimeShortRu(item.endedAt)}
                 </span>
               </div>
+              {item.cycleGoal ? (
+                <div className="truncate text-[11px] font-medium" style={{ color: 'var(--pf-text-muted)' }}>
+                  Цель: {item.cycleGoal}
+                </div>
+              ) : null}
               {item.note ? (
                 <div className="truncate text-[12px] italic" style={{ color: 'var(--pf-text-muted)' }}>
                   «{item.note}»

@@ -9,6 +9,8 @@ const { createdWindows, MockBrowserWindow } = vi.hoisted(() => {
     emit: (event: string, ...args: unknown[]) => void;
     hide: ReturnType<typeof vi.fn>;
     destroy: ReturnType<typeof vi.fn>;
+    setResizable: ReturnType<typeof vi.fn>;
+    setBounds: ReturnType<typeof vi.fn>;
   }> = [];
 
   class MockWin {
@@ -85,7 +87,9 @@ vi.mock('electron', () => ({
 import {
   OVERLAY_MIN_HEIGHT,
   OVERLAY_MIN_WIDTH,
+  POPOVER_HEIGHT,
   POPOVER_IDLE_DESTROY_MS,
+  POPOVER_WIDTH,
   resolveOverlayTargetBounds,
   WindowManager,
 } from '../windowManager.js';
@@ -193,6 +197,26 @@ describe('WindowManager zero-load lifecycle disposal', () => {
     manager.destroyOverlay();
     expect(overlayWin.destroy).toHaveBeenCalledTimes(1);
     expect(manager.hasOverlayWindow()).toBe(false);
+  });
+
+  it('sizes popover to 368x520 without clipping and toggles resizable around setBounds', () => {
+    const manager = new WindowManager();
+    const fakeTray = {
+      getBounds: () => ({ x: 1800, y: 1000, width: 24, height: 24 }),
+    } as unknown as import('electron').Tray;
+
+    manager.showPopover(fakeTray);
+    const popWin = createdWindows[0];
+    expect(POPOVER_WIDTH).toBe(368);
+    expect(POPOVER_HEIGHT).toBe(520);
+    expect(popWin.setResizable).toHaveBeenCalledWith(true);
+    expect(popWin.setBounds).toHaveBeenCalledWith(
+      expect.objectContaining({
+        width: 368,
+        height: 520,
+      }),
+    );
+    expect(popWin.setResizable).toHaveBeenLastCalledWith(false);
   });
 
   it('destroys popover after 20s idle when hidden, and cancels disposal if reopened in time', () => {

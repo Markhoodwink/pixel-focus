@@ -6,12 +6,14 @@ import android.media.AudioTrack
 import android.media.MediaPlayer
 import java.io.File
 import kotlin.math.PI
+import kotlin.math.exp
 import kotlin.math.sin
 import kotlin.random.Random
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
 import ru.markkun.pixelfocus.data.extractCustomSoundId
@@ -81,6 +83,70 @@ class AmbientAudioPlayer(
         playJob?.cancel()
         playJob = null
         releaseMediaPlayer()
+    }
+
+    fun playPhaseCompleteChime(isBreakEnd: Boolean) {
+        scope.launch {
+            val sampleRate = SAMPLE_RATE
+            val durationMs = 760
+            val totalSamples = (sampleRate * durationMs) / 1000
+            val pcm = ShortArray(totalSamples)
+
+            val note1Freq = if (isBreakEnd) 659.25 else 523.25
+            val note2Freq = if (isBreakEnd) 880.0 else 783.99
+            val note2StartSample = (sampleRate * 220) / 1000
+            val attackSamples = (sampleRate * 14) / 1000
+
+            for (i in 0 until totalSamples) {
+                val t1 = i.toDouble() / sampleRate
+                val attack1 = if (i < attackSamples) i.toDouble() / attackSamples else 1.0
+                val env1 = attack1 * exp(-t1 * 6.5)
+                val sig1 = (sin(2.0 * PI * note1Freq * t1) + 0.25 * sin(2.0 * PI * note1Freq * 2.0 * t1)) * env1
+
+                var sig2 = 0.0
+                if (i >= note2StartSample) {
+                    val idx2 = i - note2StartSample
+                    val t2 = idx2.toDouble() / sampleRate
+                    val attack2 = if (idx2 < attackSamples) idx2.toDouble() / attackSamples else 1.0
+                    val env2 = attack2 * exp(-t2 * 5.2)
+                    sig2 = (sin(2.0 * PI * note2Freq * t2) + 0.22 * sin(2.0 * PI * note2Freq * 2.0 * t2)) * env2
+                }
+
+                val mixed = ((sig1 + sig2) * 0.34).coerceIn(-0.92, 0.92)
+                pcm[i] = (mixed * Short.MAX_VALUE).toInt().toShort()
+            }
+
+            val track = runCatching {
+                AudioTrack.Builder()
+                    .setAudioAttributes(
+                        AudioAttributes.Builder()
+                            .setUsage(AudioAttributes.USAGE_MEDIA)
+                            .setContentType(AudioAttributes.CONTENT_TYPE_SONIFICATION)
+                            .build(),
+                    )
+                    .setAudioFormat(
+                        AudioFormat.Builder()
+                            .setEncoding(AudioFormat.ENCODING_PCM_16BIT)
+                            .setSampleRate(sampleRate)
+                            .setChannelMask(AudioFormat.CHANNEL_OUT_MONO)
+                            .build(),
+                    )
+                    .setBufferSizeInBytes(pcm.size * 2)
+                    .setTransferMode(AudioTrack.MODE_STATIC)
+                    .build()
+            }.getOrNull() ?: return@launch
+
+            try {
+                track.write(pcm, 0, pcm.size)
+                track.play()
+                delay(durationMs.toLong() + 140L)
+            } catch (_: Throwable) {
+                // Ignore audio interruption during teardown
+            } finally {
+                runCatching { track.stop() }
+                runCatching { track.release() }
+            }
+        }
     }
 
     private fun startMediaPlayer(file: File, volume: Float) {

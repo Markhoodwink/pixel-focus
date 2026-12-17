@@ -178,4 +178,94 @@ class SyncContractTest {
             SyncClient.buildWsUrl("http://192.168.1.10:3000", ""),
         )
     }
+
+    @Test
+    fun `decodes v080 PublicSyncState with study protocols, cycles, and focusQuality`() {
+        val raw = """
+            {
+              "activeSession": {
+                "id": "act-1",
+                "modeId": "m1",
+                "modeName": "Физика",
+                "modeIcon": "flask",
+                "timerKind": "timer",
+                "targetDurationSec": 2400,
+                "status": "running",
+                "startedAt": "2026-12-17T10:00:00Z",
+                "lastResumedAt": "2026-12-17T10:00:00Z",
+                "accumulatedElapsedSec": 0,
+                "resistedDistractions": 0,
+                "snoozedDistractions": 0,
+                "protocol": "custom_cycle",
+                "customCycle": {
+                  "focusMin": 40,
+                  "shortBreakMin": 8,
+                  "longBreakMin": 20,
+                  "roundsBeforeLongBreak": 3
+                },
+                "phase": "focus",
+                "roundIndex": 1,
+                "totalRounds": 3,
+                "phaseTargetSec": 2400,
+                "phaseStartedAt": "2026-12-17T10:00:00Z",
+                "phaseAccumulatedSec": 0,
+                "cycleGoal": "Термодинамика",
+                "completedFocusRounds": 0
+              },
+              "modes": [
+                {
+                  "id": "m1",
+                  "name": "Физика",
+                  "icon": "flask",
+                  "defaultTimerKind": "timer",
+                  "defaultDurationMinutes": 40,
+                  "defaultProtocol": "custom_cycle",
+                  "customCycle": {
+                    "focusMin": 40,
+                    "shortBreakMin": 8,
+                    "longBreakMin": 20,
+                    "roundsBeforeLongBreak": 3
+                  },
+                  "order": 0,
+                  "createdAt": "2026-12-17T09:00:00Z",
+                  "updatedAt": "2026-12-17T09:00:00Z"
+                }
+              ],
+              "sessions": [
+                {
+                  "id": "s1",
+                  "modeId": "m1",
+                  "modeName": "Физика",
+                  "modeIcon": "flask",
+                  "timerKind": "timer",
+                  "targetDurationSec": 2400,
+                  "elapsedSec": 2400,
+                  "status": "completed",
+                  "startedAt": "2026-12-17T08:00:00Z",
+                  "endedAt": "2026-12-17T08:40:00Z",
+                  "resistedDistractions": 1,
+                  "snoozedDistractions": 0,
+                  "hadBrokenDistraction": false,
+                  "protocol": "custom_cycle",
+                  "cycleGoal": "Задачи",
+                  "focusQuality": 3
+                }
+              ],
+              "distractionEvents": [],
+              "customSounds": [],
+              "settings": {
+                "themeId": "midnight-aurora",
+                "colorScheme": "dark",
+                "updatedAt": "2026-12-17T10:00:00Z"
+              },
+              "updatedAt": "2026-12-17T10:00:00Z"
+            }
+        """.trimIndent()
+
+        val decoded = AppJson.decodeFromString<PublicSyncState>(raw)
+        assertEquals("custom_cycle", decoded.activeSession?.protocol)
+        assertEquals("Термодинамика", decoded.activeSession?.cycleGoal)
+        assertEquals(40, decoded.modes.first().customCycle?.focusMin)
+        assertEquals(3, decoded.sessions.first().focusQuality)
+    }
 }

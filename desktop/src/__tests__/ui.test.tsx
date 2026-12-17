@@ -1,8 +1,9 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { cleanup, fireEvent, render, screen } from '@testing-library/react';
+import type { AppSnapshot } from '../../electron/ipcChannels';
 import { App } from '../App';
 
-function createMockSnapshot() {
+function createMockSnapshot(): AppSnapshot {
   return {
     state: {
       activeSession: {
@@ -142,7 +143,7 @@ describe('PixelFocus Desktop Pure Glassmorphism UI', () => {
     expect(screen.getByText('История сессий')).toBeTruthy();
   });
 
-  it('switches to SettingsView, displays v0.7.0, signature theme accents, and custom sound button', () => {
+  it('switches to SettingsView, displays v0.8.0, signature theme accents, and custom sound button', () => {
     window.location.hash = '#/main';
     render(<App />);
 
@@ -156,7 +157,7 @@ describe('PixelFocus Desktop Pure Glassmorphism UI', () => {
     expect(document.documentElement.dataset.scheme).toBe('light');
 
     fireEvent.click(screen.getByRole('button', { name: 'Настройки' }));
-    expect(screen.getByText('v0.7.0')).toBeTruthy();
+    expect(screen.getByText('v0.8.0')).toBeTruthy();
     expect(screen.getByText('Оформление и палитра')).toBeTruthy();
     expect(screen.queryByText('Стиль интерфейса')).toBeNull();
     expect(screen.getByText('Статус наблюдателя:')).toBeTruthy();
@@ -165,14 +166,14 @@ describe('PixelFocus Desktop Pure Glassmorphism UI', () => {
     expect(
       screen.getByText(/Режим разработки: автозапуск с Windows активируется автоматически/),
     ).toBeTruthy();
-    expect(screen.getByText(/Версия 0\.7\.0 \(2026-12-16\)/)).toBeTruthy();
+    expect(screen.getByText(/Версия 0\.8\.0 \(2026-12-17\)/)).toBeTruthy();
 
     fireEvent.click(screen.getByRole('button', { name: /Северное сияние/i }));
     expect(document.documentElement.dataset.theme).toBe('midnight-aurora');
     expect(document.documentElement.style.getPropertyValue('--pf-accent')).toBe('#7c3aed');
   });
 
-  it('allows selecting ambient sound and saving a session completion note', async () => {
+  it('allows selecting ambient sound and saving a session completion note with focus quality', async () => {
     const dispatchMock = vi.fn().mockImplementation(async (mut) => {
       const base = createMockSnapshot();
       return {
@@ -228,16 +229,59 @@ describe('PixelFocus Desktop Pure Glassmorphism UI', () => {
     );
 
     fireEvent.click(screen.getByRole('button', { name: 'Завершить' }));
-    const noteInput = await screen.findByLabelText(/Заметка к сессии/i);
+    const noteInput = await screen.findByLabelText(/Оценка фокуса и заметка/i);
+    fireEvent.click(screen.getByRole('button', { name: 'Глубокий поток' }));
     fireEvent.change(noteInput, { target: { value: 'Решил 8 задач по физике' } });
     fireEvent.click(screen.getByRole('button', { name: 'Сохранить' }));
 
     expect(dispatchMock).toHaveBeenCalledWith(
       expect.objectContaining({
         type: 'session:finish',
-        payload: expect.objectContaining({ note: 'Решил 8 задач по физике' }),
+        payload: expect.objectContaining({
+          note: 'Решил 8 задач по физике',
+          focusQuality: 3,
+        }),
       }),
     );
+  });
+
+  it('renders PopoverView with single-row icon buttons and cycle phase controls without text wrap', async () => {
+    const snap = createMockSnapshot();
+    snap.state.activeSession = {
+      ...snap.state.activeSession!,
+      protocol: 'deep_50_10',
+      phase: 'awaiting_break',
+      roundIndex: 1,
+      totalRounds: 3,
+      phaseTargetSec: 600,
+      status: 'paused' as const,
+    };
+    window.pixelFocus = {
+      getSnapshot: vi.fn().mockResolvedValue(snap),
+      dispatchMutation: vi.fn().mockResolvedValue(snap),
+      updateLocalConfig: vi.fn(),
+      syncNow: vi.fn(),
+      windowAction: vi.fn(),
+      resolveDistraction: vi.fn(),
+      importCustomSound: vi.fn().mockResolvedValue({ sound: null, snapshot: snap }),
+      readCustomSound: vi.fn().mockResolvedValue(null),
+      deleteCustomSound: vi.fn().mockResolvedValue(snap),
+      renameCustomSound: vi.fn().mockResolvedValue(snap),
+      saveExportFile: vi.fn().mockResolvedValue({ saved: true }),
+      onSnapshotUpdated: () => () => undefined,
+      onDistractionAlert: () => () => undefined,
+    };
+
+    window.location.hash = '#/popover';
+    render(<App />);
+
+    expect(await screen.findByRole('button', { name: 'Включить фоновый звук' })).toBeTruthy();
+    expect(screen.getByRole('button', { name: 'Закрепить мини-окно поверх окон' })).toBeTruthy();
+    expect(screen.getByRole('button', { name: 'Включить тёмную тему' })).toBeTruthy();
+    expect(screen.queryByText('Звук выкл')).toBeNull();
+    expect(screen.getByRole('button', { name: 'Начать перерыв (10 мин)' })).toBeTruthy();
+    expect(screen.getByRole('button', { name: 'Дожать +5 мин' })).toBeTruthy();
+    expect(screen.getByRole('button', { name: 'Открыть полностью' })).toBeTruthy();
   });
 
   it('renders serious OverlayView without mascot for desktop apps and browser tabs', async () => {

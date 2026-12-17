@@ -3,11 +3,18 @@ import {
   applyMutation,
   createDefaultLocalConfig,
   createInitialSyncState,
+  CustomCycleConfig,
   DistractionAction,
   DistractionRule,
   FocusIconId,
   FocusMode,
+  FocusQuality,
+  getStudyProtocolPreset,
   LocalDesktopConfig,
+  normalizeCustomCycleConfig,
+  normalizeCycleGoal,
+  resolveCycleConfig,
+  StudyProtocolId,
   SyncedSettings,
   SyncMutation,
   TimerKind,
@@ -151,6 +158,8 @@ export function usePixelFocus() {
       icon: FocusIconId;
       defaultTimerKind: TimerKind;
       defaultDurationMinutes: number;
+      defaultProtocol?: StudyProtocolId;
+      customCycle?: CustomCycleConfig;
     }) => {
       const now = new Date().toISOString();
       const mode: FocusMode = {
@@ -159,6 +168,8 @@ export function usePixelFocus() {
         icon: input.icon,
         defaultTimerKind: input.defaultTimerKind,
         defaultDurationMinutes: Math.max(1, Math.min(480, Math.round(input.defaultDurationMinutes))),
+        ...(input.defaultProtocol ? { defaultProtocol: input.defaultProtocol } : {}),
+        ...(input.customCycle ? { customCycle: normalizeCustomCycleConfig(input.customCycle) } : {}),
         order: snapshot.state.modes.length,
         createdAt: now,
         updatedAt: now,
@@ -176,6 +187,8 @@ export function usePixelFocus() {
       icon: FocusIconId;
       defaultTimerKind: TimerKind;
       defaultDurationMinutes: number;
+      defaultProtocol?: StudyProtocolId;
+      customCycle?: CustomCycleConfig;
     }) => {
       await dispatchMutation('mode:update', {
         id: input.id,
@@ -183,6 +196,8 @@ export function usePixelFocus() {
         icon: input.icon,
         defaultTimerKind: input.defaultTimerKind,
         defaultDurationMinutes: Math.max(1, Math.min(480, Math.round(input.defaultDurationMinutes))),
+        ...(input.defaultProtocol ? { defaultProtocol: input.defaultProtocol } : {}),
+        ...(input.customCycle ? { customCycle: normalizeCustomCycleConfig(input.customCycle) } : {}),
       });
     },
     [dispatchMutation],
@@ -205,11 +220,19 @@ export function usePixelFocus() {
   const startSession = useCallback(
     async (
       mode: FocusMode,
-      timerKind: TimerKind,
-      durationMinutes: number,
+      protocol: StudyProtocolId = 'pomodoro_25_5',
+      customCycle?: CustomCycleConfig,
+      cycleGoal?: string,
     ) => {
       const now = new Date().toISOString();
-      const clampedMins = Math.max(1, Math.min(480, Math.round(durationMinutes)));
+      const preset = getStudyProtocolPreset(protocol);
+      const normalizedCustom =
+        protocol === 'custom_cycle' ? normalizeCustomCycleConfig(customCycle) : undefined;
+      const cfg = resolveCycleConfig(protocol, normalizedCustom);
+      const timerKind: TimerKind = preset.timerKind;
+      const targetSec = cfg ? cfg.focusMin * 60 : null;
+      const cleanGoal = normalizeCycleGoal(cycleGoal);
+
       await dispatchMutation('session:start', {
         session: {
           id: makeUuid(),
@@ -217,13 +240,23 @@ export function usePixelFocus() {
           modeName: mode.name,
           modeIcon: mode.icon,
           timerKind,
-          targetDurationSec: timerKind === 'timer' ? clampedMins * 60 : null,
+          targetDurationSec: targetSec,
           status: 'running',
           startedAt: now,
           lastResumedAt: now,
           accumulatedElapsedSec: 0,
           resistedDistractions: 0,
           snoozedDistractions: 0,
+          protocol,
+          ...(normalizedCustom ? { customCycle: normalizedCustom } : {}),
+          phase: 'focus',
+          roundIndex: 1,
+          ...(cfg ? { totalRounds: cfg.roundsBeforeLongBreak } : {}),
+          phaseTargetSec: targetSec,
+          phaseStartedAt: now,
+          phaseAccumulatedSec: 0,
+          ...(cleanGoal ? { cycleGoal: cleanGoal } : {}),
+          completedFocusRounds: 0,
         },
       });
     },
@@ -257,6 +290,7 @@ export function usePixelFocus() {
       elapsedSec: number,
       status: 'completed' | 'completed_early' | 'broken',
       note?: string,
+      focusQuality?: FocusQuality,
     ) => {
       const trimmedNote = typeof note === 'string' ? note.trim().slice(0, 200) : '';
       await dispatchMutation('session:finish', {
@@ -266,6 +300,82 @@ export function usePixelFocus() {
         status,
         hadBrokenDistraction: status === 'broken',
         ...(trimmedNote ? { note: trimmedNote } : {}),
+        ...(focusQuality ? { focusQuality } : {}),
+      });
+    },
+    [dispatchMutation],
+  );
+
+  const completeFocusPhase = useCallback(
+    async (
+      sessionId: string,
+      elapsedSec: number,
+      options?: {
+        startBreakImmediately?: boolean;
+        breakDurationSec?: number;
+        note?: string;
+        focusQuality?: FocusQuality;
+      },
+    ) => {
+      await dispatchMutation('session:focusComplete', {
+        sessionId,
+        endedAt: new Date().toISOString(),
+        elapsedSec,
+        ...options,
+      });
+    },
+    [dispatchMutation],
+  );
+
+  const extendFocus = useCallback(
+    async (sessionId: string, extraSec = 300) => {
+      await dispatchMutation('session:extendFocus', {
+        sessionId,
+        extraSec,
+        extendedAt: new Date().toISOString(),
+      });
+    },
+    [dispatchMutation],
+  );
+
+  const startBreak = useCallback(
+    async (sessionId: string, breakDurationSec?: number) => {
+      await dispatchMutation('session:startBreak', {
+        sessionId,
+        startedAt: new Date().toISOString(),
+        ...(breakDurationSec !== undefined ? { breakDurationSec } : {}),
+      });
+    },
+    [dispatchMutation],
+  );
+
+  const completeBreakPhase = useCallback(
+    async (sessionId: string) => {
+      await dispatchMutation('session:breakComplete', {
+        sessionId,
+        endedAt: new Date().toISOString(),
+      });
+    },
+    [dispatchMutation],
+  );
+
+  const extendBreak = useCallback(
+    async (sessionId: string, extraSec = 300) => {
+      await dispatchMutation('session:extendBreak', {
+        sessionId,
+        extraSec,
+        extendedAt: new Date().toISOString(),
+      });
+    },
+    [dispatchMutation],
+  );
+
+  const startNextRound = useCallback(
+    async (sessionId: string, cycleGoal?: string) => {
+      await dispatchMutation('session:startNextRound', {
+        sessionId,
+        startedAt: new Date().toISOString(),
+        ...(cycleGoal !== undefined ? { cycleGoal } : {}),
       });
     },
     [dispatchMutation],
@@ -421,6 +531,12 @@ export function usePixelFocus() {
     pauseSession,
     resumeSession,
     finishSession,
+    completeFocusPhase,
+    extendFocus,
+    startBreak,
+    completeBreakPhase,
+    extendBreak,
+    startNextRound,
     cancelSession,
     updateSettings,
     toggleColorScheme,

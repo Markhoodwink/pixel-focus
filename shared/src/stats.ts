@@ -1,10 +1,17 @@
-import { normalizeDailyGoalMinutes, normalizeSessionNote } from './defaults.js';
+import {
+  normalizeCycleGoal,
+  normalizeDailyGoalMinutes,
+  normalizeFocusQuality,
+  normalizeSessionNote,
+} from './defaults.js';
 import {
   CompletedSessionStatus,
   DistractionEvent,
-  FocusMode,
-  FocusSession,
   FocusIconId,
+  FocusMode,
+  FocusQuality,
+  FocusSession,
+  StudyProtocolId,
 } from './types.js';
 
 export interface HeatmapDay {
@@ -68,6 +75,9 @@ export interface RecentSessionItem {
   isClean: boolean;
   endedAt: string;
   note?: string;
+  protocol?: StudyProtocolId;
+  cycleGoal?: string;
+  focusQuality?: FocusQuality;
 }
 
 const WEEKDAYS_RU = ['Вс', 'Пн', 'Вт', 'Ср', 'Чт', 'Пт', 'Сб'] as const;
@@ -333,6 +343,8 @@ export function getRecentSessions(
     .map((session) => {
       const currentMode = modeById.get(session.modeId);
       const note = normalizeSessionNote(session.note);
+      const cycleGoal = normalizeCycleGoal(session.cycleGoal);
+      const focusQuality = normalizeFocusQuality(session.focusQuality);
       return {
         id: session.id,
         modeId: session.modeId,
@@ -343,6 +355,9 @@ export function getRecentSessions(
         isClean: !session.hadBrokenDistraction && session.status !== 'broken',
         endedAt: session.endedAt || session.startedAt,
         ...(note ? { note } : {}),
+        ...(session.protocol ? { protocol: session.protocol } : {}),
+        ...(cycleGoal ? { cycleGoal } : {}),
+        ...(focusQuality ? { focusQuality } : {}),
       };
     });
 }

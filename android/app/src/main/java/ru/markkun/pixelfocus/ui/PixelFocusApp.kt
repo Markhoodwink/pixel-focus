@@ -39,6 +39,7 @@ import androidx.navigation.compose.NavHost
 import androidx.navigation.compose.composable
 import androidx.navigation.compose.currentBackStackEntryAsState
 import androidx.navigation.compose.rememberNavController
+import ru.markkun.pixelfocus.data.StudyCycles
 import ru.markkun.pixelfocus.data.SyncConnectionStatus
 import ru.markkun.pixelfocus.ui.components.FocusIcon
 import ru.markkun.pixelfocus.ui.components.GlassAmbientBackdrop
@@ -79,7 +80,7 @@ fun PixelFocusApp(viewModel: MainViewModel = viewModel()) {
     val currentRoute = backStackEntry?.destination?.route ?: "focus"
     var showQuickCreateMode by remember { mutableStateOf(false) }
 
-    val isFocusing = uiState.syncState.activeSession?.status == "running"
+    val isFocusing = StudyCycles.isFocusShieldActive(uiState.syncState.activeSession)
 
     PixelFocusTheme(
         themeId = settings.themeId,
@@ -223,6 +224,11 @@ fun PixelFocusApp(viewModel: MainViewModel = viewModel()) {
                             onStartSession = viewModel::startSession,
                             onPauseSession = viewModel::pauseSession,
                             onResumeSession = viewModel::resumeSession,
+                            onCompleteFocusPhase = viewModel::completeFocusPhase,
+                            onExtendFocus = viewModel::extendFocus,
+                            onStartBreak = viewModel::startBreak,
+                            onExtendBreak = viewModel::extendBreak,
+                            onStartNextRound = viewModel::startNextRound,
                             onFinishEarly = viewModel::finishSessionEarly,
                             onCancelSession = viewModel::cancelSession,
                             onOpenCreateMode = { showQuickCreateMode = true },
@@ -244,7 +250,7 @@ fun PixelFocusApp(viewModel: MainViewModel = viewModel()) {
                     composable("modes") {
                         ModesScreen(
                             uiState = uiState,
-                            onCreateMode = { n, i, k, m -> viewModel.createMode(n, i, k, m) },
+                            onCreateMode = { n, i, k, m, p, c -> viewModel.createMode(n, i, k, m, p, c) },
                             onUpdateMode = viewModel::updateMode,
                             onDeleteMode = viewModel::deleteMode,
                         )
@@ -277,8 +283,8 @@ fun PixelFocusApp(viewModel: MainViewModel = viewModel()) {
                 title = "Создать режим",
                 initialMode = null,
                 onDismiss = { showQuickCreateMode = false },
-                onSave = { name, icon, kind, mins ->
-                    viewModel.createMode(name, icon, kind, mins)
+                onSave = { name, icon, kind, mins, proto, customCycle ->
+                    viewModel.createMode(name, icon, kind, mins, proto, customCycle)
                     showQuickCreateMode = false
                 },
             )

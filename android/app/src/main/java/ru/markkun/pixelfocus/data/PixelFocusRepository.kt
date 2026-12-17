@@ -129,14 +129,20 @@ class PixelFocusRepository(private val appContext: Context) {
         icon: String,
         defaultTimerKind: String,
         defaultDurationMinutes: Int,
+        defaultProtocol: String? = null,
+        customCycle: CustomCycleConfig? = null,
     ): FocusMode {
         val now = Instant.now().toString()
+        val resolvedProtocol = defaultProtocol?.let { StudyCycles.normalizeProtocolId(it, defaultTimerKind) }
+        val resolvedCycle = customCycle?.let { StudyCycles.normalizeCustomCycle(it) }
         val mode = FocusMode(
             id = UUID.randomUUID().toString(),
             name = name.trim(),
             icon = icon,
             defaultTimerKind = defaultTimerKind,
             defaultDurationMinutes = defaultDurationMinutes.coerceIn(1, 480),
+            defaultProtocol = resolvedProtocol,
+            customCycle = resolvedCycle,
             order = _state.value.modes.size,
             createdAt = now,
             updatedAt = now,
@@ -158,8 +164,12 @@ class PixelFocusRepository(private val appContext: Context) {
         icon: String,
         defaultTimerKind: String,
         defaultDurationMinutes: Int,
+        defaultProtocol: String? = null,
+        customCycle: CustomCycleConfig? = null,
     ) {
         val now = Instant.now().toString()
+        val resolvedProtocol = defaultProtocol?.let { StudyCycles.normalizeProtocolId(it, defaultTimerKind) }
+        val resolvedCycle = customCycle?.let { StudyCycles.normalizeCustomCycle(it) }
         dispatchMutation(
             SyncMutationFactory.modeUpdate(
                 id = UUID.randomUUID().toString(),
@@ -170,6 +180,8 @@ class PixelFocusRepository(private val appContext: Context) {
                 icon = icon,
                 defaultTimerKind = defaultTimerKind,
                 defaultDurationMinutes = defaultDurationMinutes.coerceIn(1, 480),
+                defaultProtocol = resolvedProtocol,
+                customCycle = resolvedCycle,
             ),
         )
     }
@@ -186,22 +198,66 @@ class PixelFocusRepository(private val appContext: Context) {
         )
     }
 
-    fun startSession(mode: FocusMode, timerKind: String, durationMinutes: Int) {
+    fun startSession(
+        mode: FocusMode,
+        timerKind: String,
+        durationMinutes: Int,
+        protocol: String? = null,
+        customCycle: CustomCycleConfig? = null,
+        cycleGoal: String? = null,
+    ) {
         val now = Instant.now().toString()
         val clamped = durationMinutes.coerceIn(1, 480)
+        val (resolvedProtocol, resolvedCycle, resolvedMinutes) = if (protocol != null) {
+            val proto = StudyCycles.normalizeProtocolId(protocol, timerKind)
+            val cycle = if (proto == "custom_cycle") {
+                StudyCycles.normalizeCustomCycle(customCycle ?: mode.customCycle)
+            } else {
+                StudyCycles.resolveCycleConfig(proto, customCycle ?: mode.customCycle)
+            }
+            val mins = cycle?.focusMin ?: clamped
+            Triple(proto, cycle, mins)
+        } else {
+            val resolved = StudyCycles.resolveProtocolFromMode(
+                mode.copy(defaultTimerKind = timerKind, defaultDurationMinutes = clamped),
+            )
+            val cycle = if (resolved.protocol == "flowmodoro" || resolved.protocol == "stopwatch") {
+                null
+            } else {
+                StudyCycles.resolveCycleConfig(resolved.protocol, resolved.customCycle)
+            }
+            Triple(resolved.protocol, cycle, resolved.durationMinutes)
+        }
+        val resolvedTimerKind = if (resolvedProtocol == "flowmodoro" || resolvedProtocol == "stopwatch") {
+            "stopwatch"
+        } else {
+            "timer"
+        }
+        val targetSec = if (resolvedTimerKind == "timer") resolvedMinutes * 60 else null
+        val cleanGoal = normalizeCycleGoal(cycleGoal)
         val session = ActiveSession(
             id = UUID.randomUUID().toString(),
             modeId = mode.id,
             modeName = mode.name,
             modeIcon = mode.icon,
-            timerKind = timerKind,
-            targetDurationSec = if (timerKind == "timer") clamped * 60 else null,
+            timerKind = resolvedTimerKind,
+            targetDurationSec = targetSec,
             status = "running",
             startedAt = now,
             lastResumedAt = now,
             accumulatedElapsedSec = 0,
             resistedDistractions = 0,
             snoozedDistractions = 0,
+            protocol = resolvedProtocol,
+            customCycle = if (resolvedProtocol == "custom_cycle") resolvedCycle else null,
+            phase = "focus",
+            roundIndex = 1,
+            totalRounds = resolvedCycle?.roundsBeforeLongBreak,
+            phaseTargetSec = targetSec,
+            phaseStartedAt = now,
+            phaseAccumulatedSec = 0,
+            cycleGoal = cleanGoal,
+            completedFocusRounds = 0,
         )
         dispatchMutation(
             SyncMutationFactory.sessionStart(
@@ -216,7 +272,7 @@ class PixelFocusRepository(private val appContext: Context) {
     fun pauseActiveSession(nowMs: Long = System.currentTimeMillis()) {
         val active = _state.value.activeSession ?: return
         if (active.status != "running") return
-        val elapsed = StateReducer.computeActiveElapsedSec(active, nowMs)
+        val elapsed = StateReducer.computePhaseElapsedSec(active, nowMs)
         val now = Instant.now().toString()
         dispatchMutation(
             SyncMutationFactory.sessionPause(
@@ -249,9 +305,13 @@ class PixelFocusRepository(private val appContext: Context) {
         status: String,
         nowMs: Long = System.currentTimeMillis(),
         note: String? = null,
+        focusQuality: Int? = null,
     ) {
         val active = _state.value.activeSession ?: return
-        val elapsed = if (status == "completed" && active.targetDurationSec != null) {
+        val phase = StudyCycles.resolveSessionPhase(active)
+        val elapsed = if (phase != "focus") {
+            active.accumulatedElapsedSec
+        } else if (status == "completed" && active.targetDurationSec != null) {
             active.targetDurationSec
         } else {
             StateReducer.computeActiveElapsedSec(active, nowMs)
@@ -268,6 +328,121 @@ class PixelFocusRepository(private val appContext: Context) {
                 status = status,
                 hadBrokenDistraction = status == "broken",
                 note = note,
+                focusQuality = focusQuality,
+            ),
+        )
+    }
+
+    fun completeFocusPhase(
+        nowMs: Long = System.currentTimeMillis(),
+        startBreakImmediately: Boolean = false,
+        note: String? = null,
+        focusQuality: Int? = null,
+    ) {
+        val active = _state.value.activeSession ?: return
+        if (StudyCycles.resolveSessionPhase(active) != "focus") return
+        val rawElapsed = StateReducer.computeActiveElapsedSec(active, nowMs)
+        val elapsed = if (active.targetDurationSec != null && rawElapsed >= active.targetDurationSec) {
+            active.targetDurationSec
+        } else {
+            rawElapsed
+        }
+        val protocol = StudyCycles.resolveSessionProtocol(active)
+        val roundIndex = maxOf(1, active.roundIndex ?: 1)
+        val breakInfo = StudyCycles.computeBreakDurationSec(
+            protocol = protocol,
+            roundIndex = roundIndex,
+            focusedSec = elapsed,
+            customCycle = active.customCycle,
+        )
+        val now = Instant.now().toString()
+        dispatchMutation(
+            SyncMutationFactory.sessionFocusComplete(
+                id = UUID.randomUUID().toString(),
+                timestamp = now,
+                clientId = _localConfig.value.clientId,
+                sessionId = active.id,
+                endedAt = now,
+                elapsedSec = elapsed,
+                startBreakImmediately = startBreakImmediately,
+                breakDurationSec = breakInfo.durationSec,
+                note = note,
+                focusQuality = focusQuality,
+            ),
+        )
+    }
+
+    fun extendFocus(extraSec: Int = 300) {
+        val active = _state.value.activeSession ?: return
+        val now = Instant.now().toString()
+        dispatchMutation(
+            SyncMutationFactory.sessionExtendFocus(
+                id = UUID.randomUUID().toString(),
+                timestamp = now,
+                clientId = _localConfig.value.clientId,
+                sessionId = active.id,
+                extraSec = extraSec,
+                extendedAt = now,
+            ),
+        )
+    }
+
+    fun startBreak(breakDurationSec: Int? = null) {
+        val active = _state.value.activeSession ?: return
+        val now = Instant.now().toString()
+        dispatchMutation(
+            SyncMutationFactory.sessionStartBreak(
+                id = UUID.randomUUID().toString(),
+                timestamp = now,
+                clientId = _localConfig.value.clientId,
+                sessionId = active.id,
+                startedAt = now,
+                breakDurationSec = breakDurationSec ?: active.phaseTargetSec,
+            ),
+        )
+    }
+
+    fun completeBreakPhase(nowMs: Long = System.currentTimeMillis()) {
+        val active = _state.value.activeSession ?: return
+        if (StudyCycles.resolveSessionPhase(active) != "break") return
+        val now = Instant.now().toString()
+        dispatchMutation(
+            SyncMutationFactory.sessionBreakComplete(
+                id = UUID.randomUUID().toString(),
+                timestamp = now,
+                clientId = _localConfig.value.clientId,
+                sessionId = active.id,
+                endedAt = now,
+            ),
+        )
+    }
+
+    fun extendBreak(extraSec: Int = 300) {
+        val active = _state.value.activeSession ?: return
+        val now = Instant.now().toString()
+        dispatchMutation(
+            SyncMutationFactory.sessionExtendBreak(
+                id = UUID.randomUUID().toString(),
+                timestamp = now,
+                clientId = _localConfig.value.clientId,
+                sessionId = active.id,
+                extraSec = extraSec,
+                extendedAt = now,
+            ),
+        )
+    }
+
+    fun startNextRound(cycleGoal: String? = null) {
+        val active = _state.value.activeSession ?: return
+        val now = Instant.now().toString()
+        dispatchMutation(
+            SyncMutationFactory.sessionStartNextRound(
+                id = UUID.randomUUID().toString(),
+                timestamp = now,
+                clientId = _localConfig.value.clientId,
+                sessionId = active.id,
+                startedAt = now,
+                cycleGoal = cycleGoal,
             ),
         )
     }

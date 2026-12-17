@@ -771,3 +771,25 @@ body.pf-overlay-mode .pf-frost-noise {
   backdrop-filter: blur(22px) saturate(140%);
   -webkit-backdrop-filter: blur(22px) saturate(140%);
 }
+
+.pf-popover-root {
+  height: 100vh;
+  overflow-y: auto;
+  overflow-x: hidden;
+}
+
+.pf-popover-root::-webkit-scrollbar {
+  width: 5px;
+}
+
+.pf-glass-badge-break {
+  background-color: rgba(82, 183, 136, 0.16);
+  border-color: rgba(82, 183, 136, 0.36);
+  color: var(--pf-accent-2);
+}
+
+[data-scheme='light'] .pf-glass-badge-break {
+  background-color: rgba(13, 148, 136, 0.12);
+  border-color: rgba(13, 148, 136, 0.30);
+  color: #115e59;
+}

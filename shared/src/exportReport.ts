@@ -1,6 +1,22 @@
-import { normalizeDailyGoalMinutes, normalizeSessionNote } from './defaults.js';
+import {
+  normalizeCycleGoal,
+  normalizeDailyGoalMinutes,
+  normalizeFocusQuality,
+  normalizeSessionNote,
+} from './defaults.js';
 import { computeFocusStats, isCountableSession, toLocalDateKey } from './stats.js';
-import { DistractionEvent, FocusMode, FocusSession } from './types.js';
+import {
+  formatFocusQualityLabel,
+  formatProtocolShortLabel,
+  inferLegacySessionProtocol,
+} from './studyCycles.js';
+import {
+  DistractionEvent,
+  FocusMode,
+  FocusQuality,
+  FocusSession,
+  StudyProtocolId,
+} from './types.js';
 
 export type ExportPeriod = '7d' | '30d' | 'all';
 
@@ -22,6 +38,17 @@ export interface ExportModeItem {
   sessionCount: number;
   avgSessionMinutes: number;
   cleanPercent: number;
+}
+
+export interface ExportProtocolItem {
+  protocol: StudyProtocolId;
+  label: string;
+  totalSec: number;
+  totalMinutes: number;
+  sessionCount: number;
+  cleanPercent: number;
+  ratedCount: number;
+  avgFocusQuality: number | null;
 }
 
 export interface ExportTimeOfDayBucket {
@@ -60,6 +87,11 @@ export interface ExportJournalSession {
   resistedDistractions: number;
   snoozedDistractions: number;
   note?: string;
+  protocol?: StudyProtocolId;
+  protocolLabel?: string;
+  cycleGoal?: string;
+  focusQuality?: FocusQuality;
+  focusQualityLabel?: string;
 }
 
 export interface AnalyticsExportSnapshot {
@@ -88,6 +120,7 @@ export interface AnalyticsExportSnapshot {
     brokenCount: number;
   };
   byMode: ExportModeItem[];
+  byProtocol: ExportProtocolItem[];
   byTimeOfDay: ExportTimeOfDayBucket[];
   byDayOfWeek: ExportDayOfWeekItem[];
   topDistractions: ExportDistractionTarget[];
@@ -200,6 +233,18 @@ export function buildAnalyticsSnapshot(input: StatsExportInput): AnalyticsExport
     }
   >();
 
+  const protocolAcc = new Map<
+    StudyProtocolId,
+    {
+      protocol: StudyProtocolId;
+      totalSec: number;
+      count: number;
+      cleanCount: number;
+      qualitySum: number;
+      ratedCount: number;
+    }
+  >();
+
   const timeBuckets: Record<ExportTimeOfDayBucket['id'], ExportTimeOfDayBucket> = {
     morning: {
       id: 'morning',
@@ -287,6 +332,32 @@ export function buildAnalyticsSnapshot(input: StatsExportInput): AnalyticsExport
     }
 
     const note = normalizeSessionNote(session.note);
+    const protocol = inferLegacySessionProtocol(session);
+    const protocolLabel = formatProtocolShortLabel(protocol);
+    const cycleGoal = normalizeCycleGoal(session.cycleGoal);
+    const focusQuality = normalizeFocusQuality(session.focusQuality);
+    const focusQualityLabel = focusQuality ? formatFocusQualityLabel(focusQuality) : undefined;
+
+    const existingProto = protocolAcc.get(protocol);
+    if (existingProto) {
+      existingProto.totalSec += sec;
+      existingProto.count += 1;
+      if (isClean) existingProto.cleanCount += 1;
+      if (focusQuality) {
+        existingProto.qualitySum += focusQuality;
+        existingProto.ratedCount += 1;
+      }
+    } else {
+      protocolAcc.set(protocol, {
+        protocol,
+        totalSec: sec,
+        count: 1,
+        cleanCount: isClean ? 1 : 0,
+        qualitySum: focusQuality ?? 0,
+        ratedCount: focusQuality ? 1 : 0,
+      });
+    }
+
     journalSessions.push({
       id: session.id,
       date: dateKey,
@@ -297,6 +368,10 @@ export function buildAnalyticsSnapshot(input: StatsExportInput): AnalyticsExport
       status: isClean ? 'clean' : 'broken',
       resistedDistractions: session.resistedDistractions,
       snoozedDistractions: session.snoozedDistractions,
+      protocol,
+      protocolLabel,
+      ...(cycleGoal ? { cycleGoal } : {}),
+      ...(focusQuality ? { focusQuality, focusQualityLabel } : {}),
       ...(note ? { note } : {}),
     });
   }
@@ -366,6 +441,20 @@ export function buildAnalyticsSnapshot(input: StatsExportInput): AnalyticsExport
       cleanPercent: m.count > 0 ? Math.round((m.cleanCount / m.count) * 100) : 100,
     }));
 
+  const byProtocol: ExportProtocolItem[] = Array.from(protocolAcc.values())
+    .sort((a, b) => b.totalSec - a.totalSec)
+    .map((p) => ({
+      protocol: p.protocol,
+      label: formatProtocolShortLabel(p.protocol),
+      totalSec: p.totalSec,
+      totalMinutes: Math.round(p.totalSec / 60),
+      sessionCount: p.count,
+      cleanPercent: p.count > 0 ? Math.round((p.cleanCount / p.count) * 100) : 100,
+      ratedCount: p.ratedCount,
+      avgFocusQuality:
+        p.ratedCount > 0 ? Math.round((p.qualitySum / p.ratedCount) * 10) / 10 : null,
+    }));
+
   const byTimeOfDay: ExportTimeOfDayBucket[] = (
     ['morning', 'afternoon', 'evening', 'night'] as const
   ).map((id) => ({
@@ -421,6 +510,7 @@ export function buildAnalyticsSnapshot(input: StatsExportInput): AnalyticsExport
       brokenCount,
     },
     byMode,
+    byProtocol,
     byTimeOfDay,
     byDayOfWeek,
     topDistractions,
@@ -437,7 +527,7 @@ export function buildAiMarkdownReport(input: StatsExportInput): string {
     : `до ${snap.dateRange.to}`;
 
   const lines: string[] = [
-    `> **Запрос для ИИ:** Проанализируй мою статистику учёбы и фокуса из PixelFocus за период «${snap.periodLabel}» (${rangeText}), выяви пиковые часы продуктивности, главные источники отвлечений, динамику по предметам и дай 5 конкретных рекомендаций, как улучшить концентрацию.`,
+    `> **Запрос для ИИ:** Проанализируй мою статистику учёбы и фокуса из PixelFocus за период «${snap.periodLabel}» (${rangeText}), выяви пиковые часы продуктивности, эффективность учебных протоколов и качество концентрации, главные источники отвлечений, динамику по предметам и дай 5 конкретных рекомендаций, как улучшить фокус.`,
     '',
     `# Отчёт PixelFocus (${snap.periodLabel})`,
     '',
@@ -461,6 +551,21 @@ export function buildAiMarkdownReport(input: StatsExportInput): string {
     for (const m of snap.byMode) {
       lines.push(
         `| ${escapeMdCell(m.modeName)} | ${formatDurationHuman(m.totalSec)} | ${m.percent}% | ${m.sessionCount} | ${m.avgSessionMinutes} мин | ${m.cleanPercent}% |`,
+      );
+    }
+  }
+
+  lines.push('', '## Эффективность по протоколам');
+  if (snap.byProtocol.length === 0) {
+    lines.push('_Нет данных по протоколам за выбранный период._');
+  } else {
+    lines.push('| Протокол | Время | Сессий | Чистых | Ср. качество (1–3) |');
+    lines.push('| --- | ---: | ---: | ---: | ---: |');
+    for (const p of snap.byProtocol) {
+      const qualText =
+        p.avgFocusQuality !== null ? `${p.avgFocusQuality.toFixed(1)} (${p.ratedCount})` : '—';
+      lines.push(
+        `| ${escapeMdCell(p.label)} | ${formatDurationHuman(p.totalSec)} | ${p.sessionCount} | ${p.cleanPercent}% | ${qualText} |`,
       );
     }
   }
@@ -496,13 +601,18 @@ export function buildAiMarkdownReport(input: StatsExportInput): string {
   if (snap.sessions.length === 0) {
     lines.push('_Журнал за выбранный период пуст._');
   } else {
-    lines.push('| Дата | Время | Режим | Длительность | Статус | Заметка |');
-    lines.push('| --- | --- | --- | ---: | --- | --- |');
+    lines.push('| Дата | Время | Режим | Протокол | Длительность | Статус | Качество | Цель / Заметка |');
+    lines.push('| --- | --- | --- | --- | ---: | --- | --- | --- |');
     for (const sess of snap.sessions) {
       const statusRu = sess.status === 'clean' ? 'Чисто' : 'Срыв';
-      const noteText = sess.note ? escapeMdCell(sess.note) : '—';
+      const protoText = sess.protocolLabel ? escapeMdCell(sess.protocolLabel) : '—';
+      const qualText = sess.focusQualityLabel ? escapeMdCell(sess.focusQualityLabel) : '—';
+      const parts: string[] = [];
+      if (sess.cycleGoal) parts.push(`Цель: ${escapeMdCell(sess.cycleGoal)}`);
+      if (sess.note) parts.push(escapeMdCell(sess.note));
+      const detailText = parts.length > 0 ? parts.join(' · ') : '—';
       lines.push(
-        `| ${sess.date} | ${sess.time} | ${escapeMdCell(sess.modeName)} | ${sess.durationMinutes} мин | ${statusRu} | ${noteText} |`,
+        `| ${sess.date} | ${sess.time} | ${escapeMdCell(sess.modeName)} | ${protoText} | ${sess.durationMinutes} мин | ${statusRu} | ${qualText} | ${detailText} |`,
       );
     }
   }

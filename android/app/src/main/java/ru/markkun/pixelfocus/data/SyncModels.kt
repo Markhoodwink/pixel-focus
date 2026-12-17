@@ -14,7 +14,7 @@ import kotlinx.serialization.json.buildJsonObject
 import kotlinx.serialization.json.encodeToJsonElement
 import kotlinx.serialization.json.put
 
-const val APP_VERSION = "0.7.0"
+const val APP_VERSION = "0.8.0"
 const val DEFAULT_SERVER_URL = "https://focus.mark-kun.ru"
 const val DEFAULT_DAILY_GOAL_MINUTES = 120
 const val MIN_DAILY_GOAL_MINUTES = 15
@@ -22,8 +22,9 @@ const val MAX_DAILY_GOAL_MINUTES = 720
 const val DEFAULT_AMBIENT_SOUND = "off"
 const val DEFAULT_AMBIENT_VOLUME = 0.35
 const val MAX_SESSION_NOTE_LENGTH = 200
+const val MAX_CYCLE_GOAL_LENGTH = 140
 const val MAX_CUSTOM_SOUND_NAME_LENGTH = 60
-const val MAX_CUSTOM_SOUND_BYTES = 25 * 1024 * 1024L
+const val MAX_CUSTOM_SOUND_BYTES = 60 * 1024 * 1024L
 const val SOUND_UPLOAD_CHUNK_SIZE = 384_000
 const val MAX_CUSTOM_SOUNDS = 50
 
@@ -46,12 +47,23 @@ data class CustomSoundTrack(
 
 @Immutable
 @Serializable
+data class CustomCycleConfig(
+    val focusMin: Int = 40,
+    val shortBreakMin: Int = 8,
+    val longBreakMin: Int = 20,
+    val roundsBeforeLongBreak: Int = 3,
+)
+
+@Immutable
+@Serializable
 data class FocusMode(
     val id: String,
     val name: String,
     val icon: String,
     val defaultTimerKind: String,
     val defaultDurationMinutes: Int,
+    val defaultProtocol: String? = null,
+    val customCycle: CustomCycleConfig? = null,
     val order: Int,
     val createdAt: String,
     val updatedAt: String,
@@ -72,6 +84,16 @@ data class ActiveSession(
     val accumulatedElapsedSec: Int,
     val resistedDistractions: Int,
     val snoozedDistractions: Int,
+    val protocol: String? = null,
+    val customCycle: CustomCycleConfig? = null,
+    val phase: String? = null,
+    val roundIndex: Int? = null,
+    val totalRounds: Int? = null,
+    val phaseTargetSec: Int? = null,
+    val phaseStartedAt: String? = null,
+    val phaseAccumulatedSec: Int? = null,
+    val cycleGoal: String? = null,
+    val completedFocusRounds: Int? = null,
 )
 
 @Immutable
@@ -91,6 +113,9 @@ data class FocusSession(
     val snoozedDistractions: Int,
     val hadBrokenDistraction: Boolean,
     val note: String? = null,
+    val protocol: String? = null,
+    val cycleGoal: String? = null,
+    val focusQuality: Int? = null,
 )
 
 @Immutable
@@ -173,6 +198,14 @@ fun normalizeSessionNote(value: String?): String? {
     val trimmed = value?.trim()?.take(MAX_SESSION_NOTE_LENGTH).orEmpty()
     return trimmed.ifEmpty { null }
 }
+
+fun normalizeCycleGoal(value: String?): String? {
+    val trimmed = value?.trim()?.take(MAX_CYCLE_GOAL_LENGTH).orEmpty()
+    return trimmed.ifEmpty { null }
+}
+
+fun normalizeFocusQuality(value: Int?): Int? =
+    if (value != null && value in 1..3) value else null
 
 fun normalizeSyncedSettings(raw: SyncedSettings?, fallbackUpdatedAt: String = Instant.now().toString()): SyncedSettings {
     if (raw == null) return SyncedSettings(updatedAt = fallbackUpdatedAt)
@@ -361,6 +394,8 @@ object SyncMutationFactory {
         icon: String,
         defaultTimerKind: String,
         defaultDurationMinutes: Int,
+        defaultProtocol: String? = null,
+        customCycle: CustomCycleConfig? = null,
     ): SyncMutation = SyncMutation(
         id = id,
         timestamp = timestamp,
@@ -372,6 +407,12 @@ object SyncMutationFactory {
             put("icon", icon)
             put("defaultTimerKind", defaultTimerKind)
             put("defaultDurationMinutes", defaultDurationMinutes)
+            if (defaultProtocol != null) {
+                put("defaultProtocol", defaultProtocol)
+            }
+            if (customCycle != null) {
+                put("customCycle", AppJson.encodeToJsonElement(customCycle))
+            }
         },
     )
 
@@ -462,8 +503,10 @@ object SyncMutationFactory {
         status: String,
         hadBrokenDistraction: Boolean? = null,
         note: String? = null,
+        focusQuality: Int? = null,
     ): SyncMutation {
         val cleanNote = normalizeSessionNote(note)
+        val cleanQuality = normalizeFocusQuality(focusQuality)
         return SyncMutation(
             id = id,
             timestamp = timestamp,
@@ -480,9 +523,152 @@ object SyncMutationFactory {
                 if (cleanNote != null) {
                     put("note", cleanNote)
                 }
+                if (cleanQuality != null) {
+                    put("focusQuality", cleanQuality)
+                }
             },
         )
     }
+
+    fun sessionFocusComplete(
+        id: String,
+        timestamp: String,
+        clientId: String,
+        sessionId: String,
+        endedAt: String,
+        elapsedSec: Int,
+        startBreakImmediately: Boolean? = null,
+        breakDurationSec: Int? = null,
+        note: String? = null,
+        focusQuality: Int? = null,
+    ): SyncMutation {
+        val cleanNote = normalizeSessionNote(note)
+        val cleanQuality = normalizeFocusQuality(focusQuality)
+        return SyncMutation(
+            id = id,
+            timestamp = timestamp,
+            clientId = clientId,
+            type = "session:focusComplete",
+            payload = buildJsonObject {
+                put("sessionId", sessionId)
+                put("endedAt", endedAt)
+                put("elapsedSec", elapsedSec)
+                if (startBreakImmediately != null) {
+                    put("startBreakImmediately", startBreakImmediately)
+                }
+                if (breakDurationSec != null) {
+                    put("breakDurationSec", breakDurationSec)
+                }
+                if (cleanNote != null) {
+                    put("note", cleanNote)
+                }
+                if (cleanQuality != null) {
+                    put("focusQuality", cleanQuality)
+                }
+            },
+        )
+    }
+
+    fun sessionExtendFocus(
+        id: String,
+        timestamp: String,
+        clientId: String,
+        sessionId: String,
+        extraSec: Int? = null,
+        extendedAt: String,
+    ): SyncMutation = SyncMutation(
+        id = id,
+        timestamp = timestamp,
+        clientId = clientId,
+        type = "session:extendFocus",
+        payload = buildJsonObject {
+            put("sessionId", sessionId)
+            if (extraSec != null) {
+                put("extraSec", extraSec)
+            }
+            put("extendedAt", extendedAt)
+        },
+    )
+
+    fun sessionStartBreak(
+        id: String,
+        timestamp: String,
+        clientId: String,
+        sessionId: String,
+        startedAt: String,
+        breakDurationSec: Int? = null,
+    ): SyncMutation = SyncMutation(
+        id = id,
+        timestamp = timestamp,
+        clientId = clientId,
+        type = "session:startBreak",
+        payload = buildJsonObject {
+            put("sessionId", sessionId)
+            put("startedAt", startedAt)
+            if (breakDurationSec != null) {
+                put("breakDurationSec", breakDurationSec)
+            }
+        },
+    )
+
+    fun sessionBreakComplete(
+        id: String,
+        timestamp: String,
+        clientId: String,
+        sessionId: String,
+        endedAt: String,
+    ): SyncMutation = SyncMutation(
+        id = id,
+        timestamp = timestamp,
+        clientId = clientId,
+        type = "session:breakComplete",
+        payload = buildJsonObject {
+            put("sessionId", sessionId)
+            put("endedAt", endedAt)
+        },
+    )
+
+    fun sessionExtendBreak(
+        id: String,
+        timestamp: String,
+        clientId: String,
+        sessionId: String,
+        extraSec: Int? = null,
+        extendedAt: String,
+    ): SyncMutation = SyncMutation(
+        id = id,
+        timestamp = timestamp,
+        clientId = clientId,
+        type = "session:extendBreak",
+        payload = buildJsonObject {
+            put("sessionId", sessionId)
+            if (extraSec != null) {
+                put("extraSec", extraSec)
+            }
+            put("extendedAt", extendedAt)
+        },
+    )
+
+    fun sessionStartNextRound(
+        id: String,
+        timestamp: String,
+        clientId: String,
+        sessionId: String,
+        startedAt: String,
+        cycleGoal: String? = null,
+    ): SyncMutation = SyncMutation(
+        id = id,
+        timestamp = timestamp,
+        clientId = clientId,
+        type = "session:startNextRound",
+        payload = buildJsonObject {
+            put("sessionId", sessionId)
+            put("startedAt", startedAt)
+            if (cycleGoal != null) {
+                put("cycleGoal", normalizeCycleGoal(cycleGoal) ?: "")
+            }
+        },
+    )
 
     fun sessionCancel(
         id: String,

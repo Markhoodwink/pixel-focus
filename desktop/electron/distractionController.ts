@@ -2,6 +2,7 @@ import crypto from 'node:crypto';
 import {
   computeActiveElapsedSec,
   DistractionAction,
+  isFocusShieldActive,
   PublicSyncState,
   SyncMutation,
 } from '@pixel-focus/shared';
@@ -63,8 +64,7 @@ export class DistractionController {
   syncRuntimeState(state: PublicSyncState): void {
     const active = state.activeSession;
     const shouldWatch =
-      Boolean(active) &&
-      active?.status === 'running' &&
+      isFocusShieldActive(active) &&
       state.settings.antiDistractionEnabled;
 
     if (shouldWatch) {
@@ -125,7 +125,7 @@ export class DistractionController {
     }
 
     const active = state.activeSession;
-    if (!active || active.status !== 'running' || !state.settings.antiDistractionEnabled) {
+    if (!active || !isFocusShieldActive(active) || !state.settings.antiDistractionEnabled) {
       return;
     }
 

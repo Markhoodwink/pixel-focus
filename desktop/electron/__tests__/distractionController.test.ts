@@ -294,4 +294,92 @@ describe('DistractionController', () => {
     expect(controller.getActiveAlert()?.ruleId).toBe('rule-telegram');
     expect(controller.getActiveAlert()?.isBrowserTab).toBe(false);
   });
+
+  it('releases distraction shield completely during break and awaiting phases, and re-engages on next focus round', () => {
+    const watcher = {
+      start: vi.fn(),
+      stop: vi.fn(),
+      minimizeWindow: vi.fn(),
+      closeTab: vi.fn(),
+      resetLastSignature: vi.fn(),
+    };
+    const overlayHost = {
+      showOverlay: vi.fn(),
+      hideOverlay: vi.fn(),
+      destroyOverlay: vi.fn(),
+      getOwnWindowHwnds: vi.fn(() => [9001]),
+    };
+
+    const controller = new DistractionController({
+      watcher,
+      overlayHost,
+      ownPid: 4242,
+      getClientId: () => 'win-test',
+      enqueueMutation: vi.fn(),
+      onAlertChanged: vi.fn(),
+      onStateBroadcast: vi.fn(),
+      onSyncNow: vi.fn(),
+    });
+
+    const baseState = toPublicSyncState(createInitialSyncState('2026-12-17T10:00:00.000Z'));
+    const focusState = {
+      ...baseState,
+      activeSession: {
+        ...makeRunningSession('cyc-1'),
+        protocol: 'deep_50_10' as const,
+        phase: 'focus' as const,
+        roundIndex: 1,
+        totalRounds: 3,
+      },
+    };
+
+    controller.syncRuntimeState(focusState);
+    expect(watcher.start).toHaveBeenCalledTimes(1);
+
+    controller.handleForegroundChange(
+      { processName: 'Telegram.exe', windowTitle: 'Telegram', hwnd: 55555, processId: 9000 },
+      focusState,
+    );
+    expect(overlayHost.showOverlay).toHaveBeenCalledTimes(1);
+    expect(controller.getActiveAlert()).not.toBeNull();
+
+    // Entering break stops watcher and destroys active overlay
+    const breakState = {
+      ...focusState,
+      activeSession: {
+        ...focusState.activeSession,
+        phase: 'break' as const,
+        status: 'running' as const,
+      },
+    };
+    controller.syncRuntimeState(breakState);
+    expect(watcher.stop).toHaveBeenCalledTimes(1);
+    expect(overlayHost.destroyOverlay).toHaveBeenCalledTimes(1);
+    expect(controller.getActiveAlert()).toBeNull();
+
+    // Distraction apps during break must not trigger overlay
+    controller.handleForegroundChange(
+      { processName: 'Telegram.exe', windowTitle: 'Telegram', hwnd: 55555, processId: 9000 },
+      breakState,
+    );
+    expect(overlayHost.showOverlay).toHaveBeenCalledTimes(1);
+
+    // awaiting_break and awaiting_next_focus keep watcher stopped
+    controller.syncRuntimeState({
+      ...focusState,
+      activeSession: { ...focusState.activeSession, phase: 'awaiting_break', status: 'paused' },
+    });
+    controller.syncRuntimeState({
+      ...focusState,
+      activeSession: { ...focusState.activeSession, phase: 'awaiting_next_focus', status: 'paused' },
+    });
+    expect(watcher.start).toHaveBeenCalledTimes(1);
+
+    // Starting round 2 restarts watcher
+    controller.syncRuntimeState({
+      ...focusState,
+      activeSession: { ...focusState.activeSession, phase: 'focus', status: 'running', roundIndex: 2 },
+    });
+    expect(watcher.start).toHaveBeenCalledTimes(2);
+  });
 });

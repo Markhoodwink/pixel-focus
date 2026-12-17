@@ -1,4 +1,5 @@
 import React, { useId } from 'react';
+import { SessionPhase } from '@pixel-focus/shared';
 
 interface GlassCircularTimerProps {
   clockText: string;
@@ -6,6 +7,9 @@ interface GlassCircularTimerProps {
   isRunning: boolean;
   isPaused: boolean;
   isCompleted?: boolean;
+  phase?: SessionPhase;
+  roundBadge?: string;
+  cycleGoal?: string;
   subtitle: string;
   modeLabel?: string;
   size?: 'lg' | 'sm';
@@ -19,6 +23,9 @@ export const GlassCircularTimer: React.FC<GlassCircularTimerProps> = ({
   isRunning,
   isPaused,
   isCompleted = false,
+  phase = 'focus',
+  roundBadge,
+  cycleGoal,
   subtitle,
   modeLabel,
   size = 'lg',
@@ -42,29 +49,40 @@ export const GlassCircularTimer: React.FC<GlassCircularTimerProps> = ({
     ? 'h-[212px] w-[212px] min-[500px]:h-[228px] min-[500px]:w-[228px]'
     : 'h-[146px] w-[146px]';
 
-  const statusText = isCompleted
-    ? 'Завершено'
-    : isRunning
-      ? 'В потоке'
-      : isPaused
-        ? 'На паузе'
-        : 'Готов к фокусу';
+  const isBreakPhase = phase === 'break' || phase === 'awaiting_next_focus';
+  const isAwaitingBreak = phase === 'awaiting_break';
+
+  const statusText = isCompleted || isAwaitingBreak
+    ? 'Раунд завершён'
+    : phase === 'break'
+      ? isPaused
+        ? 'Пауза перерыва'
+        : 'Перерыв'
+      : phase === 'awaiting_next_focus'
+        ? 'Отдых завершён'
+        : isRunning
+          ? 'В потоке'
+          : isPaused
+            ? 'На паузе'
+            : 'Готов к фокусу';
 
   return (
-    <div className={`flex flex-col items-center justify-center ${isLarge ? 'my-2 sm:my-3' : 'my-1'}`}>
+    <div className={`flex flex-col items-center justify-center ${isLarge ? 'my-2 sm:my-2.5' : 'my-0.5'}`}>
       <div className={`relative flex items-center justify-center ${boxSizeClass}`}>
         {/* Ambient radial halo aura behind SVG dial */}
         <div
           aria-hidden="true"
           className="pointer-events-none absolute inset-2 rounded-full transition-all duration-500"
           style={{
-            background: isCompleted
-              ? 'radial-gradient(circle, rgba(82, 183, 136, 0.24) 0%, transparent 72%)'
-              : isRunning
-                ? 'radial-gradient(circle, rgba(var(--pf-accent-rgb), 0.28) 0%, rgba(var(--pf-accent-rgb), 0.08) 54%, transparent 74%)'
-                : isPaused
-                  ? 'radial-gradient(circle, rgba(var(--pf-accent-rgb), 0.14) 0%, transparent 72%)'
-                  : 'radial-gradient(circle, rgba(var(--pf-accent-rgb), 0.10) 0%, transparent 72%)',
+            background: isCompleted || isAwaitingBreak
+              ? 'radial-gradient(circle, rgba(82, 183, 136, 0.26) 0%, transparent 72%)'
+              : isBreakPhase
+                ? 'radial-gradient(circle, rgba(82, 183, 136, 0.22) 0%, rgba(168, 218, 220, 0.10) 54%, transparent 74%)'
+                : isRunning
+                  ? 'radial-gradient(circle, rgba(var(--pf-accent-rgb), 0.28) 0%, rgba(var(--pf-accent-rgb), 0.08) 54%, transparent 74%)'
+                  : isPaused
+                    ? 'radial-gradient(circle, rgba(var(--pf-accent-rgb), 0.14) 0%, transparent 72%)'
+                    : 'radial-gradient(circle, rgba(var(--pf-accent-rgb), 0.10) 0%, transparent 72%)',
             filter: 'blur(12px)',
           }}
         />
@@ -88,10 +106,15 @@ export const GlassCircularTimer: React.FC<GlassCircularTimerProps> = ({
         >
           <defs>
             <linearGradient id={gradId} x1="0%" y1="0%" x2="100%" y2="100%">
-              {isCompleted ? (
+              {isCompleted || isAwaitingBreak ? (
                 <>
                   <stop offset="0%" stopColor="var(--pf-success)" />
-                  <stop offset="100%" stopColor="var(--pf-ring-end)" />
+                  <stop offset="100%" stopColor="var(--pf-accent-2)" />
+                </>
+              ) : isBreakPhase ? (
+                <>
+                  <stop offset="0%" stopColor="var(--pf-accent-2)" />
+                  <stop offset="100%" stopColor="var(--pf-success)" />
                 </>
               ) : (
                 <>
@@ -106,9 +129,15 @@ export const GlassCircularTimer: React.FC<GlassCircularTimerProps> = ({
               <feDropShadow
                 dx="0"
                 dy="0"
-                stdDeviation={isRunning || isCompleted ? '4.2' : '2.2'}
-                floodColor={isCompleted ? 'var(--pf-success)' : 'var(--pf-accent)'}
-                floodOpacity={isRunning || isCompleted ? '0.65' : '0.32'}
+                stdDeviation={isRunning || isCompleted || isAwaitingBreak ? '4.2' : '2.2'}
+                floodColor={
+                  isCompleted || isAwaitingBreak
+                    ? 'var(--pf-success)'
+                    : isBreakPhase
+                      ? 'var(--pf-accent-2)'
+                      : 'var(--pf-accent)'
+                }
+                floodOpacity={isRunning || isCompleted || isAwaitingBreak ? '0.65' : '0.32'}
               />
             </filter>
           </defs>
@@ -167,7 +196,7 @@ export const GlassCircularTimer: React.FC<GlassCircularTimerProps> = ({
               cy={tipY}
               r={isLarge ? '5.5' : '6'}
               fill="var(--pf-accent-text)"
-              stroke="var(--pf-ring-start)"
+              stroke={isBreakPhase ? 'var(--pf-accent-2)' : 'var(--pf-ring-start)'}
               strokeWidth="2"
               filter={`url(#${glowId})`}
             />
@@ -176,22 +205,22 @@ export const GlassCircularTimer: React.FC<GlassCircularTimerProps> = ({
 
         {/* Center text stack */}
         <div className="pointer-events-none absolute inset-0 z-20 flex flex-col items-center justify-center px-6 text-center">
-          {modeLabel && isLarge ? (
+          {(roundBadge || (modeLabel && isLarge)) ? (
             <span
-              className="mb-1 max-w-[138px] truncate rounded-full border px-2.5 py-0.5 text-[11px] font-semibold"
+              className="mb-1 max-w-[146px] truncate rounded-full border px-2.5 py-0.5 text-[11px] font-semibold"
               style={{
                 backgroundColor: 'var(--pf-glass-inset-bg)',
                 borderColor: 'var(--pf-glass-border)',
                 color: 'var(--pf-text-muted)',
               }}
             >
-              {modeLabel}
+              {roundBadge ?? modeLabel}
             </span>
           ) : null}
 
           <div
             className={`font-digits font-bold leading-none tracking-tight ${
-              isLarge ? 'text-[34px] min-[500px]:text-[40px]' : 'text-[24px]'
+              isLarge ? 'text-[34px] min-[500px]:text-[40px]' : 'text-[23px]'
             }`}
             style={{ color: 'var(--pf-text)' }}
           >
@@ -201,11 +230,13 @@ export const GlassCircularTimer: React.FC<GlassCircularTimerProps> = ({
           <span
             className={`font-semibold leading-tight ${isLarge ? 'mt-2 text-[12px]' : 'mt-1 text-[11px]'}`}
             style={{
-              color: isCompleted
+              color: isCompleted || isAwaitingBreak
                 ? 'var(--pf-success)'
-                : isRunning
-                  ? 'var(--pf-accent)'
-                  : 'var(--pf-text-muted)',
+                : isBreakPhase
+                  ? 'var(--pf-accent-2)'
+                  : isRunning
+                    ? 'var(--pf-accent)'
+                    : 'var(--pf-text-muted)',
             }}
           >
             {statusText}
@@ -213,9 +244,25 @@ export const GlassCircularTimer: React.FC<GlassCircularTimerProps> = ({
         </div>
       </div>
 
+      {cycleGoal ? (
+        <div
+          className={`max-w-full truncate rounded-full border px-3 py-0.5 text-center font-semibold ${
+            isLarge ? 'mt-2 text-[12px]' : 'mt-1 text-[11px]'
+          }`}
+          style={{
+            backgroundColor: 'var(--pf-glass-inset-bg)',
+            borderColor: 'var(--pf-glass-border)',
+            color: 'var(--pf-text)',
+          }}
+          title={cycleGoal}
+        >
+          Цель: {cycleGoal}
+        </div>
+      ) : null}
+
       {subtitle ? (
         <div
-          className={`text-center font-medium ${isLarge ? 'mt-2.5 text-[13px]' : 'mt-1.5 text-[12px]'}`}
+          className={`text-center font-medium ${isLarge ? 'mt-2 text-[13px]' : 'mt-1 text-[11px]'}`}
           style={{ color: 'var(--pf-text-muted)' }}
         >
           {subtitle}

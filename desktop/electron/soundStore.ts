@@ -106,7 +106,7 @@ export class DesktopSoundStore {
 
     const stat = await fs.promises.stat(sourcePath);
     if (!stat.isFile() || stat.size <= 0 || stat.size > MAX_CUSTOM_SOUND_BYTES) {
-      throw new Error('Размер аудиофайла должен быть не больше 25 МБ.');
+      throw new Error('Размер аудиофайла должен быть не больше 60 МБ.');
     }
 
     const id = crypto.randomUUID();
@@ -227,8 +227,14 @@ export class DesktopSoundStore {
     baseUrl: string,
     syncToken: string,
   ): Promise<boolean> {
+    let fileHandle: fs.promises.FileHandle | null = null;
     try {
-      const fileBuf = await fs.promises.readFile(localPath);
+      const stat = await fs.promises.stat(localPath);
+      const totalBytes = stat.size;
+      if (totalBytes <= 0 || totalBytes > MAX_CUSTOM_SOUND_BYTES) {
+        return false;
+      }
+
       const authHeaders: Record<string, string> = {};
       if (syncToken.trim()) {
         authHeaders.Authorization = `Bearer ${syncToken.trim()}`;
@@ -245,7 +251,7 @@ export class DesktopSoundStore {
           name: track.name,
           fileName: track.fileName,
           mimeType: track.mimeType,
-          sizeBytes: fileBuf.length,
+          sizeBytes: totalBytes,
         }),
       });
       if (!initRes.ok) {
@@ -264,9 +270,16 @@ export class DesktopSoundStore {
         SOUND_UPLOAD_CHUNK_SIZE,
         Math.max(64 * 1024, initData.chunkSize ?? SOUND_UPLOAD_CHUNK_SIZE),
       );
+      fileHandle = await fs.promises.open(localPath, 'r');
+      const chunkBuffer = Buffer.allocUnsafe(chunkSize);
       let index = 0;
-      for (let offset = 0; offset < fileBuf.length; offset += chunkSize) {
-        const slice = fileBuf.subarray(offset, Math.min(fileBuf.length, offset + chunkSize));
+      for (let offset = 0; offset < totalBytes; offset += chunkSize) {
+        const toRead = Math.min(chunkSize, totalBytes - offset);
+        const { bytesRead } = await fileHandle.read(chunkBuffer, 0, toRead, offset);
+        if (bytesRead <= 0) {
+          return false;
+        }
+        const slice = chunkBuffer.subarray(0, bytesRead);
         const chunkRes = await fetch(
           `${baseUrl}/api/sounds/upload/${encodeURIComponent(initData.uploadId)}/chunk?index=${index}`,
           {
@@ -294,6 +307,8 @@ export class DesktopSoundStore {
       return completeRes.ok;
     } catch {
       return false;
+    } finally {
+      await fileHandle?.close().catch(() => undefined);
     }
   }
 

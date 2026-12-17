@@ -21,6 +21,75 @@ export interface LoadedCustomSound {
 
 export type CustomSoundLoader = (soundId: string) => Promise<LoadedCustomSound | null>;
 
+/**
+ * Plays a gentle two-tone bell chime once when a focus round or break completes.
+ */
+export function playPhaseCompleteChime(kind: 'focus' | 'break', volume = 0.5): void {
+  const AudioCtx =
+    typeof window !== 'undefined'
+      ? (window.AudioContext ||
+          (window as unknown as { webkitAudioContext?: typeof AudioContext })
+            .webkitAudioContext)
+      : undefined;
+  if (!AudioCtx) {
+    return;
+  }
+
+  let ctx: AudioContext;
+  try {
+    ctx = new AudioCtx();
+  } catch {
+    return;
+  }
+
+  const safeVol = Math.max(0.08, Math.min(0.85, Number.isFinite(volume) ? volume : 0.5));
+  if (ctx.state === 'suspended') {
+    void ctx.resume().catch(() => undefined);
+  }
+
+  const now = ctx.currentTime;
+  const tones = kind === 'focus' ? [523.25, 783.99] : [783.99, 659.25];
+
+  tones.forEach((freq, idx) => {
+    const startAt = now + idx * 0.19;
+    const dur = idx === 0 ? 0.48 : 0.72;
+
+    const osc = ctx.createOscillator();
+    osc.type = 'sine';
+    osc.frequency.setValueAtTime(freq, startAt);
+
+    const harmonic = ctx.createOscillator();
+    harmonic.type = 'triangle';
+    harmonic.frequency.setValueAtTime(freq * 2, startAt);
+
+    const gain = ctx.createGain();
+    gain.gain.setValueAtTime(0.0001, startAt);
+    gain.gain.linearRampToValueAtTime(safeVol * 0.24, startAt + 0.02);
+    gain.gain.exponentialRampToValueAtTime(0.0001, startAt + dur);
+
+    const harmGain = ctx.createGain();
+    harmGain.gain.setValueAtTime(0.0001, startAt);
+    harmGain.gain.linearRampToValueAtTime(safeVol * 0.05, startAt + 0.015);
+    harmGain.gain.exponentialRampToValueAtTime(0.0001, startAt + dur * 0.55);
+
+    osc.connect(gain);
+    harmonic.connect(harmGain);
+    gain.connect(ctx.destination);
+    harmGain.connect(ctx.destination);
+
+    osc.start(startAt);
+    harmonic.start(startAt);
+    osc.stop(startAt + dur + 0.04);
+    harmonic.stop(startAt + dur + 0.04);
+  });
+
+  if (typeof window !== 'undefined') {
+    window.setTimeout(() => {
+      void ctx.close().catch(() => undefined);
+    }, 1250);
+  }
+}
+
 function createNoiseBuffer(
   ctx: AudioContext,
   durationSec: number,

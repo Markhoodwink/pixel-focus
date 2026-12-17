@@ -1,12 +1,14 @@
 import crypto from 'node:crypto';
 import fs from 'node:fs';
 import path from 'node:path';
-import { app, BrowserWindow, dialog, ipcMain, Menu, Tray } from 'electron';
+import { app, BrowserWindow, dialog, ipcMain, Menu, Notification, Tray } from 'electron';
 import {
   computeActiveElapsedSec,
-  computeRemainingSec,
+  computePhaseRemainingSec,
   DistractionAction,
+  isFocusShieldActive,
   LocalDesktopConfig,
+  resolveSessionPhase,
   SyncMutation,
 } from '@pixel-focus/shared';
 import { DistractionController } from './distractionController.js';
@@ -83,12 +85,19 @@ function applyAutostartSetting(enabled: boolean): void {
 function rebuildTrayMenu(): void {
   if (!tray) return;
   const active = store.getState().activeSession;
+  const phase = resolveSessionPhase(active);
   const { autostart } = store.getLocalConfig();
   const statusLabel = !active
     ? 'Режим покоя (0% нагрузки)'
-    : active.status === 'running'
-      ? `Фокус: ${active.modeName}`
-      : `Пауза: ${active.modeName}`;
+    : phase === 'break'
+      ? `Перерыв: ${active.modeName}`
+      : phase === 'awaiting_break'
+        ? `Раунд завершён: ${active.modeName}`
+        : phase === 'awaiting_next_focus'
+          ? `Перерыв окончен: ${active.modeName}`
+          : active.status === 'running'
+            ? `Фокус: ${active.modeName}`
+            : `Пауза: ${active.modeName}`;
 
   const menuKey = `${statusLabel}|${autostart}|${app.isPackaged}`;
   if (menuKey === lastTrayMenuKey) {
@@ -148,7 +157,7 @@ function updateTrayPresentation(): void {
   const themeId = state.settings.themeId;
   const nextState: TrayVisualState = !active
     ? 'idle'
-    : active.status === 'running'
+    : isFocusShieldActive(active)
       ? 'running'
       : 'paused';
 
@@ -192,26 +201,60 @@ function dispatchLocalAndSync(mutation: SyncMutation): void {
   void syncClient.syncNow();
 }
 
+function showPhaseNotification(title: string, body: string): void {
+  try {
+    if (Notification.isSupported()) {
+      new Notification({ title, body, silent: false }).show();
+    }
+  } catch {
+    // ignore notification failures on restricted desktops
+  }
+}
+
 function checkCountdownAutoComplete(): void {
   const active = store.getState().activeSession;
-  if (!active || active.status !== 'running' || active.timerKind !== 'timer') {
+  if (!active || active.status !== 'running') {
     return;
   }
-  const remaining = computeRemainingSec(active);
-  if (remaining !== null && remaining <= 0) {
-    const nowIso = new Date().toISOString();
+  const phase = resolveSessionPhase(active);
+  const remaining = computePhaseRemainingSec(active);
+  if (remaining === null || remaining > 0) {
+    return;
+  }
+
+  const nowIso = new Date().toISOString();
+  if (phase === 'focus') {
+    const elapsedSec = active.phaseTargetSec ?? active.targetDurationSec ?? computeActiveElapsedSec(active);
     dispatchLocalAndSync({
       id: crypto.randomUUID(),
       timestamp: nowIso,
       clientId: store.getClientId(),
-      type: 'session:finish',
+      type: 'session:focusComplete',
       payload: {
         sessionId: active.id,
         endedAt: nowIso,
-        elapsedSec: active.targetDurationSec ?? computeActiveElapsedSec(active),
-        status: 'completed',
+        elapsedSec,
       },
     });
+    showPhaseNotification(
+      'Раунд фокуса завершён',
+      `Режим «${active.modeName}»: время на перерыв. Нажмите «Начать перерыв», когда будете готовы.`,
+    );
+  } else if (phase === 'break') {
+    dispatchLocalAndSync({
+      id: crypto.randomUUID(),
+      timestamp: nowIso,
+      clientId: store.getClientId(),
+      type: 'session:breakComplete',
+      payload: {
+        sessionId: active.id,
+        endedAt: nowIso,
+      },
+    });
+    showPhaseNotification(
+      'Перерыв окончен',
+      `Режим «${active.modeName}»: можно начинать следующий раунд фокуса.`,
+    );
   }
 }
 

@@ -1,12 +1,20 @@
 import React, { useEffect, useState } from 'react';
 import {
+  CustomCycleConfig,
+  DEFAULT_CUSTOM_CYCLE,
   FOCUS_ICON_CATALOG,
   FocusIconId,
   FocusMode,
+  getStudyProtocolPreset,
+  normalizeCustomCycleConfig,
+  resolveCycleConfig,
+  resolveProtocolFromMode,
+  StudyProtocolId,
   TimerKind,
 } from '@pixel-focus/shared';
 import { FocusIcon } from './Icons';
 import { PixelButton, PixelModal } from './PixelUI';
+import { StudyProtocolPicker } from './StudyProtocolPicker';
 
 interface ModeFormModalProps {
   open: boolean;
@@ -17,10 +25,10 @@ interface ModeFormModalProps {
     icon: FocusIconId;
     defaultTimerKind: TimerKind;
     defaultDurationMinutes: number;
+    defaultProtocol?: StudyProtocolId;
+    customCycle?: CustomCycleConfig;
   }) => Promise<void> | void;
 }
-
-const DURATION_PRESETS = [15, 25, 45, 60, 90];
 
 export const ModeFormModal: React.FC<ModeFormModalProps> = ({
   open,
@@ -30,8 +38,8 @@ export const ModeFormModal: React.FC<ModeFormModalProps> = ({
 }) => {
   const [name, setName] = useState('');
   const [icon, setIcon] = useState<FocusIconId>('book');
-  const [timerKind, setTimerKind] = useState<TimerKind>('timer');
-  const [durationMinutes, setDurationMinutes] = useState(25);
+  const [protocol, setProtocol] = useState<StudyProtocolId>('pomodoro_25_5');
+  const [customCycle, setCustomCycle] = useState<CustomCycleConfig>({ ...DEFAULT_CUSTOM_CYCLE });
   const [error, setError] = useState<string | null>(null);
 
   useEffect(() => {
@@ -39,13 +47,14 @@ export const ModeFormModal: React.FC<ModeFormModalProps> = ({
     if (editingMode) {
       setName(editingMode.name);
       setIcon(editingMode.icon);
-      setTimerKind(editingMode.defaultTimerKind);
-      setDurationMinutes(editingMode.defaultDurationMinutes);
+      const resolved = resolveProtocolFromMode(editingMode);
+      setProtocol(resolved.protocol);
+      setCustomCycle(resolved.customCycle);
     } else {
       setName('');
       setIcon('book');
-      setTimerKind('timer');
-      setDurationMinutes(25);
+      setProtocol('pomodoro_25_5');
+      setCustomCycle({ ...DEFAULT_CUSTOM_CYCLE });
     }
     setError(null);
   }, [open, editingMode]);
@@ -61,19 +70,19 @@ export const ModeFormModal: React.FC<ModeFormModalProps> = ({
       setError('Название не должно превышать 32 символа.');
       return;
     }
-    if (
-      timerKind === 'timer' &&
-      (Number.isNaN(durationMinutes) || durationMinutes < 1 || durationMinutes > 480)
-    ) {
-      setError('Укажите длительность от 1 до 480 минут.');
-      return;
-    }
+
+    const preset = getStudyProtocolPreset(protocol);
+    const normalizedCustom = normalizeCustomCycleConfig(customCycle);
+    const cfg = resolveCycleConfig(protocol, normalizedCustom);
+    const durationMinutes = cfg ? cfg.focusMin : 25;
 
     await onSave({
       name: trimmed,
       icon,
-      defaultTimerKind: timerKind,
+      defaultTimerKind: preset.timerKind,
       defaultDurationMinutes: durationMinutes,
+      defaultProtocol: protocol,
+      ...(protocol === 'custom_cycle' ? { customCycle: normalizedCustom } : {}),
     });
     onClose();
   };
@@ -130,53 +139,15 @@ export const ModeFormModal: React.FC<ModeFormModalProps> = ({
         </div>
 
         <div>
-          <div className="mb-1.5 text-[14px] font-bold">Тип отсчёта по умолчанию</div>
-          <div className="grid grid-cols-2 gap-2">
-            <PixelButton
-              size="sm"
-              variant={timerKind === 'timer' ? 'secondary' : 'neutral'}
-              onClick={() => setTimerKind('timer')}
-            >
-              Таймер
-            </PixelButton>
-            <PixelButton
-              size="sm"
-              variant={timerKind === 'stopwatch' ? 'secondary' : 'neutral'}
-              onClick={() => setTimerKind('stopwatch')}
-            >
-              Секундомер
-            </PixelButton>
-          </div>
+          <div className="mb-1.5 text-[14px] font-bold">Учебный цикл по умолчанию</div>
+          <StudyProtocolPicker
+            protocol={protocol}
+            customCycle={customCycle}
+            onChangeProtocol={setProtocol}
+            onChangeCustomCycle={setCustomCycle}
+            showGoalInput={false}
+          />
         </div>
-
-        {timerKind === 'timer' ? (
-          <div>
-            <label className="mb-1.5 block text-[14px] font-bold" htmlFor="mode-duration-input">
-              Длительность (минуты)
-            </label>
-            <div className="mb-2 flex flex-wrap gap-1.5">
-              {DURATION_PRESETS.map((preset) => (
-                <PixelButton
-                  key={preset}
-                  size="sm"
-                  variant={durationMinutes === preset ? 'secondary' : 'neutral'}
-                  onClick={() => setDurationMinutes(preset)}
-                >
-                  {preset} мин
-                </PixelButton>
-              ))}
-            </div>
-            <input
-              id="mode-duration-input"
-              type="number"
-              min={1}
-              max={480}
-              value={durationMinutes}
-              onChange={(e) => setDurationMinutes(Number(e.target.value))}
-              className="glass-input w-28 px-3 py-1.5 text-[15px] font-bold tabular-nums"
-            />
-          </div>
-        ) : null}
 
         {error ? (
           <div className="text-[14px] font-bold" style={{ color: 'var(--pf-danger)' }}>

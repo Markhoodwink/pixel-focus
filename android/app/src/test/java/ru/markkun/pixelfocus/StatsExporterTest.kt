@@ -151,4 +151,76 @@ class StatsExporterTest {
         assertEquals(2, obj["topDistractions"]!!.jsonArray.size)
         assertEquals(2, obj["sessions"]!!.jsonArray.size)
     }
+
+    @Test
+    fun `includes byProtocol and avgFocusQuality in markdown and json export`() {
+        val ratedSessions = listOf(
+            FocusSession(
+                id = "p1",
+                modeId = "m1",
+                modeName = "Матан",
+                modeIcon = "flask",
+                timerKind = "timer",
+                targetDurationSec = 1500,
+                elapsedSec = 1500,
+                status = "completed",
+                startedAt = "2026-12-16T09:00:00Z",
+                endedAt = "2026-12-16T09:25:00Z",
+                resistedDistractions = 0,
+                snoozedDistractions = 0,
+                hadBrokenDistraction = false,
+                protocol = "pomodoro_25_5",
+                cycleGoal = "Пределы",
+                focusQuality = 3,
+                note = "Отлично",
+            ),
+            FocusSession(
+                id = "p2",
+                modeId = "m1",
+                modeName = "Матан",
+                modeIcon = "flask",
+                timerKind = "timer",
+                targetDurationSec = 1500,
+                elapsedSec = 1500,
+                status = "completed",
+                startedAt = "2026-12-16T10:00:00Z",
+                endedAt = "2026-12-16T10:25:00Z",
+                resistedDistractions = 0,
+                snoozedDistractions = 0,
+                hadBrokenDistraction = false,
+                protocol = "pomodoro_25_5",
+                focusQuality = 2,
+            ),
+        )
+
+        val snap = StatsExporter.buildAnalyticsSnapshot(
+            sessions = ratedSessions,
+            distractionEvents = emptyList(),
+            modes = modes,
+            dailyGoalMinutes = 60,
+            period = ExportPeriod.DAYS_7,
+            today = LocalDate.of(2026, 12, 16),
+            zoneId = ZoneOffset.UTC,
+            nowIso = "2026-12-16T18:00:00Z",
+        )
+        assertEquals(1, snap.byProtocol.size)
+        assertEquals("pomodoro_25_5", snap.byProtocol[0].protocol)
+        assertEquals(2, snap.byProtocol[0].ratedCount)
+        assertEquals(2.5, snap.byProtocol[0].avgFocusQuality ?: 0.0, 0.001)
+
+        val md = StatsExporter.buildAiMarkdownReport(
+            sessions = ratedSessions,
+            distractionEvents = emptyList(),
+            modes = modes,
+            dailyGoalMinutes = 60,
+            period = ExportPeriod.DAYS_7,
+            today = LocalDate.of(2026, 12, 16),
+            zoneId = ZoneOffset.UTC,
+            nowIso = "2026-12-16T18:00:00Z",
+        )
+        assertTrue(md.contains("## Эффективность по протоколам"))
+        assertTrue(md.contains("| 25/5 | 50 мин | 2 | 100% | 2.5 (2) |"))
+        assertTrue(md.contains("Глубокий поток"))
+        assertTrue(md.contains("Цель: Пределы · Отлично"))
+    }
 }

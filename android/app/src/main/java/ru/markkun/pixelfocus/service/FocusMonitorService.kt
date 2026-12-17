@@ -20,6 +20,7 @@ import ru.markkun.pixelfocus.PixelFocusApplication
 import ru.markkun.pixelfocus.data.ActiveSession
 import ru.markkun.pixelfocus.data.Formatters
 import ru.markkun.pixelfocus.data.StateReducer
+import ru.markkun.pixelfocus.data.StudyCycles
 
 class FocusMonitorService : Service() {
     private val handler = Handler(Looper.getMainLooper())
@@ -84,20 +85,48 @@ class FocusMonitorService : Service() {
             return
         }
 
+        val shieldActive = StudyCycles.isFocusShieldActive(active)
         ambientPlayer.syncState(
             sound = state.settings.ambientSound,
             volume = state.settings.ambientVolume,
-            shouldPlay = active.status == "running",
+            shouldPlay = shieldActive,
         )
 
         val nowMs = System.currentTimeMillis()
-        if (active.status == "running" && active.timerKind == "timer") {
-            val remaining = StateReducer.computeRemainingSec(active, nowMs)
-            if (remaining != null && remaining <= 0) {
-                repo.finishActiveSession("completed", nowMs)
-                overlayController.dismiss()
-                stopSelf()
-                return
+        val phase = StudyCycles.resolveSessionPhase(active)
+        if (active.status == "running") {
+            if (phase == "focus") {
+                val remaining = StateReducer.computePhaseRemainingSec(active, nowMs)
+                if (remaining != null && remaining <= 0) {
+                    repo.completeFocusPhase(nowMs = nowMs, startBreakImmediately = false)
+                    overlayController.dismiss()
+                    ambientPlayer.playPhaseCompleteChime(isBreakEnd = false)
+                    postPhaseNotification(
+                        title = "${active.modeName} · Раунд фокуса завершён",
+                        text = "Раунд фокуса завершён — время на перерыв",
+                    )
+                    val updated = repo.state.value.activeSession ?: active
+                    val nm = getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager
+                    nm.notify(NOTIFICATION_ID, buildNotification(updated, nowMs))
+                    lastNotificationTickMs = nowMs
+                    return
+                }
+            } else if (phase == "break") {
+                val remaining = StateReducer.computePhaseRemainingSec(active, nowMs)
+                if (remaining != null && remaining <= 0) {
+                    repo.completeBreakPhase(nowMs = nowMs)
+                    overlayController.dismiss()
+                    ambientPlayer.playPhaseCompleteChime(isBreakEnd = true)
+                    postPhaseNotification(
+                        title = "${active.modeName} · Перерыв окончен",
+                        text = "Перерыв окончен — можно начинать следующий раунд",
+                    )
+                    val updated = repo.state.value.activeSession ?: active
+                    val nm = getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager
+                    nm.notify(NOTIFICATION_ID, buildNotification(updated, nowMs))
+                    lastNotificationTickMs = nowMs
+                    return
+                }
             }
         }
 
@@ -110,7 +139,7 @@ class FocusMonitorService : Service() {
             }
         }
 
-        if (active.status != "running" || !state.settings.antiDistractionEnabled) {
+        if (!shieldActive || !state.settings.antiDistractionEnabled) {
             overlayController.dismiss()
             return
         }
@@ -222,7 +251,33 @@ class FocusMonitorService : Service() {
             description = "Показывает активную фокус-сессию и защищает от отвлечений."
             setShowBadge(false)
         }
+        val phaseChannel = NotificationChannel(
+            PHASE_CHANNEL_ID,
+            "Этапы учебного цикла PixelFocus",
+            NotificationManager.IMPORTANCE_DEFAULT,
+        ).apply {
+            description = "Уведомления о завершении раунда фокуса и перерыва."
+        }
         nm.createNotificationChannel(channel)
+        nm.createNotificationChannel(phaseChannel)
+    }
+
+    private fun postPhaseNotification(title: String, text: String) {
+        val openIntent = PendingIntent.getActivity(
+            this,
+            1,
+            Intent(this, MainActivity::class.java),
+            PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE,
+        )
+        val notification = NotificationCompat.Builder(this, PHASE_CHANNEL_ID)
+            .setSmallIcon(android.R.drawable.ic_lock_idle_alarm)
+            .setContentTitle(title)
+            .setContentText(text)
+            .setContentIntent(openIntent)
+            .setAutoCancel(true)
+            .build()
+        val nm = getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager
+        nm.notify(PHASE_NOTIFICATION_ID, notification)
     }
 
     private fun buildNotification(session: ActiveSession, nowMs: Long = System.currentTimeMillis()): Notification {
@@ -232,16 +287,42 @@ class FocusMonitorService : Service() {
             Intent(this, MainActivity::class.java),
             PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE,
         )
-        val sec = if (session.timerKind == "timer") {
-            StateReducer.computeRemainingSec(session, nowMs) ?: 0
-        } else {
-            StateReducer.computeActiveElapsedSec(session, nowMs)
+        val phase = StudyCycles.resolveSessionPhase(session)
+        val roundIdx = maxOf(1, session.roundIndex ?: 1)
+        val roundTag = if (roundIdx > 1 || (session.totalRounds ?: 0) > 1) " · Раунд $roundIdx" else ""
+
+        val (title, text) = when (phase) {
+            "awaiting_break" -> {
+                val breakMin = maxOf(1, (session.phaseTargetSec ?: 300) / 60)
+                "${session.modeName}$roundTag · Раунд завершён" to
+                    "Раунд завершён — можно начать перерыв ($breakMin мин)"
+            }
+            "break" -> {
+                val rem = StateReducer.computePhaseRemainingSec(session, nowMs) ?: 0
+                val clock = Formatters.formatClock(rem)
+                "${session.modeName}$roundTag · Перерыв · $clock" to
+                    if (session.status == "running") "Перерыв · $clock — щит отвлечений выключен" else "Перерыв на паузе"
+            }
+            "awaiting_next_focus" -> {
+                "${session.modeName} · Перерыв завершён" to
+                    "Перерыв завершён — можно начинать раунд ${roundIdx + 1}"
+            }
+            else -> {
+                val sec = StateReducer.computePhaseRemainingSec(session, nowMs)
+                    ?: StateReducer.computePhaseElapsedSec(session, nowMs)
+                val clock = Formatters.formatClock(sec)
+                if (session.status == "running") {
+                    "${session.modeName}$roundTag · $clock" to "Фокус — PixelFocus защищает ваше внимание"
+                } else {
+                    "${session.modeName}$roundTag · $clock" to "Пауза — таймер приостановлен"
+                }
+            }
         }
-        val statusLabel = if (session.status == "running") "Идёт фокус" else "На паузе"
+
         return NotificationCompat.Builder(this, CHANNEL_ID)
             .setSmallIcon(android.R.drawable.ic_lock_idle_alarm)
-            .setContentTitle("${session.modeName} · ${Formatters.formatClock(sec)}")
-            .setContentText("$statusLabel — PixelFocus защищает ваше внимание")
+            .setContentTitle(title)
+            .setContentText(text)
             .setContentIntent(openIntent)
             .setOngoing(true)
             .setOnlyAlertOnce(true)
@@ -250,7 +331,9 @@ class FocusMonitorService : Service() {
 
     companion object {
         private const val CHANNEL_ID = "pixelfocus_active_session"
+        private const val PHASE_CHANNEL_ID = "pixelfocus_phase_alerts"
         private const val NOTIFICATION_ID = 1002
+        private const val PHASE_NOTIFICATION_ID = 1003
         private const val POLL_INTERVAL_MS = 500L
     }
 }

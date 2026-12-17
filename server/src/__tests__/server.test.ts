@@ -81,7 +81,7 @@ describe('PixelFocus sync server integration', () => {
       connectedClients: number;
     };
     expect(health.ok).toBe(true);
-    expect(APP_VERSION).toBe('0.7.0');
+    expect(APP_VERSION).toBe('0.8.0');
     expect(health.version).toBe(APP_VERSION);
 
     // 2. Protected state endpoint rejects missing or wrong token
@@ -174,6 +174,37 @@ describe('PixelFocus sync server integration', () => {
     expect(patchMsg.type).toBe('state:patch');
     const sessionMsg = await sessionPromise;
     expect(sessionMsg.type).toBe('session:updated');
+
+    // Verify study cycle phase transition broadcasts session:updated over WebSocket
+    const cycleSessionPromise = waitForMessage(ws, (m) => m.type === 'session:updated');
+    const cycleRes = await fetch(`${baseUrl}/api/sync/events`, {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+        Authorization: 'Bearer secret-token-123',
+      },
+      body: JSON.stringify({
+        mutations: [
+          {
+            id: 'm-focus-complete-1',
+            timestamp: '2026-12-14T12:41:00.000Z',
+            clientId: 'pc-1',
+            type: 'session:focusComplete',
+            payload: {
+              sessionId: 'sess-1',
+              endedAt: '2026-12-14T12:41:00.000Z',
+              elapsedSec: 2400,
+            },
+          },
+        ],
+      }),
+    });
+    expect(cycleRes.status).toBe(200);
+    const cycleWsMsg = await cycleSessionPromise;
+    expect(cycleWsMsg.type).toBe('session:updated');
+    if (cycleWsMsg.type === 'session:updated') {
+      expect(cycleWsMsg.activeSession?.phase).toBe('awaiting_break');
+    }
 
     // 5. Idempotent replay applies 0 mutations
     const replayRes = await fetch(`${baseUrl}/api/sync/events`, {
@@ -441,7 +472,7 @@ describe('PixelFocus sync server integration', () => {
         name: 'Huge',
         fileName: 'huge.mp3',
         mimeType: 'audio/mpeg',
-        sizeBytes: 30 * 1024 * 1024,
+        sizeBytes: 65 * 1024 * 1024,
       }),
     });
     expect(tooBigRes.status).toBe(400);

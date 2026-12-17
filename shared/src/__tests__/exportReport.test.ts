@@ -51,6 +51,9 @@ describe('AI-ready stats export engine', () => {
       snoozedDistractions: 0,
       hadBrokenDistraction: false,
       note: 'Интегралы | Ряды',
+      protocol: 'deep_50_10',
+      cycleGoal: 'Закрыть ряды Тейлора',
+      focusQuality: 3,
     },
     {
       id: 's2',
@@ -134,11 +137,15 @@ describe('AI-ready stats export engine', () => {
 
     expect(md7).toContain('Проанализируй мою статистику учёбы и фокуса из PixelFocus за период «7 дней»');
     expect(md7).toContain('## Разбивка по предметам / режимам');
+    expect(md7).toContain('## Эффективность по протоколам');
     expect(md7).toContain('## Продуктивность по времени суток');
     expect(md7).toContain('## Активность по дням недели');
     expect(md7).toContain('## Главные источники отвлечений');
     expect(md7).toContain('## Журнал сессий');
     expect(md7).toContain('Интегралы \\| Ряды');
+    expect(md7).toContain('Закрыть ряды Тейлора');
+    expect(md7).toContain('Глубокий поток');
+    expect(md7).toContain('50/10');
     expect(md7).toContain('Telegram');
     expect(md7).toContain('YouTube');
     expect(md7).toContain('90 мин');
@@ -178,10 +185,11 @@ describe('AI-ready stats export engine', () => {
       period: string;
       summary: { totalMinutes: number; sessionsCount: number; daysMetGoal: number };
       byMode: Array<{ modeName: string; totalMinutes: number }>;
+      byProtocol: Array<{ protocol: string; label: string; avgFocusQuality: number | null }>;
       byTimeOfDay: Array<{ id: string; sessionCount: number }>;
       byDayOfWeek: Array<{ label: string }>;
       topDistractions: Array<{ target: string; totalCount: number }>;
-      sessions: Array<{ id: string }>;
+      sessions: Array<{ id: string; protocol?: string; focusQuality?: number; cycleGoal?: string }>;
     };
 
     expect(parsed.period).toBe('7d');
@@ -189,6 +197,9 @@ describe('AI-ready stats export engine', () => {
     expect(parsed.summary.sessionsCount).toBe(2);
     expect(parsed.summary.daysMetGoal).toBe(1);
     expect(parsed.byMode.map((m) => m.modeName)).toEqual(['Матан', 'Код']);
+    expect(parsed.byProtocol.some((p) => p.protocol === 'deep_50_10' && p.avgFocusQuality === 3)).toBe(true);
+    expect(parsed.sessions[0].cycleGoal).toBe('Закрыть ряды Тейлора');
+    expect(parsed.sessions[0].focusQuality).toBe(3);
     expect(parsed.byTimeOfDay).toHaveLength(4);
     expect(parsed.byDayOfWeek).toHaveLength(7);
     expect(parsed.topDistractions).toHaveLength(2);

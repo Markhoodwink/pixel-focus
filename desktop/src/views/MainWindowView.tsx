@@ -1,7 +1,9 @@
 import React, { useState } from 'react';
 import {
   computeActiveElapsedSec,
-  computeRemainingSec,
+  computePhaseRemainingSec,
+  isFocusShieldActive,
+  resolveSessionPhase,
   SyncConnectionStatus,
   ThemeId,
 } from '@pixel-focus/shared';
@@ -44,18 +46,22 @@ export const MainWindowView: React.FC<MainWindowViewProps> = ({ controller }) =>
   const { snapshot, nowMs } = controller;
   const { activeSession, settings } = snapshot.state;
 
+  const phase = resolveSessionPhase(activeSession);
   const liveSeconds = activeSession
-    ? activeSession.timerKind === 'timer'
-      ? (computeRemainingSec(activeSession, nowMs) ?? 0)
-      : computeActiveElapsedSec(activeSession, nowMs)
+    ? phase === 'focus'
+      ? (computePhaseRemainingSec(activeSession, nowMs) ??
+        computeActiveElapsedSec(activeSession, nowMs))
+      : (computePhaseRemainingSec(activeSession, nowMs) ?? 0)
     : null;
 
-  const isFocusing = activeSession?.status === 'running';
+  const isShieldFocusing = isFocusShieldActive(activeSession);
 
   useAmbientAudio({
     sound: settings.ambientSound,
     volume: settings.ambientVolume,
-    isSessionRunning: isFocusing,
+    isSessionRunning: activeSession?.status === 'running',
+    phase,
+    sessionId: activeSession?.id ?? null,
     previewActive: soundPreview,
     customLoader: controller.readCustomSound,
   });
@@ -67,7 +73,7 @@ export const MainWindowView: React.FC<MainWindowViewProps> = ({ controller }) =>
   return (
     <div className="relative min-h-screen">
       <div
-        className={`pf-ambient-mesh ${isFocusing ? 'pf-ambient-mesh-active' : ''}`}
+        className={`pf-ambient-mesh ${isShieldFocusing ? 'pf-ambient-mesh-active' : ''}`}
         aria-hidden="true"
       />
       <div className="pf-frost-noise" aria-hidden="true" />
@@ -78,7 +84,7 @@ export const MainWindowView: React.FC<MainWindowViewProps> = ({ controller }) =>
           onSelectTab={setActiveTab}
           colorScheme={settings.colorScheme}
           onToggleColorScheme={() => void controller.toggleColorScheme()}
-          isFocusing={isFocusing}
+          isFocusing={isShieldFocusing}
           isSoundActive={settings.ambientSound !== 'off'}
           onToggleSound={() => {
             const nextSound = settings.ambientSound === 'off' ? 'fireplace' : 'off';
@@ -95,7 +101,7 @@ export const MainWindowView: React.FC<MainWindowViewProps> = ({ controller }) =>
                 className="inline-block h-2.5 w-2.5 shrink-0 rounded-full"
                 style={{
                   background: 'linear-gradient(135deg, var(--pf-ring-start), var(--pf-ring-end))',
-                  boxShadow: isFocusing
+                  boxShadow: isShieldFocusing
                     ? '0 0 14px rgba(var(--pf-accent-rgb), 0.85)'
                     : '0 0 8px rgba(var(--pf-accent-rgb), 0.45)',
                 }}
@@ -121,14 +127,18 @@ export const MainWindowView: React.FC<MainWindowViewProps> = ({ controller }) =>
                   title="Перейти к активному таймеру"
                 >
                   <span
-                    className={`inline-block h-1.5 w-1.5 rounded-full ${isFocusing ? 'animate-pulse' : ''}`}
+                    className={`inline-block h-1.5 w-1.5 rounded-full ${isShieldFocusing ? 'animate-pulse' : ''}`}
                     style={{
-                      backgroundColor: isFocusing ? 'var(--pf-accent)' : 'var(--pf-warning)',
+                      backgroundColor: isShieldFocusing
+                        ? 'var(--pf-accent)'
+                        : phase === 'break'
+                          ? 'var(--pf-success)'
+                          : 'var(--pf-warning)',
                     }}
                     aria-hidden="true"
                   />
                   <span className="max-w-[140px] truncate sm:max-w-[220px]">
-                    {activeSession.modeName}
+                    {phase === 'break' ? `Перерыв · ${activeSession.modeName}` : activeSession.modeName}
                   </span>
                   <span className="tabular-nums font-bold">· {formatClock(liveSeconds)}</span>
                 </button>

@@ -1,5 +1,9 @@
 import React, { useState } from 'react';
-import { FocusMode } from '@pixel-focus/shared';
+import {
+  FocusMode,
+  formatProtocolFullLabel,
+  resolveProtocolFromMode,
+} from '@pixel-focus/shared';
 import { FocusIcon } from '../components/Icons';
 import { ModeFormModal } from '../components/ModeFormModal';
 import { PixelBadge, PixelButton, PixelCard } from '../components/PixelUI';
@@ -93,9 +97,12 @@ export const ModesView: React.FC<ModesViewProps> = ({ controller }) => {
                       {isActiveMode ? <PixelBadge tone="accent">Сейчас активен</PixelBadge> : null}
                     </div>
                     <div className="text-[13px] tabular-nums" style={{ color: 'var(--pf-text-muted)' }}>
-                      {mode.defaultTimerKind === 'timer'
-                        ? `Таймер · ${mode.defaultDurationMinutes} мин`
-                        : 'Секундомер · свободный отсчёт'}
+                      {(() => {
+                        const resolved = resolveProtocolFromMode(mode);
+                        return resolved.protocol === 'stopwatch' || resolved.protocol === 'flowmodoro'
+                          ? formatProtocolFullLabel(resolved.protocol)
+                          : `${formatProtocolFullLabel(resolved.protocol)} · ${resolved.durationMinutes} мин`;
+                      })()}
                     </div>
                   </div>
                 </div>

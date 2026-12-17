@@ -96,7 +96,7 @@ class LocalSoundStore(private val appContext: Context) {
             }
 
         if (declaredSize > MAX_CUSTOM_SOUND_BYTES) {
-            error("Максимальный размер аудиофайла — 25 МБ.")
+            error("Максимальный размер аудиофайла — 60 МБ.")
         }
 
         val mimeType = resolver.getType(uri)?.split(';')?.firstOrNull()?.trim()?.lowercase()
@@ -123,7 +123,7 @@ class LocalSoundStore(private val appContext: Context) {
                     totalBytes += read
                     if (totalBytes > MAX_CUSTOM_SOUND_BYTES) {
                         tmpFile.delete()
-                        error("Максимальный размер аудиофайла — 25 МБ.")
+                        error("Максимальный размер аудиофайла — 60 МБ.")
                     }
                     output.write(buf, 0, read)
                 }

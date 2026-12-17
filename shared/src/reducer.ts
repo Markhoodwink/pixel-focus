@@ -3,9 +3,18 @@ import {
   isValidCustomSoundId,
   normalizeCustomSoundName,
   normalizeCustomSounds,
+  normalizeCycleGoal,
+  normalizeFocusQuality,
   normalizeSessionNote,
   normalizeSyncedSettings,
 } from './defaults.js';
+import {
+  computeBreakDurationSec,
+  normalizeCustomCycleConfig,
+  resolveCycleConfig,
+  resolveSessionPhase,
+  resolveSessionProtocol,
+} from './studyCycles.js';
 import {
   ActiveSession,
   CustomSoundTrack,
@@ -58,6 +67,71 @@ export function computeRemainingSec(
   return Math.max(0, session.targetDurationSec - elapsed);
 }
 
+export function computePhaseElapsedSec(
+  session: ActiveSession,
+  nowMs = Date.now(),
+): number {
+  const phase = resolveSessionPhase(session);
+  if (phase === 'focus') {
+    return computeActiveElapsedSec(session, nowMs);
+  }
+  const baseAcc = Math.max(0, Math.floor(session.phaseAccumulatedSec ?? 0));
+  if (phase !== 'break') {
+    return Math.max(0, Math.floor(session.phaseAccumulatedSec ?? session.accumulatedElapsedSec));
+  }
+  const startedIso = session.phaseStartedAt ?? session.lastResumedAt;
+  if (session.status !== 'running' || !startedIso) {
+    return baseAcc;
+  }
+  const startedMs = Date.parse(startedIso);
+  if (Number.isNaN(startedMs)) {
+    return baseAcc;
+  }
+  const deltaSec = Math.max(0, Math.floor((nowMs - startedMs) / 1000));
+  return baseAcc + deltaSec;
+}
+
+export function computePhaseRemainingSec(
+  session: ActiveSession,
+  nowMs = Date.now(),
+): number | null {
+  const phase = resolveSessionPhase(session);
+  const protocol = resolveSessionProtocol(session);
+  if (phase === 'focus') {
+    if (protocol === 'flowmodoro' || protocol === 'stopwatch' || session.timerKind === 'stopwatch') {
+      return null;
+    }
+    const target = session.phaseTargetSec ?? session.targetDurationSec;
+    if (target === null || target === undefined) {
+      return null;
+    }
+    return Math.max(0, target - computeActiveElapsedSec(session, nowMs));
+  }
+  if (phase === 'break') {
+    const target = session.phaseTargetSec ?? 300;
+    return Math.max(0, target - computePhaseElapsedSec(session, nowMs));
+  }
+  if (phase === 'awaiting_break') {
+    return session.phaseTargetSec ?? 300;
+  }
+  return 0;
+}
+
+function getRoundRecordId(active: ActiveSession): string {
+  const round = Math.max(1, Math.floor(active.roundIndex ?? 1));
+  return round === 1 ? active.id : `${active.id}-r${round}`;
+}
+
+function upsertSessionRecord(sessions: FocusSession[], record: FocusSession): FocusSession[] {
+  const existingIdx = sessions.findIndex((s) => s.id === record.id);
+  if (existingIdx >= 0) {
+    const next = sessions.slice();
+    next[existingIdx] = record;
+    return next;
+  }
+  return [record, ...sessions].slice(0, MAX_STORED_SESSIONS);
+}
+
 function recordMutationId(ids: string[], id: string): string[] {
   const next = [...ids, id];
   if (next.length > MAX_APPLIED_MUTATION_IDS) {
@@ -99,6 +173,12 @@ export function applyMutation(
               icon: mutation.payload.icon,
               defaultTimerKind: mutation.payload.defaultTimerKind,
               defaultDurationMinutes: mutation.payload.defaultDurationMinutes,
+              ...(mutation.payload.defaultProtocol !== undefined
+                ? { defaultProtocol: mutation.payload.defaultProtocol }
+                : {}),
+              ...(mutation.payload.customCycle !== undefined
+                ? { customCycle: normalizeCustomCycleConfig(mutation.payload.customCycle) }
+                : {}),
               updatedAt: mutation.timestamp,
             }
           : mode,
@@ -149,25 +229,36 @@ export function applyMutation(
     }
 
     case 'session:pause': {
-      if (!state.activeSession || state.activeSession.id !== mutation.payload.sessionId) {
+      const active = state.activeSession;
+      if (!active || active.id !== mutation.payload.sessionId) {
         return {
           applied: true,
           state: { ...state, updatedAt: nextUpdatedAt, appliedMutationIds: nextIds },
         };
       }
+      const phase = resolveSessionPhase(active);
+      const nextAcc = Math.max(0, Math.floor(mutation.payload.elapsedSec));
       return {
         applied: true,
         state: {
           ...state,
-          activeSession: {
-            ...state.activeSession,
-            status: 'paused',
-            accumulatedElapsedSec: Math.max(
-              state.activeSession.accumulatedElapsedSec,
-              mutation.payload.elapsedSec,
-            ),
-            lastResumedAt: null,
-          },
+          activeSession:
+            phase === 'break'
+              ? {
+                  ...active,
+                  status: 'paused',
+                  phaseAccumulatedSec: Math.max(active.phaseAccumulatedSec ?? 0, nextAcc),
+                  phaseStartedAt: null,
+                  lastResumedAt: null,
+                }
+              : {
+                  ...active,
+                  status: 'paused',
+                  accumulatedElapsedSec: Math.max(active.accumulatedElapsedSec, nextAcc),
+                  phaseAccumulatedSec: Math.max(active.phaseAccumulatedSec ?? 0, nextAcc),
+                  lastResumedAt: null,
+                  phaseStartedAt: null,
+                },
           updatedAt: nextUpdatedAt,
           appliedMutationIds: nextIds,
         },
@@ -189,6 +280,7 @@ export function applyMutation(
             ...state.activeSession,
             status: 'running',
             lastResumedAt: mutation.payload.resumedAt,
+            phaseStartedAt: mutation.payload.resumedAt,
           },
           updatedAt: nextUpdatedAt,
           appliedMutationIds: nextIds,
@@ -204,10 +296,37 @@ export function applyMutation(
           state: { ...state, updatedAt: nextUpdatedAt, appliedMutationIds: nextIds },
         };
       }
-      const alreadyRecorded = state.sessions.some((s) => s.id === active.id);
+      const phase = resolveSessionPhase(active);
+      const recordId = getRoundRecordId(active);
       const note = normalizeSessionNote(mutation.payload.note);
+      const focusQuality = normalizeFocusQuality(mutation.payload.focusQuality);
+
+      if (phase !== 'focus') {
+        const existing = state.sessions.find((s) => s.id === recordId);
+        const sessions = existing && (note || focusQuality)
+          ? upsertSessionRecord(state.sessions, {
+              ...existing,
+              ...(note ? { note } : {}),
+              ...(focusQuality ? { focusQuality } : {}),
+            })
+          : state.sessions;
+        return {
+          applied: true,
+          state: {
+            ...state,
+            activeSession: null,
+            sessions,
+            updatedAt: nextUpdatedAt,
+            appliedMutationIds: nextIds,
+          },
+        };
+      }
+
+      const protocol = resolveSessionProtocol(active);
+      const cycleGoal = normalizeCycleGoal(active.cycleGoal);
+      const existing = state.sessions.find((s) => s.id === recordId);
       const completed: FocusSession = {
-        id: active.id,
+        id: recordId,
         modeId: active.modeId,
         modeName: active.modeName,
         modeIcon: active.modeIcon,
@@ -222,17 +341,332 @@ export function applyMutation(
         hadBrokenDistraction:
           Boolean(mutation.payload.hadBrokenDistraction) ||
           mutation.payload.status === 'broken',
-        ...(note ? { note } : {}),
+        protocol,
+        ...(cycleGoal ? { cycleGoal } : {}),
+        ...(note ?? existing?.note ? { note: note ?? existing?.note } : {}),
+        ...(focusQuality ?? existing?.focusQuality
+          ? { focusQuality: focusQuality ?? existing?.focusQuality }
+          : {}),
       };
-      const sessions = alreadyRecorded
-        ? state.sessions
-        : [completed, ...state.sessions].slice(0, MAX_STORED_SESSIONS);
+      const sessions = upsertSessionRecord(state.sessions, completed);
       return {
         applied: true,
         state: {
           ...state,
           activeSession: null,
           sessions,
+          updatedAt: nextUpdatedAt,
+          appliedMutationIds: nextIds,
+        },
+      };
+    }
+
+    case 'session:focusComplete': {
+      const active = state.activeSession;
+      if (!active || active.id !== mutation.payload.sessionId) {
+        return {
+          applied: true,
+          state: { ...state, updatedAt: nextUpdatedAt, appliedMutationIds: nextIds },
+        };
+      }
+      if (resolveSessionPhase(active) !== 'focus') {
+        return {
+          applied: true,
+          state: { ...state, updatedAt: nextUpdatedAt, appliedMutationIds: nextIds },
+        };
+      }
+
+      const roundIndex = Math.max(1, Math.floor(active.roundIndex ?? 1));
+      const protocol = resolveSessionProtocol(active);
+      const elapsedSec = Math.max(0, Math.floor(mutation.payload.elapsedSec));
+      const recordId = getRoundRecordId(active);
+      const alreadyExists = state.sessions.some((s) => s.id === recordId);
+      const cycleGoal = normalizeCycleGoal(active.cycleGoal);
+      const note = normalizeSessionNote(mutation.payload.note);
+      const focusQuality = normalizeFocusQuality(mutation.payload.focusQuality);
+
+      let sessions = state.sessions;
+      if (elapsedSec >= 60 || active.timerKind === 'timer') {
+        const existing = state.sessions.find((s) => s.id === recordId);
+        const completed: FocusSession = {
+          id: recordId,
+          modeId: active.modeId,
+          modeName: active.modeName,
+          modeIcon: active.modeIcon,
+          timerKind: active.timerKind,
+          targetDurationSec: active.targetDurationSec,
+          elapsedSec,
+          status: 'completed',
+          startedAt: active.startedAt,
+          endedAt: mutation.payload.endedAt,
+          resistedDistractions: active.resistedDistractions,
+          snoozedDistractions: active.snoozedDistractions,
+          hadBrokenDistraction: false,
+          protocol,
+          ...(cycleGoal ? { cycleGoal } : {}),
+          ...(note ?? existing?.note ? { note: note ?? existing?.note } : {}),
+          ...(focusQuality ?? existing?.focusQuality
+            ? { focusQuality: focusQuality ?? existing?.focusQuality }
+            : {}),
+        };
+        sessions = upsertSessionRecord(state.sessions, completed);
+      }
+
+      const computedBreak = computeBreakDurationSec(
+        protocol,
+        roundIndex,
+        elapsedSec,
+        active.customCycle,
+      );
+      const breakSec =
+        typeof mutation.payload.breakDurationSec === 'number' &&
+        Number.isFinite(mutation.payload.breakDurationSec) &&
+        mutation.payload.breakDurationSec >= 60
+          ? Math.min(90 * 60, Math.round(mutation.payload.breakDurationSec))
+          : computedBreak.durationSec;
+
+      const startBreakNow = Boolean(mutation.payload.startBreakImmediately);
+      const completedRounds = (active.completedFocusRounds ?? 0) + (alreadyExists ? 0 : 1);
+
+      return {
+        applied: true,
+        state: {
+          ...state,
+          activeSession: {
+            ...active,
+            protocol,
+            phase: startBreakNow ? 'break' : 'awaiting_break',
+            status: startBreakNow ? 'running' : 'paused',
+            roundIndex,
+            accumulatedElapsedSec: elapsedSec,
+            phaseTargetSec: breakSec,
+            phaseAccumulatedSec: 0,
+            phaseStartedAt: startBreakNow ? mutation.payload.endedAt : null,
+            lastResumedAt: startBreakNow ? mutation.payload.endedAt : null,
+            completedFocusRounds: completedRounds,
+          },
+          sessions,
+          updatedAt: nextUpdatedAt,
+          appliedMutationIds: nextIds,
+        },
+      };
+    }
+
+    case 'session:extendFocus': {
+      const active = state.activeSession;
+      if (!active || active.id !== mutation.payload.sessionId) {
+        return {
+          applied: true,
+          state: { ...state, updatedAt: nextUpdatedAt, appliedMutationIds: nextIds },
+        };
+      }
+      const extraSec = Math.max(
+        60,
+        Math.min(3600, Math.floor(mutation.payload.extraSec ?? 300)),
+      );
+      const phase = resolveSessionPhase(active);
+      if (phase === 'awaiting_break') {
+        const baseSec = Math.max(active.accumulatedElapsedSec, active.targetDurationSec ?? 0);
+        const nextTarget = Math.min(480 * 60, baseSec + extraSec);
+        return {
+          applied: true,
+          state: {
+            ...state,
+            activeSession: {
+              ...active,
+              phase: 'focus',
+              status: 'running',
+              timerKind: 'timer',
+              targetDurationSec: nextTarget,
+              phaseTargetSec: nextTarget,
+              accumulatedElapsedSec: baseSec,
+              phaseAccumulatedSec: baseSec,
+              lastResumedAt: mutation.payload.extendedAt,
+              phaseStartedAt: mutation.payload.extendedAt,
+            },
+            updatedAt: nextUpdatedAt,
+            appliedMutationIds: nextIds,
+          },
+        };
+      }
+      if (phase === 'focus' && active.targetDurationSec !== null) {
+        const nextTarget = Math.min(480 * 60, active.targetDurationSec + extraSec);
+        return {
+          applied: true,
+          state: {
+            ...state,
+            activeSession: {
+              ...active,
+              targetDurationSec: nextTarget,
+              phaseTargetSec: nextTarget,
+            },
+            updatedAt: nextUpdatedAt,
+            appliedMutationIds: nextIds,
+          },
+        };
+      }
+      return {
+        applied: true,
+        state: { ...state, updatedAt: nextUpdatedAt, appliedMutationIds: nextIds },
+      };
+    }
+
+    case 'session:startBreak': {
+      const active = state.activeSession;
+      if (!active || active.id !== mutation.payload.sessionId) {
+        return {
+          applied: true,
+          state: { ...state, updatedAt: nextUpdatedAt, appliedMutationIds: nextIds },
+        };
+      }
+      const breakSec = Math.max(
+        60,
+        Math.min(
+          90 * 60,
+          Math.floor(mutation.payload.breakDurationSec ?? active.phaseTargetSec ?? 300),
+        ),
+      );
+      return {
+        applied: true,
+        state: {
+          ...state,
+          activeSession: {
+            ...active,
+            phase: 'break',
+            status: 'running',
+            phaseTargetSec: breakSec,
+            phaseAccumulatedSec: 0,
+            phaseStartedAt: mutation.payload.startedAt,
+            lastResumedAt: mutation.payload.startedAt,
+          },
+          updatedAt: nextUpdatedAt,
+          appliedMutationIds: nextIds,
+        },
+      };
+    }
+
+    case 'session:breakComplete': {
+      const active = state.activeSession;
+      if (
+        !active ||
+        active.id !== mutation.payload.sessionId ||
+        resolveSessionPhase(active) !== 'break'
+      ) {
+        return {
+          applied: true,
+          state: { ...state, updatedAt: nextUpdatedAt, appliedMutationIds: nextIds },
+        };
+      }
+      return {
+        applied: true,
+        state: {
+          ...state,
+          activeSession: {
+            ...active,
+            phase: 'awaiting_next_focus',
+            status: 'paused',
+            phaseAccumulatedSec: active.phaseTargetSec ?? active.phaseAccumulatedSec ?? 0,
+            phaseStartedAt: null,
+            lastResumedAt: null,
+          },
+          updatedAt: nextUpdatedAt,
+          appliedMutationIds: nextIds,
+        },
+      };
+    }
+
+    case 'session:extendBreak': {
+      const active = state.activeSession;
+      if (!active || active.id !== mutation.payload.sessionId) {
+        return {
+          applied: true,
+          state: { ...state, updatedAt: nextUpdatedAt, appliedMutationIds: nextIds },
+        };
+      }
+      const extraSec = Math.max(
+        60,
+        Math.min(3600, Math.floor(mutation.payload.extraSec ?? 300)),
+      );
+      const phase = resolveSessionPhase(active);
+      if (phase === 'awaiting_next_focus') {
+        const baseSec = active.phaseTargetSec ?? active.phaseAccumulatedSec ?? 0;
+        return {
+          applied: true,
+          state: {
+            ...state,
+            activeSession: {
+              ...active,
+              phase: 'break',
+              status: 'running',
+              phaseTargetSec: baseSec + extraSec,
+              phaseAccumulatedSec: baseSec,
+              phaseStartedAt: mutation.payload.extendedAt,
+              lastResumedAt: mutation.payload.extendedAt,
+            },
+            updatedAt: nextUpdatedAt,
+            appliedMutationIds: nextIds,
+          },
+        };
+      }
+      if (phase === 'break') {
+        return {
+          applied: true,
+          state: {
+            ...state,
+            activeSession: {
+              ...active,
+              phaseTargetSec: (active.phaseTargetSec ?? 300) + extraSec,
+            },
+            updatedAt: nextUpdatedAt,
+            appliedMutationIds: nextIds,
+          },
+        };
+      }
+      return {
+        applied: true,
+        state: { ...state, updatedAt: nextUpdatedAt, appliedMutationIds: nextIds },
+      };
+    }
+
+    case 'session:startNextRound': {
+      const active = state.activeSession;
+      if (!active || active.id !== mutation.payload.sessionId) {
+        return {
+          applied: true,
+          state: { ...state, updatedAt: nextUpdatedAt, appliedMutationIds: nextIds },
+        };
+      }
+      const protocol = resolveSessionProtocol(active);
+      const cfg = resolveCycleConfig(protocol, active.customCycle);
+      const nextFocusSec = cfg ? cfg.focusMin * 60 : null;
+      const nextGoal =
+        mutation.payload.cycleGoal !== undefined
+          ? normalizeCycleGoal(mutation.payload.cycleGoal)
+          : active.cycleGoal;
+      const nextRound = Math.max(1, Math.floor(active.roundIndex ?? 1)) + 1;
+
+      return {
+        applied: true,
+        state: {
+          ...state,
+          activeSession: {
+            ...active,
+            protocol,
+            phase: 'focus',
+            status: 'running',
+            roundIndex: nextRound,
+            timerKind: nextFocusSec !== null ? 'timer' : 'stopwatch',
+            targetDurationSec: nextFocusSec,
+            phaseTargetSec: nextFocusSec,
+            startedAt: mutation.payload.startedAt,
+            lastResumedAt: mutation.payload.startedAt,
+            phaseStartedAt: mutation.payload.startedAt,
+            accumulatedElapsedSec: 0,
+            phaseAccumulatedSec: 0,
+            resistedDistractions: 0,
+            snoozedDistractions: 0,
+            ...(nextGoal ? { cycleGoal: nextGoal } : { cycleGoal: undefined }),
+          },
           updatedAt: nextUpdatedAt,
           appliedMutationIds: nextIds,
         },
@@ -247,9 +681,21 @@ export function applyMutation(
           state: { ...state, updatedAt: nextUpdatedAt, appliedMutationIds: nextIds },
         };
       }
-      const alreadyRecorded = state.sessions.some((s) => s.id === active.id);
+      if (resolveSessionPhase(active) !== 'focus') {
+        return {
+          applied: true,
+          state: {
+            ...state,
+            activeSession: null,
+            updatedAt: nextUpdatedAt,
+            appliedMutationIds: nextIds,
+          },
+        };
+      }
+      const recordId = getRoundRecordId(active);
+      const alreadyRecorded = state.sessions.some((s) => s.id === recordId);
       const cancelled: FocusSession = {
-        id: active.id,
+        id: recordId,
         modeId: active.modeId,
         modeName: active.modeName,
         modeIcon: active.modeIcon,
@@ -262,6 +708,7 @@ export function applyMutation(
         resistedDistractions: active.resistedDistractions,
         snoozedDistractions: active.snoozedDistractions,
         hadBrokenDistraction: false,
+        protocol: resolveSessionProtocol(active),
       };
       const sessions = alreadyRecorded
         ? state.sessions

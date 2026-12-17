@@ -26,6 +26,12 @@ const SESSION_MUTATION_TYPES = new Set([
   'session:resume',
   'session:finish',
   'session:cancel',
+  'session:focusComplete',
+  'session:extendFocus',
+  'session:startBreak',
+  'session:breakComplete',
+  'session:extendBreak',
+  'session:startNextRound',
 ]);
 
 function isValidMutation(item: unknown): item is SyncMutation {
