@@ -1,7 +1,42 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { cleanup, fireEvent, render, screen } from '@testing-library/react';
-import type { AppSnapshot } from '../../electron/ipcChannels';
+import type { AppSnapshot, AppUpdateState, PixelFocusBridge } from '../../electron/ipcChannels';
 import { App } from '../App';
+
+function createMockBridge(
+  initial: AppSnapshot,
+  overrides: Partial<PixelFocusBridge> = {},
+): PixelFocusBridge {
+  const defaultUpdateState: AppUpdateState = {
+    status: 'dev',
+    currentVersion: '1.0.0',
+  };
+  return {
+    getSnapshot: vi.fn().mockResolvedValue(initial),
+    dispatchMutation: vi.fn().mockResolvedValue(initial),
+    updateLocalConfig: vi.fn(),
+    syncNow: vi.fn(),
+    windowAction: vi.fn(),
+    resolveDistraction: vi.fn(),
+    importCustomSound: vi.fn().mockResolvedValue({ sound: null, snapshot: initial }),
+    readCustomSound: vi.fn().mockResolvedValue(null),
+    deleteCustomSound: vi.fn().mockResolvedValue(initial),
+    renameCustomSound: vi.fn().mockResolvedValue(initial),
+    saveExportFile: vi.fn().mockResolvedValue({ saved: true }),
+    onSnapshotUpdated: () => () => undefined,
+    onDistractionAlert: () => () => undefined,
+    getUpdateState: vi.fn().mockResolvedValue(defaultUpdateState),
+    checkForUpdates: vi.fn().mockResolvedValue(defaultUpdateState),
+    installUpdate: vi.fn().mockResolvedValue(undefined),
+    onUpdateStateChanged: () => () => undefined,
+    minimizeWindow: vi.fn().mockResolvedValue(undefined),
+    toggleMaximizeWindow: vi.fn().mockResolvedValue(true),
+    closeWindow: vi.fn().mockResolvedValue(undefined),
+    getWindowMaximized: vi.fn().mockResolvedValue(false),
+    onWindowMaximizedChanged: () => () => undefined,
+    ...overrides,
+  };
+}
 
 function createMockSnapshot(): AppSnapshot {
   return {
@@ -146,7 +181,7 @@ describe('PixelFocus Desktop Pure Glassmorphism UI', () => {
     expect(screen.getByText('История сессий')).toBeTruthy();
   });
 
-  it('switches to SettingsView, displays v0.9.0, recovery settings, signature theme accents, and custom sound button', () => {
+  it('switches to SettingsView, displays v1.0.0, recovery settings, signature theme accents, and custom sound button', () => {
     window.location.hash = '#/main';
     render(<App />);
 
@@ -160,7 +195,7 @@ describe('PixelFocus Desktop Pure Glassmorphism UI', () => {
     expect(document.documentElement.dataset.scheme).toBe('light');
 
     fireEvent.click(screen.getByRole('button', { name: 'Настройки' }));
-    expect(screen.getByText('v0.9.0')).toBeTruthy();
+    expect(screen.getByText('v1.0.0')).toBeTruthy();
     expect(screen.getByText('Оформление и палитра')).toBeTruthy();
     expect(screen.getByText('Восстановление и порог усталости')).toBeTruthy();
     expect(screen.getByLabelText('Порог усталости за день в минутах')).toBeTruthy();
@@ -172,7 +207,7 @@ describe('PixelFocus Desktop Pure Glassmorphism UI', () => {
     expect(
       screen.getByText(/Режим разработки: автозапуск с Windows активируется автоматически/),
     ).toBeTruthy();
-    expect(screen.getByText(/Версия 0\.9\.0 \(2026-12-17\)/)).toBeTruthy();
+    expect(screen.getByText(/Версия 1\.0\.0 \(2026-12-17\)/)).toBeTruthy();
 
     fireEvent.click(screen.getByRole('button', { name: /Северное сияние/i }));
     expect(document.documentElement.dataset.theme).toBe('midnight-aurora');
@@ -207,21 +242,7 @@ describe('PixelFocus Desktop Pure Glassmorphism UI', () => {
       accumulatedElapsedSec: 1800,
     };
 
-    window.pixelFocus = {
-      getSnapshot: vi.fn().mockResolvedValue(initial),
-      dispatchMutation: dispatchMock,
-      updateLocalConfig: vi.fn(),
-      syncNow: vi.fn(),
-      windowAction: vi.fn(),
-      resolveDistraction: vi.fn(),
-      importCustomSound: vi.fn().mockResolvedValue({ sound: null, snapshot: initial }),
-      readCustomSound: vi.fn().mockResolvedValue(null),
-      deleteCustomSound: vi.fn().mockResolvedValue(initial),
-      renameCustomSound: vi.fn().mockResolvedValue(initial),
-      saveExportFile: vi.fn().mockResolvedValue({ saved: true }),
-      onSnapshotUpdated: () => () => undefined,
-      onDistractionAlert: () => () => undefined,
-    };
+    window.pixelFocus = createMockBridge(initial, { dispatchMutation: dispatchMock });
 
     window.location.hash = '#/main';
     render(<App />);
@@ -262,21 +283,7 @@ describe('PixelFocus Desktop Pure Glassmorphism UI', () => {
       phaseTargetSec: 600,
       status: 'paused' as const,
     };
-    window.pixelFocus = {
-      getSnapshot: vi.fn().mockResolvedValue(snap),
-      dispatchMutation: vi.fn().mockResolvedValue(snap),
-      updateLocalConfig: vi.fn(),
-      syncNow: vi.fn(),
-      windowAction: vi.fn(),
-      resolveDistraction: vi.fn(),
-      importCustomSound: vi.fn().mockResolvedValue({ sound: null, snapshot: snap }),
-      readCustomSound: vi.fn().mockResolvedValue(null),
-      deleteCustomSound: vi.fn().mockResolvedValue(snap),
-      renameCustomSound: vi.fn().mockResolvedValue(snap),
-      saveExportFile: vi.fn().mockResolvedValue({ saved: true }),
-      onSnapshotUpdated: () => () => undefined,
-      onDistractionAlert: () => () => undefined,
-    };
+    window.pixelFocus = createMockBridge(snap);
 
     window.location.hash = '#/popover';
     render(<App />);
@@ -294,21 +301,7 @@ describe('PixelFocus Desktop Pure Glassmorphism UI', () => {
     const resolveMock = vi.fn().mockResolvedValue(undefined);
     const baseSnapshot = createMockSnapshot();
 
-    window.pixelFocus = {
-      getSnapshot: vi.fn().mockResolvedValue(baseSnapshot),
-      dispatchMutation: vi.fn(),
-      updateLocalConfig: vi.fn(),
-      syncNow: vi.fn(),
-      windowAction: vi.fn(),
-      resolveDistraction: resolveMock,
-      importCustomSound: vi.fn().mockResolvedValue({ sound: null, snapshot: baseSnapshot }),
-      readCustomSound: vi.fn().mockResolvedValue(null),
-      deleteCustomSound: vi.fn().mockResolvedValue(baseSnapshot),
-      renameCustomSound: vi.fn().mockResolvedValue(baseSnapshot),
-      saveExportFile: vi.fn().mockResolvedValue({ saved: true }),
-      onSnapshotUpdated: () => () => undefined,
-      onDistractionAlert: () => () => undefined,
-    };
+    window.pixelFocus = createMockBridge(baseSnapshot, { resolveDistraction: resolveMock });
 
     window.location.hash = '#/overlay';
     render(<App />);
@@ -379,21 +372,7 @@ describe('PixelFocus Desktop Pure Glassmorphism UI', () => {
       status: 'running',
     };
 
-    window.pixelFocus = {
-      getSnapshot: vi.fn().mockResolvedValue(snap),
-      dispatchMutation: vi.fn().mockResolvedValue(snap),
-      updateLocalConfig: vi.fn(),
-      syncNow: vi.fn(),
-      windowAction: vi.fn(),
-      resolveDistraction: vi.fn(),
-      importCustomSound: vi.fn().mockResolvedValue({ sound: null, snapshot: snap }),
-      readCustomSound: vi.fn().mockResolvedValue(null),
-      deleteCustomSound: vi.fn().mockResolvedValue(snap),
-      renameCustomSound: vi.fn().mockResolvedValue(snap),
-      saveExportFile: vi.fn().mockResolvedValue({ saved: true }),
-      onSnapshotUpdated: () => () => undefined,
-      onDistractionAlert: () => () => undefined,
-    };
+    window.pixelFocus = createMockBridge(snap);
 
     // 1. PopoverView during break: shows compact recovery strip, NEVER shows insight banners
     window.location.hash = '#/popover';
@@ -432,5 +411,80 @@ describe('PixelFocus Desktop Pure Glassmorphism UI', () => {
     render(<App />);
     expect(await screen.findByText('Идёт фокус')).toBeTruthy();
     expect(screen.queryByText('Восстановление')).toBeNull();
+  });
+
+  it('wires frameless WindowTitleBar buttons, shows downloaded update strip only when ready, and supports Settings update check', async () => {
+    const base = createMockSnapshot();
+    base.state.activeSession = null;
+
+    const minimizeMock = vi.fn().mockResolvedValue(undefined);
+    const toggleMaxMock = vi.fn().mockResolvedValue(true);
+    const closeMock = vi.fn().mockResolvedValue(undefined);
+    const installMock = vi.fn().mockResolvedValue(undefined);
+    const checkMock = vi.fn().mockResolvedValue({
+      status: 'up-to-date',
+      currentVersion: '1.0.0',
+    });
+
+    const updateListeners = new Set<(st: AppUpdateState) => void>();
+    window.pixelFocus = createMockBridge(base, {
+      minimizeWindow: minimizeMock,
+      toggleMaximizeWindow: toggleMaxMock,
+      closeWindow: closeMock,
+      installUpdate: installMock,
+      checkForUpdates: checkMock,
+      getUpdateState: vi.fn().mockResolvedValue({
+        status: 'up-to-date',
+        currentVersion: '1.0.0',
+      }),
+      onUpdateStateChanged: (listener) => {
+        updateListeners.add(listener);
+        return () => {
+          updateListeners.delete(listener);
+        };
+      },
+    });
+
+    window.location.hash = '#/main';
+    render(<App />);
+
+    // Titlebar window controls
+    fireEvent.click(await screen.findByRole('button', { name: 'Свернуть' }));
+    expect(minimizeMock).toHaveBeenCalledTimes(1);
+
+    fireEvent.click(screen.getByRole('button', { name: 'Развернуть' }));
+    expect(toggleMaxMock).toHaveBeenCalledTimes(1);
+
+    fireEvent.click(screen.getByRole('button', { name: 'Скрыть в трей' }));
+    expect(closeMock).toHaveBeenCalledTimes(1);
+
+    // No update banner when status is up-to-date
+    expect(screen.queryByRole('button', { name: 'Перезапустить и обновить' })).toBeNull();
+
+    // Push downloaded update state
+    for (const listener of updateListeners) {
+      listener({
+        status: 'downloaded',
+        currentVersion: '1.0.0',
+        latestVersion: '1.1.0',
+        progressPercent: 100,
+      });
+    }
+
+    expect(await screen.findByText('Готово обновление v1.1.0')).toBeTruthy();
+    fireEvent.click(screen.getByRole('button', { name: 'Перезапустить и обновить' }));
+    expect(installMock).toHaveBeenCalledTimes(1);
+
+    // Dismissing hides the strip
+    fireEvent.click(screen.getByRole('button', { name: 'Скрыть уведомление об обновлении' }));
+    expect(screen.queryByText('Готово обновление v1.1.0')).toBeNull();
+
+    // SettingsView shows update status and action buttons
+    fireEvent.click(screen.getByRole('button', { name: 'Настройки' }));
+    expect(screen.getByText('Обновление v1.1.0 готово к установке')).toBeTruthy();
+    fireEvent.click(screen.getByRole('button', { name: 'Установить и перезапустить' }));
+    expect(installMock).toHaveBeenCalledTimes(2);
+    fireEvent.click(screen.getByRole('button', { name: 'Проверить обновления' }));
+    expect(checkMock).toHaveBeenCalledTimes(1);
   });
 });

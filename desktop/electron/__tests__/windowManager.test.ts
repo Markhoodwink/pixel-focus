@@ -5,18 +5,25 @@ const { createdWindows, MockBrowserWindow } = vi.hoisted(() => {
     options: Record<string, unknown>;
     visible: boolean;
     destroyed: boolean;
+    maximized: boolean;
     listeners: Map<string, Array<(...args: unknown[]) => void>>;
     emit: (event: string, ...args: unknown[]) => void;
     hide: ReturnType<typeof vi.fn>;
     destroy: ReturnType<typeof vi.fn>;
+    minimize: ReturnType<typeof vi.fn>;
+    maximize: ReturnType<typeof vi.fn>;
+    unmaximize: ReturnType<typeof vi.fn>;
+    close: ReturnType<typeof vi.fn>;
     setResizable: ReturnType<typeof vi.fn>;
     setBounds: ReturnType<typeof vi.fn>;
+    webContents: { send: ReturnType<typeof vi.fn> };
   }> = [];
 
   class MockWin {
     options: Record<string, unknown>;
     visible = false;
     destroyed = false;
+    maximized = false;
     listeners = new Map<string, Array<(...args: unknown[]) => void>>();
 
     constructor(options: Record<string, unknown>) {
@@ -43,8 +50,21 @@ const { createdWindows, MockBrowserWindow } = vi.hoisted(() => {
 
     isDestroyed = vi.fn(() => this.destroyed);
     isMinimized = vi.fn(() => false);
+    isMaximized = vi.fn(() => this.maximized);
     isVisible = vi.fn(() => this.visible);
     restore = vi.fn();
+    minimize = vi.fn();
+    maximize = vi.fn(() => {
+      this.maximized = true;
+      this.emit('maximize');
+    });
+    unmaximize = vi.fn(() => {
+      this.maximized = false;
+      this.emit('unmaximize');
+    });
+    close = vi.fn(() => {
+      this.destroy();
+    });
     show = vi.fn(() => {
       this.visible = true;
     });
@@ -84,6 +104,7 @@ vi.mock('electron', () => ({
   },
 }));
 
+import { IPC_CHANNELS } from '../ipcChannels.js';
 import {
   OVERLAY_MIN_HEIGHT,
   OVERLAY_MIN_WIDTH,
@@ -247,5 +268,53 @@ describe('WindowManager zero-load lifecycle disposal', () => {
     vi.advanceTimersByTime(POPOVER_IDLE_DESTROY_MS);
     expect(popWin.destroy).toHaveBeenCalledTimes(1);
     expect(manager.hasPopoverWindow()).toBe(false);
+  });
+
+  it('creates frameless mainWindow with custom icon and exposes IPC window controls', () => {
+    const manager = new WindowManager();
+    manager.showMainWindow();
+
+    const mainWin = createdWindows[0];
+    expect(mainWin.options).toMatchObject({
+      frame: false,
+      resizable: true,
+      maximizable: true,
+      minimizable: true,
+      minWidth: 380,
+      minHeight: 540,
+    });
+    expect(String(mainWin.options.icon)).toMatch(/icon\.png$/);
+
+    manager.minimizeMainWindow();
+    expect(mainWin.minimize).toHaveBeenCalledTimes(1);
+
+    expect(manager.isMainWindowMaximized()).toBe(false);
+    expect(manager.toggleMaximizeMainWindow()).toBe(true);
+    expect(mainWin.maximize).toHaveBeenCalledTimes(1);
+    expect(mainWin.webContents.send).toHaveBeenCalledWith(
+      IPC_CHANNELS.WINDOW_MAXIMIZED_CHANGED,
+      true,
+    );
+    expect(manager.isMainWindowMaximized()).toBe(true);
+
+    expect(manager.toggleMaximizeMainWindow()).toBe(false);
+    expect(mainWin.unmaximize).toHaveBeenCalledTimes(1);
+    expect(mainWin.webContents.send).toHaveBeenCalledWith(
+      IPC_CHANNELS.WINDOW_MAXIMIZED_CHANGED,
+      false,
+    );
+
+    manager.closeMainWindow();
+    expect(mainWin.close).toHaveBeenCalledTimes(1);
+    expect(manager.hasMainWindow()).toBe(false);
+
+    // destroyAllWindows cleans up any active windows
+    manager.showMainWindow();
+    manager.showOverlay({ bounds: null, isMaximized: true });
+    expect(manager.hasMainWindow()).toBe(true);
+    expect(manager.hasOverlayWindow()).toBe(true);
+    manager.destroyAllWindows();
+    expect(manager.hasMainWindow()).toBe(false);
+    expect(manager.hasOverlayWindow()).toBe(false);
   });
 });

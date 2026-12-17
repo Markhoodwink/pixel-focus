@@ -74,6 +74,7 @@ private val NAV_TABS = listOf(
 fun PixelFocusApp(viewModel: MainViewModel = viewModel()) {
     val uiState by viewModel.uiState.collectAsStateWithLifecycle()
     val installedApps by viewModel.installedApps.collectAsStateWithLifecycle()
+    val updateStatus by viewModel.updateStatus.collectAsStateWithLifecycle()
     val settings = uiState.syncState.settings
     val navController = rememberNavController()
     val backStackEntry by navController.currentBackStackEntryAsState()
@@ -259,6 +260,7 @@ fun PixelFocusApp(viewModel: MainViewModel = viewModel()) {
                         SettingsScreen(
                             uiState = uiState,
                             installedApps = installedApps,
+                            updateStatus = updateStatus,
                             onSelectTheme = viewModel::setTheme,
                             onToggleColorScheme = viewModel::toggleColorScheme,
                             onSetDailyGoalMinutes = viewModel::setDailyGoalMinutes,
@@ -274,6 +276,7 @@ fun PixelFocusApp(viewModel: MainViewModel = viewModel()) {
                             onToggleBlockedPackage = viewModel::toggleBlockedPackage,
                             onSaveSync = viewModel::saveSyncCredentials,
                             onVerifyAndSync = viewModel::verifyAndSync,
+                            onCheckForAppUpdates = viewModel::checkForAppUpdates,
                         )
                     }
                 }

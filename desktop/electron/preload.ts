@@ -2,6 +2,7 @@ import { contextBridge, ipcRenderer } from 'electron';
 import { DistractionAction, LocalDesktopConfig, SyncMutation } from '@pixel-focus/shared';
 import {
   AppSnapshot,
+  AppUpdateState,
   DistractionAlert,
   DistractionResolveMode,
   IPC_CHANNELS,
@@ -44,6 +45,27 @@ const bridge: PixelFocusBridge = {
     };
     ipcRenderer.on(IPC_CHANNELS.DISTRACTION_ALERT, handler);
     return () => ipcRenderer.removeListener(IPC_CHANNELS.DISTRACTION_ALERT, handler);
+  },
+  getUpdateState: () => ipcRenderer.invoke(IPC_CHANNELS.UPDATER_GET_STATE),
+  checkForUpdates: () => ipcRenderer.invoke(IPC_CHANNELS.UPDATER_CHECK),
+  installUpdate: () => ipcRenderer.invoke(IPC_CHANNELS.UPDATER_INSTALL),
+  onUpdateStateChanged: (listener: (state: AppUpdateState) => void) => {
+    const handler = (_event: Electron.IpcRendererEvent, state: AppUpdateState) => {
+      listener(state);
+    };
+    ipcRenderer.on(IPC_CHANNELS.UPDATER_STATE, handler);
+    return () => ipcRenderer.removeListener(IPC_CHANNELS.UPDATER_STATE, handler);
+  },
+  minimizeWindow: () => ipcRenderer.invoke(IPC_CHANNELS.WINDOW_MINIMIZE),
+  toggleMaximizeWindow: () => ipcRenderer.invoke(IPC_CHANNELS.WINDOW_TOGGLE_MAXIMIZE),
+  closeWindow: () => ipcRenderer.invoke(IPC_CHANNELS.WINDOW_CLOSE),
+  getWindowMaximized: () => ipcRenderer.invoke(IPC_CHANNELS.WINDOW_GET_MAXIMIZED),
+  onWindowMaximizedChanged: (listener: (maximized: boolean) => void) => {
+    const handler = (_event: Electron.IpcRendererEvent, maximized: boolean) => {
+      listener(maximized);
+    };
+    ipcRenderer.on(IPC_CHANNELS.WINDOW_MAXIMIZED_CHANGED, handler);
+    return () => ipcRenderer.removeListener(IPC_CHANNELS.WINDOW_MAXIMIZED_CHANGED, handler);
   },
 };
 

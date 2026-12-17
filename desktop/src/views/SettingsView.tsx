@@ -13,6 +13,7 @@ import {
   SyncConnectionStatus,
   THEME_LIST,
 } from '@pixel-focus/shared';
+import type { AppUpdateState } from '../../electron/ipcChannels';
 import { AMBIENT_SOUND_LABELS } from '../audio/ambientAudioEngine';
 import { CHANGELOG } from '../changelog';
 import {
@@ -45,9 +46,53 @@ const MATCH_TARGET_LABEL: Record<DistractionMatchTarget, string> = {
   both: 'Процесс или заголовок',
 };
 
+function getUpdateStatusSummary(updateState: AppUpdateState): {
+  text: string;
+  tone: 'success' | 'warning' | 'accent' | 'neutral' | 'secondary';
+} {
+  switch (updateState.status) {
+    case 'checking':
+      return { text: 'Проверка обновлений…', tone: 'warning' };
+    case 'available':
+      return {
+        text: updateState.latestVersion
+          ? `Найдено обновление v${updateState.latestVersion}, подготовка загрузки…`
+          : 'Найдено обновление, подготовка загрузки…',
+        tone: 'accent',
+      };
+    case 'downloading':
+      return {
+        text: `Скачивание обновления: ${updateState.progressPercent ?? 0}%`,
+        tone: 'warning',
+      };
+    case 'downloaded':
+      return {
+        text: updateState.latestVersion
+          ? `Обновление v${updateState.latestVersion} готово к установке`
+          : 'Обновление готово к установке',
+        tone: 'success',
+      };
+    case 'up-to-date':
+      return { text: 'Установлена последняя версия', tone: 'success' };
+    case 'error':
+      return {
+        text: updateState.errorMessage || 'Не удалось проверить обновления.',
+        tone: 'warning',
+      };
+    case 'dev':
+      return {
+        text: 'Режим разработки: автообновление работает в установленной версии.',
+        tone: 'neutral',
+      };
+    default:
+      return { text: 'Автообновления включены (GitHub Releases)', tone: 'secondary' };
+  }
+}
+
 export const SettingsView: React.FC<SettingsViewProps> = ({ controller }) => {
   const { state, localConfig, syncStatus, syncError, pendingCount, watcherStatus, isPackaged } =
     controller.snapshot;
+  const { updateState } = controller;
   const { settings, customSounds } = state;
 
   const [serverUrl, setServerUrl] = useState(localConfig.serverUrl);
@@ -770,6 +815,65 @@ export const SettingsView: React.FC<SettingsViewProps> = ({ controller }) => {
           <h3 className="text-[18px] font-bold leading-snug">О программе PixelFocus</h3>
           <PixelBadge tone="secondary">v{APP_VERSION}</PixelBadge>
         </div>
+
+        {(() => {
+          const updateMeta = getUpdateStatusSummary(updateState);
+          const isBusy =
+            updateState.status === 'checking' || updateState.status === 'downloading';
+          return (
+            <div
+              className="mb-4 space-y-2.5 rounded-2xl border p-3.5"
+              style={{
+                borderColor: 'var(--pf-glass-border)',
+                backgroundColor: 'var(--pf-glass-inset-bg)',
+              }}
+            >
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <div className="min-w-0 space-y-0.5">
+                  <div className="text-[14px] font-bold">Обновления приложения</div>
+                  <div className="text-[13px]" style={{ color: 'var(--pf-text-muted)' }}>
+                    {updateMeta.text}
+                  </div>
+                </div>
+                <div className="flex flex-wrap items-center gap-2">
+                  {updateState.status === 'downloaded' ? (
+                    <PixelButton
+                      size="sm"
+                      variant="primary"
+                      onClick={() => void controller.installUpdate()}
+                    >
+                      Установить и перезапустить
+                    </PixelButton>
+                  ) : null}
+                  <PixelButton
+                    size="sm"
+                    variant="secondary"
+                    disabled={isBusy}
+                    onClick={() => void controller.checkForUpdates()}
+                  >
+                    {updateState.status === 'checking' ? 'Проверка…' : 'Проверить обновления'}
+                  </PixelButton>
+                </div>
+              </div>
+
+              {updateState.status === 'downloading' ? (
+                <div
+                  className="h-1.5 w-full overflow-hidden rounded-full"
+                  style={{ backgroundColor: 'var(--pf-glass-ring-track)' }}
+                >
+                  <div
+                    className="h-full rounded-full transition-all duration-200"
+                    style={{
+                      width: `${updateState.progressPercent ?? 0}%`,
+                      background: 'linear-gradient(90deg, var(--pf-ring-start), var(--pf-ring-end))',
+                    }}
+                  />
+                </div>
+              ) : null}
+            </div>
+          );
+        })()}
+
         <div className="space-y-4">
           {CHANGELOG.map((entry) => (
             <div key={entry.version} className="space-y-1.5">

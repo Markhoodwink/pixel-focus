@@ -3,6 +3,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { app, BrowserWindow, dialog, ipcMain, Menu, Notification, Tray } from 'electron';
 import {
+  APP_VERSION,
   computeActiveElapsedSec,
   computePhaseRemainingSec,
   DistractionAction,
@@ -23,6 +24,7 @@ import { LocalDesktopStore } from './localStore.js';
 import { DesktopSoundStore } from './soundStore.js';
 import { DesktopSyncClient } from './syncClient.js';
 import { formatTrayTooltip, getTrayIcon, TrayVisualState } from './trayIcon.js';
+import { AppUpdaterController } from './updater.js';
 import { WindowManager } from './windowManager.js';
 import { WindowsForegroundWatcher } from './windowsWatcher.js';
 
@@ -32,6 +34,7 @@ let syncClient: DesktopSyncClient;
 let windowManager: WindowManager;
 let watcher: WindowsForegroundWatcher;
 let distractionController: DistractionController;
+let updater: AppUpdaterController | null = null;
 let tray: Tray | null = null;
 let tickInterval: NodeJS.Timeout | null = null;
 
@@ -82,11 +85,28 @@ function applyAutostartSetting(enabled: boolean): void {
   }
 }
 
+function prepareForQuitAndInstall(): void {
+  updater?.stop();
+  windowManager?.setQuitting(true);
+  if (tickInterval) {
+    clearInterval(tickInterval);
+    tickInterval = null;
+  }
+  watcher?.stop();
+  syncClient?.stop();
+  windowManager?.destroyAllWindows();
+  if (tray) {
+    tray.destroy();
+    tray = null;
+  }
+}
+
 function rebuildTrayMenu(): void {
   if (!tray) return;
   const active = store.getState().activeSession;
   const phase = resolveSessionPhase(active);
   const { autostart } = store.getLocalConfig();
+  const updateState = updater?.getState();
   const statusLabel = !active
     ? 'Режим покоя (0% нагрузки)'
     : phase === 'break'
@@ -99,7 +119,12 @@ function rebuildTrayMenu(): void {
             ? `Фокус: ${active.modeName}`
             : `Пауза: ${active.modeName}`;
 
-  const menuKey = `${statusLabel}|${autostart}|${app.isPackaged}`;
+  const updateMenuLabel =
+    updateState?.status === 'downloaded'
+      ? `Установить обновление v${updateState.latestVersion ?? ''}`.trim()
+      : 'Проверить обновления';
+
+  const menuKey = `${statusLabel}|${autostart}|${app.isPackaged}|${updateState?.status ?? 'idle'}|${updateState?.latestVersion ?? ''}`;
   if (menuKey === lastTrayMenuKey) {
     return;
   }
@@ -136,6 +161,16 @@ function rebuildTrayMenu(): void {
         const updated = store.updateLocalConfig({ autostart: item.checked });
         applyAutostartSetting(updated.autostart);
         broadcastSnapshot();
+      },
+    },
+    {
+      label: updateMenuLabel,
+      click: () => {
+        if (updater?.getState().status === 'downloaded') {
+          updater.installUpdate();
+        } else {
+          void updater?.checkForUpdates({ manual: true });
+        }
       },
     },
     { type: 'separator' },
@@ -410,6 +445,45 @@ function registerIpc(): void {
       return { saved: true, filePath: result.filePath };
     },
   );
+
+  ipcMain.handle(IPC_CHANNELS.UPDATER_GET_STATE, () => {
+    return (
+      updater?.getState() ?? {
+        status: app.isPackaged ? 'idle' : 'dev',
+        currentVersion: APP_VERSION,
+      }
+    );
+  });
+
+  ipcMain.handle(IPC_CHANNELS.UPDATER_CHECK, async () => {
+    if (!updater) {
+      return {
+        status: app.isPackaged ? 'idle' : 'dev',
+        currentVersion: APP_VERSION,
+      };
+    }
+    return updater.checkForUpdates({ manual: true });
+  });
+
+  ipcMain.handle(IPC_CHANNELS.UPDATER_INSTALL, () => {
+    updater?.installUpdate();
+  });
+
+  ipcMain.handle(IPC_CHANNELS.WINDOW_MINIMIZE, () => {
+    windowManager.minimizeMainWindow();
+  });
+
+  ipcMain.handle(IPC_CHANNELS.WINDOW_TOGGLE_MAXIMIZE, () => {
+    return windowManager.toggleMaximizeMainWindow();
+  });
+
+  ipcMain.handle(IPC_CHANNELS.WINDOW_CLOSE, () => {
+    windowManager.closeMainWindow();
+  });
+
+  ipcMain.handle(IPC_CHANNELS.WINDOW_GET_MAXIMIZED, () => {
+    return windowManager.isMainWindowMaximized();
+  });
 }
 
 const gotSingleInstanceLock = app.requestSingleInstanceLock();
@@ -458,6 +532,16 @@ if (!gotSingleInstanceLock) {
       () => broadcastSnapshotOnly(),
     );
 
+    updater = new AppUpdaterController({
+      isPackaged: app.isPackaged,
+      currentVersion: APP_VERSION,
+      onStateChanged: (nextState) => {
+        windowManager.broadcast(IPC_CHANNELS.UPDATER_STATE, nextState);
+        rebuildTrayMenu();
+      },
+      onBeforeInstall: () => prepareForQuitAndInstall(),
+    });
+
     tray = new Tray(getTrayIcon('idle', store.getState().settings.themeId));
     tray.on('click', () => {
       if (tray) windowManager.togglePopover(tray);
@@ -469,6 +553,7 @@ if (!gotSingleInstanceLock) {
     registerIpc();
     syncRuntimeEffects();
     syncClient.start();
+    updater.start();
 
     // Показываем главное окно при первом запуске (если не свернуто в автозапуск)
     if (!process.argv.includes('--hidden')) {
@@ -477,6 +562,7 @@ if (!gotSingleInstanceLock) {
   });
 
   app.on('before-quit', () => {
+    updater?.stop();
     windowManager?.setQuitting(true);
     if (tickInterval) {
       clearInterval(tickInterval);

@@ -1,6 +1,8 @@
+import fs from 'node:fs';
 import path from 'node:path';
 import { BrowserWindow, screen, type Tray } from 'electron';
 import type { WindowBounds } from './distractionMatcher.js';
+import { IPC_CHANNELS } from './ipcChannels.js';
 
 export const POPOVER_WIDTH = 368;
 export const POPOVER_HEIGHT = 520;
@@ -96,6 +98,20 @@ function readNativeHwnd(win: BrowserWindow | null): number | null {
     // ignore platform without native HWND
   }
   return null;
+}
+
+export function resolveAppIconPath(): string | undefined {
+  const candidates: string[] = [];
+  if (typeof process.resourcesPath === 'string' && process.resourcesPath.length > 0) {
+    candidates.push(path.join(process.resourcesPath, 'icon.png'));
+  }
+  candidates.push(path.join(__dirname, '../build/icon.png'));
+  for (const candidate of candidates) {
+    if (fs.existsSync(candidate)) {
+      return candidate;
+    }
+  }
+  return undefined;
 }
 
 export class WindowManager {
@@ -194,13 +210,19 @@ export class WindowManager {
       return this.mainWin;
     }
 
+    const iconPath = resolveAppIconPath();
     const win = new BrowserWindow({
       width: 920,
       height: 680,
       minWidth: 380,
-      minHeight: 440,
+      minHeight: 540,
+      frame: false,
+      resizable: true,
+      maximizable: true,
+      minimizable: true,
       backgroundColor: this.getWindowBackgroundColor(),
       title: 'PixelFocus',
+      ...(iconPath ? { icon: iconPath } : {}),
       show: false,
       autoHideMenuBar: true,
       webPreferences: {
@@ -216,6 +238,14 @@ export class WindowManager {
       win.focus();
     });
 
+    win.on('maximize', () => {
+      this.broadcast(IPC_CHANNELS.WINDOW_MAXIMIZED_CHANGED, true);
+    });
+
+    win.on('unmaximize', () => {
+      this.broadcast(IPC_CHANNELS.WINDOW_MAXIMIZED_CHANGED, false);
+    });
+
     win.on('closed', () => {
       if (this.mainWin === win) {
         this.mainWin = null;
@@ -225,6 +255,49 @@ export class WindowManager {
     this.mainWin = win;
     this.loadRoute(win, '/main');
     return win;
+  }
+
+  minimizeMainWindow(): void {
+    if (this.mainWin && !this.mainWin.isDestroyed()) {
+      this.mainWin.minimize();
+    }
+  }
+
+  toggleMaximizeMainWindow(): boolean {
+    if (!this.mainWin || this.mainWin.isDestroyed()) {
+      return false;
+    }
+    if (this.mainWin.isMaximized()) {
+      this.mainWin.unmaximize();
+      return false;
+    }
+    this.mainWin.maximize();
+    return true;
+  }
+
+  closeMainWindow(): void {
+    if (this.mainWin && !this.mainWin.isDestroyed()) {
+      this.mainWin.close();
+    }
+  }
+
+  isMainWindowMaximized(): boolean {
+    if (!this.mainWin || this.mainWin.isDestroyed()) {
+      return false;
+    }
+    return this.mainWin.isMaximized();
+  }
+
+  destroyAllWindows(): void {
+    this.clearPopoverDisposeTimer();
+    for (const win of [this.mainWin, this.popoverWin, this.overlayWin]) {
+      if (win && !win.isDestroyed()) {
+        win.destroy();
+      }
+    }
+    this.mainWin = null;
+    this.popoverWin = null;
+    this.overlayWin = null;
   }
 
   togglePopover(tray: Tray): void {

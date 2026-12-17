@@ -18,9 +18,12 @@ import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
+import ru.markkun.pixelfocus.BuildConfig
 import ru.markkun.pixelfocus.PixelFocusApplication
 import ru.markkun.pixelfocus.data.AchievementBadge
 import ru.markkun.pixelfocus.data.Achievements
+import ru.markkun.pixelfocus.data.AndroidUpdateStatus
+import ru.markkun.pixelfocus.data.AppUpdateChecker
 import ru.markkun.pixelfocus.data.CustomCycleConfig
 import ru.markkun.pixelfocus.data.CustomSoundTrack
 import ru.markkun.pixelfocus.data.DailyGoalProgress
@@ -56,6 +59,9 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
 
     private val _installedApps = MutableStateFlow<List<InstalledAppInfo>>(emptyList())
     val installedApps: StateFlow<List<InstalledAppInfo>> = _installedApps.asStateFlow()
+
+    private val _updateStatus = MutableStateFlow<AndroidUpdateStatus>(AndroidUpdateStatus.Idle)
+    val updateStatus: StateFlow<AndroidUpdateStatus> = _updateStatus.asStateFlow()
 
     val uiState: StateFlow<MainUiState> = combine(
         repository.state,
@@ -267,6 +273,14 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
         viewModelScope.launch {
             val res = repository.verifyAndSync()
             onDone(res.map { h -> "Сервер v${h.version.ifBlank { "?" }} отвечает (клиентов: ${h.connectedClients})" })
+        }
+    }
+
+    fun checkForAppUpdates() {
+        if (_updateStatus.value is AndroidUpdateStatus.Checking) return
+        viewModelScope.launch {
+            _updateStatus.value = AndroidUpdateStatus.Checking
+            _updateStatus.value = AppUpdateChecker.checkLatestRelease(BuildConfig.VERSION_NAME)
         }
     }
 }

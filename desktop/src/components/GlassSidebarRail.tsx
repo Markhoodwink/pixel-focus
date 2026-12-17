@@ -75,7 +75,7 @@ export const GlassSidebarRail: React.FC<GlassSidebarRailProps> = ({
 
   return (
     <aside
-      className="glass-rail sticky top-3 z-30 flex w-full shrink-0 flex-row items-center justify-between gap-2 rounded-2xl px-2.5 py-2 min-[720px]:top-4 min-[720px]:h-[calc(100vh-2rem)] min-[720px]:w-[72px] min-[720px]:flex-col min-[720px]:rounded-[22px] min-[720px]:px-2 min-[720px]:py-3.5"
+      className="glass-rail sticky top-3 z-30 flex w-full shrink-0 flex-row items-center justify-between gap-2 rounded-2xl px-2.5 py-2 min-[720px]:top-4 min-[720px]:h-[calc(100vh-38px-2rem)] min-[720px]:w-[72px] min-[720px]:flex-col min-[720px]:rounded-[22px] min-[720px]:px-2 min-[720px]:py-3.5"
       aria-label="Боковая панель навигации"
     >
       <div className="hidden min-[720px]:flex flex-col items-center">

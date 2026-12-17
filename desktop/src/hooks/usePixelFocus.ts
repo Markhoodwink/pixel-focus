@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useState } from 'react';
 import {
+  APP_VERSION,
   applyMutation,
   createDefaultLocalConfig,
   createInitialSyncState,
@@ -22,6 +23,7 @@ import {
 } from '@pixel-focus/shared';
 import type {
   AppSnapshot,
+  AppUpdateState,
   CustomSoundBytesResult,
   DistractionResolveMode,
   SaveExportFileInput,
@@ -53,6 +55,10 @@ function makeUuid(): string {
 
 export function usePixelFocus() {
   const [snapshot, setSnapshot] = useState<AppSnapshot>(() => createFallbackSnapshot());
+  const [updateState, setUpdateState] = useState<AppUpdateState>(() => ({
+    status: 'dev',
+    currentVersion: APP_VERSION,
+  }));
   const [nowMs, setNowMs] = useState<number>(() => Date.now());
 
   const isSessionRunning = snapshot.state.activeSession?.status === 'running';
@@ -104,6 +110,11 @@ export function usePixelFocus() {
     void bridge.getSnapshot().then((snap) => {
       if (mounted) setSnapshot(snap);
     });
+    if (typeof bridge.getUpdateState === 'function') {
+      void bridge.getUpdateState().then((next) => {
+        if (mounted) setUpdateState(next);
+      });
+    }
 
     const unsubSnap = bridge.onSnapshotUpdated((snap) => {
       if (mounted) setSnapshot(snap);
@@ -113,11 +124,18 @@ export function usePixelFocus() {
         setSnapshot((prev) => ({ ...prev, activeAlert: alert }));
       }
     });
+    const unsubUpdate =
+      typeof bridge.onUpdateStateChanged === 'function'
+        ? bridge.onUpdateStateChanged((next) => {
+            if (mounted) setUpdateState(next);
+          })
+        : () => undefined;
 
     return () => {
       mounted = false;
       unsubSnap();
       unsubAlert();
+      unsubUpdate();
     };
   }, []);
 
@@ -520,8 +538,23 @@ export function usePixelFocus() {
     [],
   );
 
+  const checkForUpdates = useCallback(async () => {
+    const bridge = window.pixelFocus;
+    if (bridge && typeof bridge.checkForUpdates === 'function') {
+      const next = await bridge.checkForUpdates();
+      setUpdateState(next);
+      return next;
+    }
+    return updateState;
+  }, [updateState]);
+
+  const installUpdate = useCallback(async () => {
+    await window.pixelFocus?.installUpdate?.();
+  }, []);
+
   return {
     snapshot,
+    updateState,
     nowMs,
     createMode,
     updateMode,
@@ -550,5 +583,7 @@ export function usePixelFocus() {
     deleteCustomSound,
     renameCustomSound,
     saveExportFile,
+    checkForUpdates,
+    installUpdate,
   };
 }

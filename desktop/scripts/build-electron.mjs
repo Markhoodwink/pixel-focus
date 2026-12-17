@@ -12,7 +12,7 @@ const commonOptions = {
   target: 'node20',
   format: 'cjs',
   sourcemap: true,
-  external: ['electron', 'bufferutil', 'utf-8-validate'],
+  external: ['electron', 'electron-updater', 'bufferutil', 'utf-8-validate'],
   alias: {
     '@pixel-focus/shared': sharedEntry,
   },

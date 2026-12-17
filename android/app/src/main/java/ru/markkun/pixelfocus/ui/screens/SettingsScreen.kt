@@ -54,13 +54,14 @@ import androidx.lifecycle.LifecycleEventObserver
 import androidx.lifecycle.compose.LocalLifecycleOwner
 import java.util.Locale
 import kotlinx.coroutines.delay
-import ru.markkun.pixelfocus.data.APP_VERSION
+import ru.markkun.pixelfocus.data.AndroidUpdateStatus
 import ru.markkun.pixelfocus.data.CustomSoundTrack
 import ru.markkun.pixelfocus.data.MAX_DAILY_GOAL_MINUTES
 import ru.markkun.pixelfocus.data.MIN_DAILY_GOAL_MINUTES
 import ru.markkun.pixelfocus.service.InstalledAppInfo
 import ru.markkun.pixelfocus.service.PermissionHelper
 import ru.markkun.pixelfocus.ui.MainUiState
+import ru.markkun.pixelfocus.ui.components.AboutAppCard
 import ru.markkun.pixelfocus.ui.components.AmbientSoundBar
 import ru.markkun.pixelfocus.ui.components.GlassBadge
 import ru.markkun.pixelfocus.ui.components.GlassBadgeTone
@@ -78,6 +79,7 @@ import ru.markkun.pixelfocus.ui.theme.THEME_CATALOG
 fun SettingsScreen(
     uiState: MainUiState,
     installedApps: List<InstalledAppInfo>,
+    updateStatus: AndroidUpdateStatus,
     onSelectTheme: (String) -> Unit,
     onToggleColorScheme: () -> Unit,
     onSetDailyGoalMinutes: (Int) -> Unit,
@@ -93,6 +95,7 @@ fun SettingsScreen(
     onToggleBlockedPackage: (String) -> Unit,
     onSaveSync: (String, String) -> Unit,
     onVerifyAndSync: ((Result<String>) -> Unit) -> Unit,
+    onCheckForAppUpdates: () -> Unit,
 ) {
     val g = LocalGlassColors.current
     val context = LocalContext.current
@@ -683,22 +686,10 @@ fun SettingsScreen(
         }
 
         item(key = "about_card", contentType = "about_card") {
-            GlassCard {
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.SpaceBetween,
-                    verticalAlignment = Alignment.CenterVertically,
-                ) {
-                    Text(
-                        text = "PixelFocus для Android",
-                        color = g.text,
-                        fontFamily = GlassFontFamily,
-                        fontWeight = FontWeight.Bold,
-                        fontSize = 16.sp,
-                    )
-                    GlassBadge(text = "v$APP_VERSION", tone = GlassBadgeTone.SECONDARY)
-                }
-            }
+            AboutAppCard(
+                updateStatus = updateStatus,
+                onCheckUpdates = onCheckForAppUpdates,
+            )
         }
     }
 

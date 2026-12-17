@@ -163,26 +163,36 @@ jobs:
       - name: Build all workspaces
         run: npm run build
 
-      - name: Package Windows portable EXE
+      - name: Package Windows NSIS installer
         run: npm run dist:win -w desktop
 
-      - name: Prepare Windows portable release EXE
+      - name: Prepare Windows NSIS release artifacts
         env:
           APP_VERSION: ${{ needs.verify-and-deploy.outputs.version }}
         run: |
-          $exe = Get-ChildItem -Path "desktop\release\*.exe" | Select-Object -First 1
-          if (-not $exe) {
-            Write-Error "Не найден собранный файл .exe в desktop\release"
+          $exePath = "desktop\release\PixelFocus-Setup-$env:APP_VERSION.exe"
+          $ymlPath = "desktop\release\latest.yml"
+          $blockmapPath = "desktop\release\PixelFocus-Setup-$env:APP_VERSION.exe.blockmap"
+          if (-not (Test-Path $exePath)) {
+            Write-Error "Не найден установщик $exePath"
+            exit 1
+          }
+          if (-not (Test-Path $ymlPath)) {
+            Write-Error "Не найден файл метаданных автообновления $ymlPath"
             exit 1
           }
           New-Item -ItemType Directory -Force -Path "dist-release" | Out-Null
-          Copy-Item -Path $exe.FullName -Destination "dist-release\PixelFocus-v$env:APP_VERSION-win-portable.exe" -Force
+          Copy-Item -Path $exePath -Destination "dist-release\" -Force
+          Copy-Item -Path $ymlPath -Destination "dist-release\" -Force
+          if (Test-Path $blockmapPath) {
+            Copy-Item -Path $blockmapPath -Destination "dist-release\" -Force
+          }
 
-      - name: Upload Windows portable EXE artifact
+      - name: Upload Windows NSIS release artifacts
         uses: actions/upload-artifact@v4
         with:
-          name: windows-release-exe
-          path: dist-release/PixelFocus-v${{ needs.verify-and-deploy.outputs.version }}-win-portable.exe
+          name: windows-release-nsis
+          path: dist-release/*
           if-no-files-found: error
 
   publish-release:
@@ -229,11 +239,11 @@ jobs:
               md += '\n';
             }
           } else {
-            md += 'Автоматический релиз PixelFocus с обновлённым сервером, Android APK и портативной версией для Windows.\n\n';
+            md += 'Автоматический релиз PixelFocus с обновлённым сервером, Android APK и установщиком для Windows.\n\n';
           }
           md += '### Файлы релиза\n';
+          md += `- **Windows (установщик с автообновлением):** \`PixelFocus-Setup-${version}.exe\`\n`;
           md += `- **Android:** \`PixelFocus-v${version}-android.apk\`\n`;
-          md += `- **Windows (portable):** \`PixelFocus-v${version}-win-portable.exe\`\n`;
           fs.writeFileSync('release-notes.md', md, 'utf8');
           EOF
           cat release-notes.md
@@ -247,8 +257,7 @@ jobs:
           body_path: release-notes.md
           fail_on_unmatched_files: true
           files: |
-            release-assets/PixelFocus-v${{ needs.verify-and-deploy.outputs.version }}-android.apk
-            release-assets/PixelFocus-v${{ needs.verify-and-deploy.outputs.version }}-win-portable.exe
+            release-assets/**
 
       - name: Notify release success via ntfy
         if: ${{ success() && needs.verify-and-deploy.result == 'success' && needs.build-android.result == 'success' && needs.build-windows.result == 'success' }}

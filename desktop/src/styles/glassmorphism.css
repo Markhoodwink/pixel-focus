@@ -793,3 +793,53 @@ body.pf-overlay-mode .pf-frost-noise {
   border-color: rgba(13, 148, 136, 0.30);
   color: #115e59;
 }
+
+/* Frameless Glass Window Titlebar */
+.pf-titlebar {
+  position: relative;
+  z-index: 40;
+  height: 38px;
+  flex-shrink: 0;
+  -webkit-app-region: drag;
+  user-select: none;
+  background: var(--pf-glass-rail-bg);
+  backdrop-filter: blur(24px) saturate(155%);
+  -webkit-backdrop-filter: blur(24px) saturate(155%);
+  border-bottom: 1px solid var(--pf-glass-border);
+}
+
+.pf-no-drag {
+  -webkit-app-region: no-drag;
+}
+
+.pf-win-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 40px;
+  height: 37px;
+  color: var(--pf-text-muted);
+  background: transparent;
+  border: none;
+  cursor: pointer;
+  transition: background-color 140ms ease, color 140ms ease;
+}
+
+.pf-win-btn:hover {
+  background-color: var(--pf-glass-inset-hover);
+  color: var(--pf-text);
+}
+
+.pf-win-btn:active {
+  background-color: var(--pf-glass-inset-bg);
+}
+
+.pf-win-btn-close:hover {
+  background-color: rgba(232, 17, 35, 0.86);
+  color: #ffffff;
+}
+
+.pf-win-btn-close:active {
+  background-color: rgba(200, 14, 30, 0.94);
+  color: #ffffff;
+}

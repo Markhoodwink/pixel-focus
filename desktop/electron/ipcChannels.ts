@@ -23,7 +23,35 @@ export const IPC_CHANNELS = {
   SOUND_DELETE: 'pf:sound-delete',
   SOUND_RENAME: 'pf:sound-rename',
   EXPORT_SAVE_FILE: 'pf:export-save-file',
+  UPDATER_STATE: 'updater:state',
+  UPDATER_GET_STATE: 'updater:getState',
+  UPDATER_CHECK: 'updater:check',
+  UPDATER_INSTALL: 'updater:install',
+  WINDOW_MINIMIZE: 'window:minimize',
+  WINDOW_TOGGLE_MAXIMIZE: 'window:toggleMaximize',
+  WINDOW_CLOSE: 'window:close',
+  WINDOW_GET_MAXIMIZED: 'window:getMaximized',
+  WINDOW_MAXIMIZED_CHANGED: 'window:maximizedChanged',
 } as const;
+
+export type AppUpdateStatus =
+  | 'idle'
+  | 'checking'
+  | 'available'
+  | 'downloading'
+  | 'downloaded'
+  | 'up-to-date'
+  | 'error'
+  | 'dev';
+
+export interface AppUpdateState {
+  status: AppUpdateStatus;
+  currentVersion: string;
+  latestVersion?: string;
+  progressPercent?: number;
+  errorMessage?: string;
+  checkedAt?: string;
+}
 
 export interface DistractionAlert {
   sessionId: string;
@@ -94,4 +122,13 @@ export interface PixelFocusBridge {
   saveExportFile: (input: SaveExportFileInput) => Promise<SaveExportFileResult>;
   onSnapshotUpdated: (listener: (snapshot: AppSnapshot) => void) => () => void;
   onDistractionAlert: (listener: (alert: DistractionAlert | null) => void) => () => void;
+  getUpdateState: () => Promise<AppUpdateState>;
+  checkForUpdates: () => Promise<AppUpdateState>;
+  installUpdate: () => Promise<void>;
+  onUpdateStateChanged: (listener: (state: AppUpdateState) => void) => () => void;
+  minimizeWindow: () => Promise<void>;
+  toggleMaximizeWindow: () => Promise<boolean>;
+  closeWindow: () => Promise<void>;
+  getWindowMaximized: () => Promise<boolean>;
+  onWindowMaximizedChanged: (listener: (maximized: boolean) => void) => () => void;
 }
