@@ -1,3 +1,5 @@
+import fs from 'node:fs';
+import path from 'node:path';
 import zlib from 'node:zlib';
 import { nativeImage, type NativeImage } from 'electron';
 import {
@@ -161,6 +163,32 @@ export function renderTrayIconRgba(
   return rgba;
 }
 
+function loadFallbackTrayIcon(): NativeImage | null {
+  if (typeof nativeImage.createFromPath !== 'function') {
+    return null;
+  }
+  const candidates: string[] = [];
+  if (typeof process.resourcesPath === 'string' && process.resourcesPath.length > 0) {
+    candidates.push(path.join(process.resourcesPath, 'icon.ico'));
+    candidates.push(path.join(process.resourcesPath, 'icon.png'));
+  }
+  candidates.push(path.join(__dirname, '../build/icon.ico'));
+  candidates.push(path.join(__dirname, '../build/icon.png'));
+
+  for (const candidate of candidates) {
+    if (!fs.existsSync(candidate)) {
+      continue;
+    }
+    const loaded = nativeImage.createFromPath(candidate);
+    if (loaded && typeof loaded.isEmpty === 'function' && !loaded.isEmpty()) {
+      return typeof loaded.resize === 'function'
+        ? loaded.resize({ width: 16, height: 16 })
+        : loaded;
+    }
+  }
+  return null;
+}
+
 export function getTrayIcon(
   state: TrayVisualState,
   themeId: ThemeId = 'new-year',
@@ -172,7 +200,10 @@ export function getTrayIcon(
   }
 
   const rgba = renderTrayIconRgba(state, themeId);
-  const img = nativeImage.createFromBuffer(encodePng16x16(rgba));
+  const generated = nativeImage.createFromBuffer(encodePng16x16(rgba));
+  const isGeneratedEmpty =
+    typeof generated?.isEmpty === 'function' ? generated.isEmpty() : false;
+  const img = isGeneratedEmpty ? (loadFallbackTrayIcon() ?? generated) : generated;
   iconCache.set(cacheKey, img);
   return img;
 }

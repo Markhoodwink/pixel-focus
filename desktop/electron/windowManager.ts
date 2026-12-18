@@ -9,6 +9,7 @@ export const POPOVER_HEIGHT = 520;
 export const POPOVER_IDLE_DESTROY_MS = 20_000;
 export const OVERLAY_MIN_WIDTH = 520;
 export const OVERLAY_MIN_HEIGHT = 340;
+export const MAIN_WINDOW_SHOW_FALLBACK_MS = 1_200;
 
 export interface DipRect {
   x: number;
@@ -200,13 +201,29 @@ export class WindowManager {
     void win.loadFile(indexHtml, { hash: hashRoute });
   }
 
+  private revealMainWindow(win: BrowserWindow): void {
+    if (win.isDestroyed()) {
+      return;
+    }
+    if (win.isMinimized()) {
+      win.restore();
+    }
+    win.show();
+    if (typeof win.moveTop === 'function') {
+      win.moveTop();
+    }
+    if (process.platform === 'win32' && typeof win.setAlwaysOnTop === 'function') {
+      win.setAlwaysOnTop(true);
+      win.focus();
+      win.setAlwaysOnTop(false);
+    } else {
+      win.focus();
+    }
+  }
+
   showMainWindow(): BrowserWindow {
     if (this.mainWin && !this.mainWin.isDestroyed()) {
-      if (this.mainWin.isMinimized()) {
-        this.mainWin.restore();
-      }
-      this.mainWin.show();
-      this.mainWin.focus();
+      this.revealMainWindow(this.mainWin);
       return this.mainWin;
     }
 
@@ -233,10 +250,35 @@ export class WindowManager {
       },
     });
 
-    win.once('ready-to-show', () => {
-      win.show();
-      win.focus();
-    });
+    let revealed = false;
+    let fallbackTimer: NodeJS.Timeout | null = null;
+    const clearFallbackTimer = () => {
+      if (fallbackTimer) {
+        clearTimeout(fallbackTimer);
+        fallbackTimer = null;
+      }
+    };
+    const revealOnce = () => {
+      if (revealed) {
+        return;
+      }
+      revealed = true;
+      clearFallbackTimer();
+      this.revealMainWindow(win);
+    };
+
+    win.once('ready-to-show', revealOnce);
+
+    if (typeof win.webContents?.on === 'function') {
+      win.webContents.on('did-fail-load', (_event, errorCode, errorDescription, validatedURL) => {
+        console.error(
+          `[PixelFocus] Main window failed to load (${errorCode}): ${errorDescription} [${validatedURL}]`,
+        );
+        revealOnce();
+      });
+    }
+
+    fallbackTimer = setTimeout(revealOnce, MAIN_WINDOW_SHOW_FALLBACK_MS);
 
     win.on('maximize', () => {
       this.broadcast(IPC_CHANNELS.WINDOW_MAXIMIZED_CHANGED, true);
@@ -247,6 +289,7 @@ export class WindowManager {
     });
 
     win.on('closed', () => {
+      clearFallbackTimer();
       if (this.mainWin === win) {
         this.mainWin = null;
       }

@@ -40,6 +40,14 @@ let tickInterval: NodeJS.Timeout | null = null;
 
 let lastTrayKey: string | null = null;
 let lastTrayMenuKey = '';
+let pendingShowMainWindow = false;
+
+export function shouldStartHidden(argv: readonly string[]): boolean {
+  if (argv.includes('--show') || argv.includes('--preview')) {
+    return false;
+  }
+  return argv.includes('--hidden');
+}
 
 function buildSnapshot(): AppSnapshot {
   const syncInfo = syncClient.getStatus();
@@ -79,6 +87,7 @@ function applyAutostartSetting(enabled: boolean): void {
     app.setLoginItemSettings({
       openAtLogin: enabled,
       openAsHidden: true,
+      ...(process.platform === 'win32' && enabled ? { args: ['--hidden'] } : {}),
     });
   } catch (error) {
     console.warn('[PixelFocus] Не удалось применить настройку автозапуска:', error);
@@ -182,7 +191,11 @@ function rebuildTrayMenu(): void {
       },
     },
   ]);
-  tray.setContextMenu(menu);
+  try {
+    tray.setContextMenu(menu);
+  } catch (error) {
+    console.warn('[PixelFocus] Не удалось обновить меню системного трея:', error);
+  }
 }
 
 function updateTrayPresentation(): void {
@@ -197,11 +210,15 @@ function updateTrayPresentation(): void {
       : 'paused';
 
   const trayKey = `${nextState}:${themeId}`;
-  if (trayKey !== lastTrayKey) {
-    tray.setImage(getTrayIcon(nextState, themeId));
-    lastTrayKey = trayKey;
+  try {
+    if (trayKey !== lastTrayKey) {
+      tray.setImage(getTrayIcon(nextState, themeId));
+      lastTrayKey = trayKey;
+    }
+    tray.setToolTip(formatTrayTooltip(active));
+  } catch (error) {
+    console.warn('[PixelFocus] Не удалось обновить иконку системного трея:', error);
   }
-  tray.setToolTip(formatTrayTooltip(active));
 }
 
 function syncTickInterval(): void {
@@ -494,9 +511,14 @@ const gotSingleInstanceLock = app.requestSingleInstanceLock();
 if (!gotSingleInstanceLock) {
   app.quit();
 } else {
-  app.on('second-instance', () => {
+  app.on('second-instance', (_event, argv) => {
+    if (shouldStartHidden(argv)) {
+      return;
+    }
     if (windowManager) {
       windowManager.showMainWindow();
+    } else {
+      pendingShowMainWindow = true;
     }
   });
 
@@ -546,21 +568,27 @@ if (!gotSingleInstanceLock) {
       onBeforeInstall: () => prepareForQuitAndInstall(),
     });
 
-    tray = new Tray(getTrayIcon('idle', store.getState().settings.themeId));
-    tray.on('click', () => {
-      if (tray) windowManager.togglePopover(tray);
-    });
-    tray.on('double-click', () => {
-      windowManager.showMainWindow();
-    });
+    try {
+      tray = new Tray(getTrayIcon('idle', store.getState().settings.themeId));
+      tray.on('click', () => {
+        if (tray) windowManager.togglePopover(tray);
+      });
+      tray.on('double-click', () => {
+        windowManager.showMainWindow();
+      });
+    } catch (error) {
+      tray = null;
+      console.warn('[PixelFocus] Не удалось создать иконку системного трея:', error);
+    }
 
     registerIpc();
     syncRuntimeEffects();
     syncClient.start();
     updater.start();
 
-    // Показываем главное окно при первом запуске (если не свернуто в автозапуск)
-    if (!process.argv.includes('--hidden')) {
+    // Показываем главное окно при запуске (свернуто в трей только при --hidden / автозапуске)
+    if (pendingShowMainWindow || !shouldStartHidden(process.argv)) {
+      pendingShowMainWindow = false;
       windowManager.showMainWindow();
     }
   });

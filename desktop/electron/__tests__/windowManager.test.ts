@@ -106,6 +106,7 @@ vi.mock('electron', () => ({
 
 import { IPC_CHANNELS } from '../ipcChannels.js';
 import {
+  MAIN_WINDOW_SHOW_FALLBACK_MS,
   OVERLAY_MIN_HEIGHT,
   OVERLAY_MIN_WIDTH,
   POPOVER_HEIGHT,
@@ -316,5 +317,22 @@ describe('WindowManager zero-load lifecycle disposal', () => {
     manager.destroyAllWindows();
     expect(manager.hasMainWindow()).toBe(false);
     expect(manager.hasOverlayWindow()).toBe(false);
+  });
+
+  it('reveals mainWindow on ready-to-show or fallback timeout if ready-to-show never fires', () => {
+    vi.useFakeTimers();
+    const manager = new WindowManager();
+    manager.showMainWindow();
+
+    const mainWin = createdWindows[0];
+    expect(mainWin.visible).toBe(false);
+
+    vi.advanceTimersByTime(MAIN_WINDOW_SHOW_FALLBACK_MS);
+    expect(mainWin.visible).toBe(true);
+
+    // Calling showMainWindow again on existing window focuses it without creating a duplicate
+    manager.showMainWindow();
+    expect(createdWindows).toHaveLength(1);
+    expect(mainWin.visible).toBe(true);
   });
 });
