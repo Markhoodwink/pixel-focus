@@ -4,7 +4,7 @@ import {
   formatProtocolFullLabel,
   resolveProtocolFromMode,
 } from '@pixel-focus/shared';
-import { FocusIcon } from '../components/Icons';
+import { ArrowDownIcon, ArrowUpIcon, FocusIcon } from '../components/Icons';
 import { ModeFormModal } from '../components/ModeFormModal';
 import { PixelBadge, PixelButton, PixelCard } from '../components/PixelUI';
 import { usePixelFocus } from '../hooks/usePixelFocus';
@@ -30,15 +30,19 @@ export const ModesView: React.FC<ModesViewProps> = ({ controller }) => {
 
   return (
     <div className="space-y-4">
-      <PixelCard className="flex flex-wrap items-center justify-between gap-3 p-4 sm:p-5">
+      <div
+        className="flex flex-wrap items-center justify-between gap-3 border-b pb-4"
+        style={{ borderColor: 'var(--pf-hairline)' }}
+      >
         <div className="min-w-0">
-          <h2 className="text-[20px] font-bold leading-snug">Режимы фокуса</h2>
-          <p className="text-[14px] leading-relaxed" style={{ color: 'var(--pf-text-muted)' }}>
-            Создавайте, настраивайте и меняйте порядок своих режимов для любых задач.
+          <h2 className="text-[20px] font-medium leading-snug">Режимы фокуса</h2>
+          <p className="mt-0.5 text-[13px] leading-relaxed" style={{ color: 'var(--pf-text-muted)' }}>
+            Создавай, настраивай и меняй порядок режимов под свои задачи
           </p>
         </div>
         <PixelButton
           variant="primary"
+          size="sm"
           onClick={() => {
             setEditingMode(null);
             setModalOpen(true);
@@ -46,20 +50,20 @@ export const ModesView: React.FC<ModesViewProps> = ({ controller }) => {
         >
           + Создать режим
         </PixelButton>
-      </PixelCard>
+      </div>
 
       {modes.length === 0 ? (
-        <PixelCard className="p-6 text-center sm:p-8">
-          <h3 className="mb-2 text-[18px] font-bold leading-snug">Список режимов пока пуст</h3>
+        <PixelCard className="p-8 text-center">
+          <h3 className="mb-2 text-[17px] font-medium leading-snug">Список режимов пока пуст</h3>
           <p
-            className="mx-auto mb-4 max-w-md text-[14px] leading-relaxed"
+            className="mx-auto mb-4 max-w-md text-[13px] leading-relaxed"
             style={{ color: 'var(--pf-text-muted)' }}
           >
-            Мы не навязываем стандартные пресеты — добавьте именно те направления, над которыми
-            работаете.
+            Мы не навязываем стандартные пресеты — добавь именно те направления, над которыми работаешь.
           </p>
           <PixelButton
             variant="primary"
+            size="sm"
             onClick={() => {
               setEditingMode(null);
               setModalOpen(true);
@@ -77,26 +81,27 @@ export const ModesView: React.FC<ModesViewProps> = ({ controller }) => {
                 key={mode.id}
                 alt
                 active={isActiveMode}
-                className="bento-card-interactive flex flex-wrap items-center justify-between gap-3 p-3.5 sm:p-4"
+                className="flex flex-wrap items-center justify-between gap-3 p-4"
               >
                 <div className="flex min-w-0 items-center gap-3">
                   <div
-                    className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl border"
+                    className="flex h-10 w-10 shrink-0 items-center justify-center rounded-[10px] border"
                     style={{
-                      borderColor: 'var(--pf-glass-border)',
-                      backgroundColor: 'var(--pf-glass-inset-bg)',
+                      borderColor: isActiveMode ? 'var(--pf-accent)' : 'var(--pf-hairline)',
+                      backgroundColor: 'var(--pf-bg)',
+                      color: isActiveMode ? 'var(--pf-accent)' : 'var(--pf-text-secondary)',
                     }}
                   >
-                    <FocusIcon id={mode.icon} size={22} />
+                    <FocusIcon id={mode.icon} size={18} />
                   </div>
                   <div className="min-w-0">
                     <div className="flex flex-wrap items-center gap-2">
-                      <span className="truncate text-[15px] font-bold leading-snug">
+                      <span className="truncate text-[15px] font-medium leading-snug">
                         {mode.name}
                       </span>
                       {isActiveMode ? <PixelBadge tone="accent">Сейчас активен</PixelBadge> : null}
                     </div>
-                    <div className="text-[13px] tabular-nums" style={{ color: 'var(--pf-text-muted)' }}>
+                    <div className="font-mono-meta mt-0.5 text-[12px]" style={{ color: 'var(--pf-text-muted)' }}>
                       {(() => {
                         const resolved = resolveProtocolFromMode(mode);
                         return resolved.protocol === 'stopwatch' || resolved.protocol === 'flowmodoro'
@@ -109,23 +114,27 @@ export const ModesView: React.FC<ModesViewProps> = ({ controller }) => {
 
                 <div className="flex flex-wrap items-center gap-1.5">
                   <PixelButton
-                    size="sm"
+                    size="xs"
                     disabled={idx === 0}
                     title="Поднять выше"
+                    aria-label="Поднять выше"
+                    className="w-7 px-0"
                     onClick={() => void handleMove(idx, -1)}
                   >
-                    ↑
+                    <ArrowUpIcon size={14} />
                   </PixelButton>
                   <PixelButton
-                    size="sm"
+                    size="xs"
                     disabled={idx === modes.length - 1}
                     title="Опустить ниже"
+                    aria-label="Опустить ниже"
+                    className="w-7 px-0"
                     onClick={() => void handleMove(idx, 1)}
                   >
-                    ↓
+                    <ArrowDownIcon size={14} />
                   </PixelButton>
                   <PixelButton
-                    size="sm"
+                    size="xs"
                     variant="secondary"
                     onClick={() => {
                       setEditingMode(mode);
@@ -138,7 +147,7 @@ export const ModesView: React.FC<ModesViewProps> = ({ controller }) => {
                   {confirmDeleteId === mode.id ? (
                     <>
                       <PixelButton
-                        size="sm"
+                        size="xs"
                         variant="danger"
                         disabled={isActiveMode}
                         onClick={() => {
@@ -148,13 +157,13 @@ export const ModesView: React.FC<ModesViewProps> = ({ controller }) => {
                       >
                         Точно удалить
                       </PixelButton>
-                      <PixelButton size="sm" onClick={() => setConfirmDeleteId(null)}>
+                      <PixelButton size="xs" onClick={() => setConfirmDeleteId(null)}>
                         Отмена
                       </PixelButton>
                     </>
                   ) : (
                     <PixelButton
-                      size="sm"
+                      size="xs"
                       variant="danger"
                       disabled={isActiveMode}
                       title={

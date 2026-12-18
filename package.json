@@ -12,7 +12,8 @@
     "test": "npm run test --workspaces",
     "typecheck": "npm run typecheck --workspaces",
     "lint": "eslint . --max-warnings=0",
-    "build": "npm run build --workspaces"
+    "build": "npm run build --workspaces",
+    "preview:desktop": "npm run preview --workspace=@pixel-focus/desktop"
   },
   "devDependencies": {
     "@eslint/js": "^9.22.0",

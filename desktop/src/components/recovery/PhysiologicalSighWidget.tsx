@@ -119,7 +119,7 @@ export const PhysiologicalSighWidget: React.FC<PhysiologicalSighWidgetProps> = (
     setRunning(true);
   };
 
-  const ringSize = compact ? 132 : 176;
+  const ringSize = compact ? 128 : 176;
 
   return (
     <div className={`flex flex-col items-center ${compact ? 'gap-2 py-1' : 'gap-4 py-1'}`}>
@@ -149,21 +149,19 @@ export const PhysiologicalSighWidget: React.FC<PhysiologicalSighWidgetProps> = (
             width: ringSize,
             height: ringSize,
             transform: `scale(${phaseState.scale.toFixed(3)})`,
-            background:
-              'radial-gradient(circle, rgba(var(--pf-accent-rgb), 0.24) 0%, rgba(82, 183, 136, 0.14) 64%, transparent 100%)',
+            backgroundColor: 'var(--pf-accent-soft)',
             borderColor: 'var(--pf-glass-chip-active-border)',
-            boxShadow: '0 0 28px rgba(var(--pf-accent-rgb), 0.22)',
           }}
         />
         <div className="pointer-events-none absolute inset-0 flex flex-col items-center justify-center px-3 text-center">
           <span
-            className="text-[11px] font-semibold tabular-nums"
+            className="font-mono-meta text-[11px]"
             style={{ color: 'var(--pf-text-muted)' }}
           >
             Цикл {currentCycleIndex} из {totalCycles}
           </span>
           <span
-            className={`mt-1 font-bold leading-tight ${compact ? 'text-[13px]' : 'text-[15px]'}`}
+            className={`mt-1 font-medium leading-tight ${compact ? 'text-[13px]' : 'text-[15px]'}`}
             style={{ color: 'var(--pf-text)' }}
           >
             {phaseState.label}

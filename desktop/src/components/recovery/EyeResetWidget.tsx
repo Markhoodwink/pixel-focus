@@ -48,38 +48,33 @@ export const EyeResetWidget: React.FC<EyeResetWidgetProps> = ({
       <div
         className="flex h-32 w-32 flex-col items-center justify-center rounded-full border"
         style={{
-          background: 'var(--pf-glass-ring-inner)',
-          borderColor:
-            remainingSec === 0 ? 'var(--pf-success)' : 'var(--pf-glass-chip-active-border)',
-          boxShadow: '0 0 24px rgba(var(--pf-accent-rgb), 0.16)',
+          backgroundColor: 'var(--pf-bg)',
+          borderColor: remainingSec === 0 ? 'var(--pf-success)' : 'var(--pf-hairline-strong)',
         }}
       >
-        <div className="font-digits text-[40px] font-bold leading-none tabular-nums">
+        <div className="font-digits text-[36px] font-medium leading-none tabular-nums">
           00:{String(remainingSec).padStart(2, '0')}
         </div>
-        <div className="mt-1 text-[11px] font-semibold" style={{ color: 'var(--pf-text-muted)' }}>
+        <div className="font-mono-meta mt-1 text-[11px]" style={{ color: 'var(--pf-text-muted)' }}>
           {remainingSec === 0 ? 'Глаза отдохнули' : '20-20-20'}
         </div>
       </div>
 
-      <p className="max-w-xs text-[14px] leading-relaxed" style={{ color: 'var(--pf-text)' }}>
+      <p className="max-w-xs text-[14px] leading-relaxed" style={{ color: 'var(--pf-text-secondary)' }}>
         {remainingSec === 0
-          ? 'Готово! Можно вернуть взгляд к экрану или закрыть глаза ещё на минуту.'
-          : 'Переведите взгляд на предмет вдали (6+ м) — по окончании прозвучит мягкий сигнал.'}
+          ? 'Готово. Можно вернуть взгляд к экрану или закрыть глаза ещё на минуту.'
+          : 'Переведи взгляд на предмет вдали (6+ м) — по окончании прозвучит мягкий сигнал.'}
       </p>
 
       <div
-        className="h-2 w-full overflow-hidden rounded-full border"
-        style={{
-          borderColor: 'var(--pf-glass-border)',
-          backgroundColor: 'var(--pf-glass-inset-bg)',
-        }}
+        className="h-1.5 w-full overflow-hidden rounded-full"
+        style={{ backgroundColor: 'var(--pf-glass-ring-track)' }}
       >
         <div
-          className="h-full rounded-full transition-all duration-300"
+          className="h-full rounded-full transition-[width] duration-300"
           style={{
             width: `${progressPct}%`,
-            background: 'linear-gradient(90deg, var(--pf-ring-start), var(--pf-success))',
+            backgroundColor: remainingSec === 0 ? 'var(--pf-success)' : 'var(--pf-accent)',
           }}
         />
       </div>

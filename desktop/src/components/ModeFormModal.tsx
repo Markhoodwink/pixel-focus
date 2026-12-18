@@ -63,11 +63,11 @@ export const ModeFormModal: React.FC<ModeFormModalProps> = ({
     e.preventDefault();
     const trimmed = name.trim();
     if (!trimmed) {
-      setError('Введите название режима.');
+      setError('Введи название режима');
       return;
     }
     if (trimmed.length > 32) {
-      setError('Название не должно превышать 32 символа.');
+      setError('Название не должно превышать 32 символа');
       return;
     }
 
@@ -93,9 +93,9 @@ export const ModeFormModal: React.FC<ModeFormModalProps> = ({
       onClose={onClose}
       title={editingMode ? 'Редактировать режим' : 'Создать новый режим'}
     >
-      <form onSubmit={(e) => void handleSubmit(e)} className="space-y-3.5">
+      <form onSubmit={(e) => void handleSubmit(e)} className="space-y-4">
         <div>
-          <label className="mb-1 block text-[14px] font-bold" htmlFor="mode-name-input">
+          <label className="mb-1.5 block text-[13px] font-medium" htmlFor="mode-name-input">
             Название режима
           </label>
           <input
@@ -104,13 +104,13 @@ export const ModeFormModal: React.FC<ModeFormModalProps> = ({
             value={name}
             onChange={(e) => setName(e.target.value)}
             placeholder="Например: Алгоритмы, Чтение, Диплом"
-            className="glass-input w-full px-3 py-1.5 text-[15px] font-bold"
+            className="glass-input h-9 w-full px-3 text-[14px]"
             autoFocus
           />
         </div>
 
         <div>
-          <div className="mb-1.5 text-[14px] font-bold">Иконка режима</div>
+          <div className="mb-1.5 text-[13px] font-medium">Иконка режима</div>
           <div className="grid grid-cols-6 gap-1.5">
             {FOCUS_ICON_CATALOG.map((item) => {
               const selected = item.id === icon;
@@ -120,15 +120,11 @@ export const ModeFormModal: React.FC<ModeFormModalProps> = ({
                   type="button"
                   onClick={() => setIcon(item.id)}
                   title={item.label}
-                  className="pf-glass-btn flex flex-col items-center justify-center rounded-xl p-2"
+                  className="pf-glass-btn flex h-10 items-center justify-center rounded-[8px]"
                   style={{
-                    background: selected
-                      ? 'var(--pf-glass-chip-active-bg)'
-                      : 'var(--pf-glass-inset-bg)',
-                    borderColor: selected
-                      ? 'var(--pf-glass-chip-active-border)'
-                      : 'var(--pf-glass-border)',
-                    color: selected ? 'var(--pf-glass-chip-active-text)' : 'var(--pf-text)',
+                    backgroundColor: selected ? 'var(--pf-surface-raised)' : 'transparent',
+                    borderColor: selected ? 'var(--pf-accent)' : 'var(--pf-hairline)',
+                    color: selected ? 'var(--pf-accent)' : 'var(--pf-text-secondary)',
                   }}
                 >
                   <FocusIcon id={item.id} size={18} />
@@ -139,7 +135,7 @@ export const ModeFormModal: React.FC<ModeFormModalProps> = ({
         </div>
 
         <div>
-          <div className="mb-1.5 text-[14px] font-bold">Учебный цикл по умолчанию</div>
+          <div className="mb-1.5 text-[13px] font-medium">Учебный цикл по умолчанию</div>
           <StudyProtocolPicker
             protocol={protocol}
             customCycle={customCycle}
@@ -150,7 +146,7 @@ export const ModeFormModal: React.FC<ModeFormModalProps> = ({
         </div>
 
         {error ? (
-          <div className="text-[14px] font-bold" style={{ color: 'var(--pf-danger)' }}>
+          <div className="text-[13px] font-medium" style={{ color: 'var(--pf-danger)' }}>
             {error}
           </div>
         ) : null}

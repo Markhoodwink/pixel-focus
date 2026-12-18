@@ -68,7 +68,7 @@ export const AiExportCard: React.FC<AiExportCardProps> = ({
       }
       showToast('Скопировано!');
     } catch {
-      showToast('Не удалось скопировать в буфер обмена.');
+      showToast('Не удалось скопировать в буфер обмена');
     }
   };
 
@@ -98,20 +98,20 @@ export const AiExportCard: React.FC<AiExportCardProps> = ({
       format,
     });
     if (res.saved) {
-      showToast(format === 'md' ? 'Отчёт .md сохранён!' : 'Данные .json сохранены!');
+      showToast(format === 'md' ? 'Отчёт .md сохранён' : 'Данные .json сохранены');
     }
   };
 
   return (
-    <PixelCard alt className="p-4 sm:p-5">
+    <PixelCard alt className="p-5">
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div className="min-w-0">
           <div className="flex flex-wrap items-center gap-2">
-            <h3 className="text-[17px] font-bold leading-snug">Экспорт для анализа в ИИ</h3>
+            <h3 className="text-[16px] font-medium leading-snug">Экспорт для анализа в ИИ</h3>
             {feedback ? <PixelBadge tone="success">{feedback}</PixelBadge> : null}
           </div>
           <p className="mt-0.5 text-[13px] leading-relaxed" style={{ color: 'var(--pf-text-muted)' }}>
-            Готовый промпт и сводка по режимам, пикам продуктивности и отвлечениям для Gemini, ChatGPT или Python.
+            Готовый промпт и сводка по режимам, пикам продуктивности и отвлечениям для Gemini, ChatGPT или Python
           </p>
         </div>
 

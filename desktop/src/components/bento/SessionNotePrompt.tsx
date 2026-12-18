@@ -28,16 +28,16 @@ export const SessionNotePrompt: React.FC<SessionNotePromptProps> = ({
   return (
     <form
       onSubmit={handleSubmit}
-      className="space-y-2.5 rounded-2xl border p-3"
+      className="space-y-3 rounded-[10px] border p-3"
       style={{
-        backgroundColor: 'var(--pf-glass-inset-bg)',
-        borderColor: 'var(--pf-glass-chip-active-border)',
+        backgroundColor: 'var(--pf-bg)',
+        borderColor: 'var(--pf-hairline-strong)',
       }}
     >
       <div className="flex items-center justify-between gap-2">
         <label
           htmlFor="session-journal-note-input"
-          className="text-[13px] font-bold"
+          className="text-[13px] font-medium"
           style={{ color: 'var(--pf-text)' }}
         >
           Оценка фокуса и заметка
@@ -45,14 +45,14 @@ export const SessionNotePrompt: React.FC<SessionNotePromptProps> = ({
         <button
           type="button"
           onClick={onCancelPrompt}
-          className="text-[12px] font-semibold"
+          className="text-[12px] font-medium transition-colors hover:opacity-80"
           style={{ color: 'var(--pf-text-muted)' }}
         >
           Назад
         </button>
       </div>
 
-      <div className="grid grid-cols-3 gap-1.5" role="group" aria-label="Оценка качества фокуса">
+      <div className="grid grid-cols-3 gap-2" role="group" aria-label="Оценка качества фокуса">
         {QUALITY_OPTIONS.map((opt) => {
           const selected = quality === opt.value;
           return (
@@ -60,15 +60,11 @@ export const SessionNotePrompt: React.FC<SessionNotePromptProps> = ({
               key={opt.value}
               type="button"
               onClick={() => setQuality(selected ? undefined : opt.value)}
-              className="pf-glass-btn rounded-xl px-2 py-1.5 text-[12px] font-semibold"
+              className="pf-glass-btn h-8 rounded-[8px] px-2 text-[12px] font-medium"
               style={{
-                background: selected
-                  ? 'var(--pf-glass-chip-active-bg)'
-                  : 'var(--pf-glass-inset-bg)',
-                borderColor: selected
-                  ? 'var(--pf-glass-chip-active-border)'
-                  : 'var(--pf-glass-border)',
-                color: selected ? 'var(--pf-glass-chip-active-text)' : 'var(--pf-text)',
+                backgroundColor: selected ? 'var(--pf-surface-raised)' : 'transparent',
+                borderColor: selected ? 'var(--pf-accent)' : 'var(--pf-hairline)',
+                color: selected ? 'var(--pf-text)' : 'var(--pf-text-secondary)',
               }}
             >
               {opt.label}
@@ -83,8 +79,8 @@ export const SessionNotePrompt: React.FC<SessionNotePromptProps> = ({
         maxLength={MAX_SESSION_NOTE_LENGTH}
         value={note}
         onChange={(e) => setNote(e.target.value)}
-        placeholder="Что изучили? Например: решил 8 задач по физике"
-        className="glass-input w-full px-3 py-1.5 text-[13px] font-medium"
+        placeholder="Что изучил? Например: решил 8 задач по физике"
+        className="glass-input h-9 w-full px-3 text-[13px]"
         autoFocus
       />
 

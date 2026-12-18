@@ -29,25 +29,25 @@ const SEVERITY_TONE: Record<
 
 export const InsightsSection: React.FC<InsightsSectionProps> = ({ insights }) => {
   return (
-    <PixelCard alt className="p-4 sm:p-5">
+    <PixelCard alt className="p-5">
       <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
         <div>
-          <h3 className="text-[17px] font-bold leading-snug">Анализ и рекомендации</h3>
-          <p className="text-[13px]" style={{ color: 'var(--pf-text-muted)' }}>
-            Офлайн-алгоритм оценивает нагрузку, ритм недели и качество концентрации.
+          <h3 className="text-[16px] font-medium leading-snug">Анализ и рекомендации</h3>
+          <p className="mt-0.5 text-[13px]" style={{ color: 'var(--pf-text-muted)' }}>
+            Офлайн-алгоритм оценивает нагрузку, ритм недели и качество концентрации
           </p>
         </div>
-        <PixelBadge tone={insights.length > 0 ? 'secondary' : 'neutral'}>
+        <span className="font-mono-meta text-[12px]" style={{ color: 'var(--pf-text-muted)' }}>
           {insights.length > 0 ? `Выводов: ${insights.length}` : 'В балансе'}
-        </PixelBadge>
+        </span>
       </div>
 
       {insights.length === 0 ? (
         <div
-          className="rounded-xl border px-3.5 py-2.5 text-[13px]"
+          className="rounded-[10px] border px-3.5 py-2.5 text-[13px]"
           style={{
-            borderColor: 'var(--pf-glass-border)',
-            backgroundColor: 'var(--pf-glass-inset-bg)',
+            borderColor: 'var(--pf-hairline)',
+            backgroundColor: 'var(--pf-bg)',
             color: 'var(--pf-text-muted)',
           }}
         >
@@ -58,30 +58,30 @@ export const InsightsSection: React.FC<InsightsSectionProps> = ({ insights }) =>
           {insights.map((item) => (
             <div
               key={item.id}
-              className="flex flex-col justify-between gap-2 rounded-2xl border p-3.5"
+              className="flex flex-col justify-between gap-2 rounded-[10px] border p-3.5"
               style={{
-                borderColor: 'var(--pf-glass-border)',
-                backgroundColor: 'var(--pf-glass-inset-bg)',
+                borderColor: 'var(--pf-hairline)',
+                backgroundColor: 'var(--pf-bg)',
               }}
             >
-              <div className="space-y-1">
+              <div className="space-y-1.5">
                 <div className="flex flex-wrap items-center justify-between gap-2">
                   <div className="flex min-w-0 items-center gap-2">
                     <PixelBadge tone={SEVERITY_TONE[item.severity]}>
                       {CATEGORY_TAG_RU[item.category]}
                     </PixelBadge>
-                    <span className="truncate text-[14px] font-bold">{item.title}</span>
+                    <span className="truncate text-[14px] font-medium">{item.title}</span>
                   </div>
                   {item.metricBadge ? (
                     <span
-                      className="shrink-0 text-[12px] font-bold tabular-nums"
+                      className="font-mono-meta shrink-0 text-[12px]"
                       style={{ color: 'var(--pf-text-muted)' }}
                     >
                       {item.metricBadge}
                     </span>
                   ) : null}
                 </div>
-                <p className="text-[13px] leading-relaxed" style={{ color: 'var(--pf-text-muted)' }}>
+                <p className="text-[13px] leading-relaxed" style={{ color: 'var(--pf-text-secondary)' }}>
                   {item.message}
                 </p>
               </div>

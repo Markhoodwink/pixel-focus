@@ -32,8 +32,8 @@ export const ActivitySparklineCard: React.FC<ActivitySparklineCardProps> = ({
   const hasData = days.some((d) => d.totalSec > 0);
 
   const w = 180;
-  const h = 54;
-  const padX = 8;
+  const h = 52;
+  const padX = 6;
   const topY = 8;
   const baseY = 46;
   const spanX = w - padX * 2;
@@ -55,60 +55,54 @@ export const ActivitySparklineCard: React.FC<ActivitySparklineCardProps> = ({
   const totalLabel = last7DaysSec > 0 ? formatShortDurationRu(last7DaysSec) : '0 мин';
 
   return (
-    <PixelCard alt className="flex flex-col justify-between gap-2 p-3.5">
-      <div className="flex items-center justify-between gap-1.5">
-        <span className="truncate text-[12px] font-semibold" style={{ color: 'var(--pf-text-muted)' }}>
+    <PixelCard alt className="flex flex-col justify-between gap-2 p-4">
+      <div className="flex items-center justify-between gap-2">
+        <span className="truncate text-[12px] font-medium" style={{ color: 'var(--pf-text-muted)' }}>
           Активность (7 дн.)
         </span>
-        <span className="shrink-0 text-[13px] font-bold tabular-nums" style={{ color: 'var(--pf-text)' }}>
+        <span className="font-mono-meta shrink-0 text-[12px] font-medium" style={{ color: 'var(--pf-text)' }}>
           {totalLabel}
         </span>
       </div>
 
-      <svg viewBox={`0 0 ${w} ${h}`} className="h-[54px] w-full overflow-visible" aria-hidden="true">
+      <svg viewBox={`0 0 ${w} ${h}`} className="h-[52px] w-full overflow-visible" aria-hidden="true">
         <defs>
           <linearGradient id={areaGradId} x1="0" y1="0" x2="0" y2="1">
-            <stop offset="0%" stopColor="var(--pf-spark-stroke)" stopOpacity="0.40" />
-            <stop offset="100%" stopColor="var(--pf-ring-end)" stopOpacity="0.02" />
+            <stop offset="0%" stopColor="var(--pf-accent)" stopOpacity="0.14" />
+            <stop offset="100%" stopColor="var(--pf-accent)" stopOpacity="0" />
           </linearGradient>
         </defs>
 
-        {/* Subtle baseline grid */}
-        <line x1={padX} y1={18} x2={w - padX} y2={18} stroke="var(--pf-glass-tick-minor)" strokeWidth="1" />
-        <line x1={padX} y1={32} x2={w - padX} y2={32} stroke="var(--pf-glass-tick-minor)" strokeWidth="1" />
-        <line x1={padX} y1={baseY} x2={w - padX} y2={baseY} stroke="var(--pf-glass-border)" strokeWidth="1" />
+        <line x1={padX} y1={18} x2={w - padX} y2={18} stroke="var(--pf-hairline)" strokeWidth="1" />
+        <line x1={padX} y1={32} x2={w - padX} y2={32} stroke="var(--pf-hairline)" strokeWidth="1" />
+        <line x1={padX} y1={baseY} x2={w - padX} y2={baseY} stroke="var(--pf-hairline-strong)" strokeWidth="1" />
 
-        {areaPath ? <path d={areaPath} fill={`url(#${areaGradId})`} /> : null}
+        {areaPath && hasData ? <path d={areaPath} fill={`url(#${areaGradId})`} /> : null}
         {linePath ? (
           <path
             d={linePath}
             fill="none"
-            stroke={hasData ? 'var(--pf-spark-stroke)' : 'var(--pf-glass-tick-major)'}
-            strokeWidth="2.2"
+            stroke={hasData ? 'var(--pf-accent)' : 'var(--pf-glass-tick-major)'}
+            strokeWidth="1.75"
             strokeLinecap="round"
             strokeLinejoin="round"
           />
         ) : null}
 
         {lastPoint ? (
-          <>
-            <circle
-              cx={lastPoint.x}
-              cy={lastPoint.y}
-              r="5.5"
-              fill={hasData ? 'rgba(var(--pf-accent-rgb), 0.28)' : 'rgba(148, 163, 184, 0.18)'}
-            />
-            <circle
-              cx={lastPoint.x}
-              cy={lastPoint.y}
-              r="3"
-              fill={hasData ? 'var(--pf-spark-stroke)' : 'var(--pf-text-muted)'}
-            />
-          </>
+          <circle
+            cx={lastPoint.x}
+            cy={lastPoint.y}
+            r="2.8"
+            fill={hasData ? 'var(--pf-accent)' : 'var(--pf-text-muted)'}
+          />
         ) : null}
       </svg>
 
-      <div className="flex items-center justify-between px-0.5 text-[10px] font-semibold" style={{ color: 'var(--pf-text-muted)' }}>
+      <div
+        className="font-mono-meta flex items-center justify-between px-0.5 text-[10px]"
+        style={{ color: 'var(--pf-text-muted)' }}
+      >
         {days.map((bar) => (
           <span key={bar.dateKey}>{bar.label}</span>
         ))}

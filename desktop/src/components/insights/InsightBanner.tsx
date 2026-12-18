@@ -1,6 +1,6 @@
 import React from 'react';
 import { InsightSeverity, StudyInsight } from '@pixel-focus/shared';
-import { PixelBadge } from '../PixelUI';
+import { ChevronRightIcon, CloseIcon } from '../Icons';
 
 interface InsightBannerProps {
   insight: StudyInsight;
@@ -15,16 +15,6 @@ const SEVERITY_DOT_COLOR: Record<InsightSeverity, string> = {
   positive: 'var(--pf-success)',
 };
 
-const SEVERITY_BADGE_TONE: Record<
-  InsightSeverity,
-  'accent' | 'warning' | 'secondary' | 'success'
-> = {
-  warning: 'accent',
-  nudge: 'warning',
-  info: 'secondary',
-  positive: 'success',
-};
-
 export const InsightBanner: React.FC<InsightBannerProps> = ({
   insight,
   onOpenStats,
@@ -32,39 +22,47 @@ export const InsightBanner: React.FC<InsightBannerProps> = ({
 }) => {
   return (
     <div
-      className="glass-panel flex items-center justify-between gap-3 px-4 py-2.5"
+      className="flex items-center justify-between gap-3 rounded-[10px] border px-4 py-2.5"
+      style={{
+        backgroundColor: 'var(--pf-surface)',
+        borderColor: 'var(--pf-hairline)',
+      }}
       role="status"
       aria-label={insight.title}
     >
       <div className="flex min-w-0 flex-1 items-center gap-2.5">
         <span
-          className="inline-block h-2 w-2 shrink-0 rounded-full"
+          className="inline-block h-1.5 w-1.5 shrink-0 rounded-full"
           style={{ backgroundColor: SEVERITY_DOT_COLOR[insight.severity] }}
           aria-hidden="true"
         />
         <div className="min-w-0 flex-1">
           <div className="line-clamp-2 text-[13px] leading-snug" style={{ color: 'var(--pf-text)' }}>
-            <span className="font-bold">{insight.title}: </span>
-            <span style={{ color: 'var(--pf-text-muted)' }}>{insight.message}</span>
+            <span className="font-medium">{insight.title}: </span>
+            <span style={{ color: 'var(--pf-text-secondary)' }}>{insight.message}</span>
           </div>
         </div>
       </div>
 
-      <div className="flex shrink-0 items-center gap-2">
+      <div className="flex shrink-0 items-center gap-3">
         {insight.metricBadge ? (
-          <PixelBadge tone={SEVERITY_BADGE_TONE[insight.severity]} className="hidden sm:inline-flex">
+          <span
+            className="font-mono-meta hidden text-[12px] sm:inline"
+            style={{ color: 'var(--pf-text-muted)' }}
+          >
             {insight.metricBadge}
-          </PixelBadge>
+          </span>
         ) : null}
 
         {onOpenStats ? (
           <button
             type="button"
             onClick={onOpenStats}
-            className="text-[12px] font-semibold transition-opacity hover:opacity-80"
+            className="inline-flex items-center gap-0.5 text-[12px] font-medium transition-opacity hover:opacity-80"
             style={{ color: 'var(--pf-accent)' }}
           >
-            Подробнее →
+            <span>Подробнее</span>
+            <ChevronRightIcon size={14} />
           </button>
         ) : null}
 
@@ -73,13 +71,10 @@ export const InsightBanner: React.FC<InsightBannerProps> = ({
           onClick={onDismiss}
           aria-label="Скрыть подсказку"
           title="Скрыть на сегодня"
-          className="flex h-6 w-6 items-center justify-center rounded-lg text-[13px] font-bold transition-opacity hover:opacity-80"
-          style={{
-            backgroundColor: 'var(--pf-glass-inset-bg)',
-            color: 'var(--pf-text-muted)',
-          }}
+          className="flex h-7 w-7 items-center justify-center rounded-[6px] transition-colors hover:bg-[var(--pf-surface-raised)]"
+          style={{ color: 'var(--pf-text-muted)' }}
         >
-          ×
+          <CloseIcon size={14} />
         </button>
       </div>
     </div>

@@ -41,7 +41,7 @@ export const StudyProtocolPicker: React.FC<StudyProtocolPickerProps> = ({
   };
 
   return (
-    <div className={compact ? 'space-y-1.5' : 'space-y-2.5'}>
+    <div className={compact ? 'space-y-2' : 'space-y-2.5'}>
       <div className="flex flex-wrap gap-1.5" role="group" aria-label="Учебный протокол">
         {STUDY_PROTOCOL_PRESETS.map((preset) => {
           const selected = preset.id === protocol;
@@ -51,20 +51,13 @@ export const StudyProtocolPicker: React.FC<StudyProtocolPickerProps> = ({
               type="button"
               onClick={() => onChangeProtocol(preset.id)}
               title={preset.name}
-              className={`pf-glass-btn rounded-xl font-semibold ${
-                compact ? 'px-2 py-1 text-[11px]' : 'px-2.5 py-1 text-[12px]'
+              className={`pf-glass-btn rounded-[8px] font-medium ${
+                compact ? 'h-7 px-2 text-[11px]' : 'h-8 px-2.5 text-[12px]'
               }`}
               style={{
-                background: selected
-                  ? 'var(--pf-glass-chip-active-bg)'
-                  : 'var(--pf-glass-inset-bg)',
-                borderColor: selected
-                  ? 'var(--pf-glass-chip-active-border)'
-                  : 'var(--pf-glass-border)',
-                color: selected
-                  ? 'var(--pf-glass-chip-active-text)'
-                  : 'var(--pf-text)',
-                boxShadow: selected ? '0 0 12px rgba(var(--pf-accent-rgb), 0.16)' : 'none',
+                backgroundColor: selected ? 'var(--pf-surface-raised)' : 'transparent',
+                borderColor: selected ? 'var(--pf-accent)' : 'var(--pf-hairline)',
+                color: selected ? 'var(--pf-text)' : 'var(--pf-text-muted)',
               }}
             >
               {preset.shortLabel}
@@ -81,13 +74,13 @@ export const StudyProtocolPicker: React.FC<StudyProtocolPickerProps> = ({
 
       {protocol === 'custom_cycle' ? (
         <div
-          className={`grid grid-cols-2 gap-1.5 rounded-xl border ${compact ? 'p-2' : 'grid-cols-4 gap-2 p-2.5'}`}
+          className={`grid grid-cols-2 gap-2 rounded-[10px] border ${compact ? 'p-2' : 'grid-cols-4 p-3'}`}
           style={{
-            backgroundColor: 'var(--pf-glass-inset-bg)',
-            borderColor: 'var(--pf-glass-border)',
+            backgroundColor: 'var(--pf-bg)',
+            borderColor: 'var(--pf-hairline)',
           }}
         >
-          <label className="flex flex-col gap-0.5 text-[11px] font-semibold" style={{ color: 'var(--pf-text-muted)' }}>
+          <label className="flex flex-col gap-1 text-[11px] font-medium" style={{ color: 'var(--pf-text-muted)' }}>
             <span>Фокус (м)</span>
             <input
               type="number"
@@ -96,10 +89,10 @@ export const StudyProtocolPicker: React.FC<StudyProtocolPickerProps> = ({
               aria-label="Минуты фокуса"
               value={safeCustom.focusMin}
               onChange={(e) => updateCustomField('focusMin', Number(e.target.value))}
-              className="glass-input px-2 py-1 text-center text-[12px] font-bold tabular-nums"
+              className="glass-input h-8 px-2 text-center text-[13px] font-medium tabular-nums"
             />
           </label>
-          <label className="flex flex-col gap-0.5 text-[11px] font-semibold" style={{ color: 'var(--pf-text-muted)' }}>
+          <label className="flex flex-col gap-1 text-[11px] font-medium" style={{ color: 'var(--pf-text-muted)' }}>
             <span>Короткий (м)</span>
             <input
               type="number"
@@ -108,10 +101,10 @@ export const StudyProtocolPicker: React.FC<StudyProtocolPickerProps> = ({
               aria-label="Минуты короткого перерыва"
               value={safeCustom.shortBreakMin}
               onChange={(e) => updateCustomField('shortBreakMin', Number(e.target.value))}
-              className="glass-input px-2 py-1 text-center text-[12px] font-bold tabular-nums"
+              className="glass-input h-8 px-2 text-center text-[13px] font-medium tabular-nums"
             />
           </label>
-          <label className="flex flex-col gap-0.5 text-[11px] font-semibold" style={{ color: 'var(--pf-text-muted)' }}>
+          <label className="flex flex-col gap-1 text-[11px] font-medium" style={{ color: 'var(--pf-text-muted)' }}>
             <span>Длинный (м)</span>
             <input
               type="number"
@@ -120,10 +113,10 @@ export const StudyProtocolPicker: React.FC<StudyProtocolPickerProps> = ({
               aria-label="Минуты длинного перерыва"
               value={safeCustom.longBreakMin}
               onChange={(e) => updateCustomField('longBreakMin', Number(e.target.value))}
-              className="glass-input px-2 py-1 text-center text-[12px] font-bold tabular-nums"
+              className="glass-input h-8 px-2 text-center text-[13px] font-medium tabular-nums"
             />
           </label>
-          <label className="flex flex-col gap-0.5 text-[11px] font-semibold" style={{ color: 'var(--pf-text-muted)' }}>
+          <label className="flex flex-col gap-1 text-[11px] font-medium" style={{ color: 'var(--pf-text-muted)' }}>
             <span>Раундов</span>
             <input
               type="number"
@@ -132,7 +125,7 @@ export const StudyProtocolPicker: React.FC<StudyProtocolPickerProps> = ({
               aria-label="Раундов до длинного перерыва"
               value={safeCustom.roundsBeforeLongBreak}
               onChange={(e) => updateCustomField('roundsBeforeLongBreak', Number(e.target.value))}
-              className="glass-input px-2 py-1 text-center text-[12px] font-bold tabular-nums"
+              className="glass-input h-8 px-2 text-center text-[13px] font-medium tabular-nums"
             />
           </label>
         </div>
@@ -146,7 +139,7 @@ export const StudyProtocolPicker: React.FC<StudyProtocolPickerProps> = ({
           onChange={(e) => onChangeCycleGoal(e.target.value)}
           placeholder="Цель цикла (необязательно)"
           aria-label="Цель цикла (необязательно)"
-          className="glass-input w-full px-3 py-1.5 text-[12px] font-medium"
+          className="glass-input h-9 w-full px-3 text-[13px]"
         />
       ) : null}
     </div>

@@ -33,29 +33,28 @@ export const QuietPauseOverlay: React.FC<QuietPauseOverlayProps> = ({
       onClick={onClose}
       className="fixed inset-0 z-50 flex cursor-pointer flex-col items-center justify-center p-6 text-center select-none"
       style={{
-        background:
-          'radial-gradient(circle at 50% 42%, rgba(25, 36, 56, 0.94) 0%, rgba(7, 11, 20, 0.98) 76%)',
-        backdropFilter: 'blur(24px)',
+        backgroundColor: 'rgba(11, 13, 17, 0.96)',
+        backdropFilter: 'blur(8px)',
       }}
     >
       <div className="max-w-sm space-y-4">
         <div
-          className="text-[12px] font-semibold uppercase tracking-[0.2em]"
-          style={{ color: 'rgba(226, 232, 240, 0.56)' }}
+          className="text-[12px] font-medium"
+          style={{ color: 'rgba(237, 240, 245, 0.56)' }}
         >
           Тихая пауза
         </div>
 
         <div
-          className="font-digits text-[58px] font-bold leading-none tracking-tight sm:text-[68px]"
-          style={{ color: 'rgba(241, 250, 238, 0.86)' }}
+          className="font-digits text-[56px] font-medium leading-none tracking-[-0.03em] sm:text-[64px]"
+          style={{ color: 'rgba(237, 240, 245, 0.92)' }}
         >
           {formatClock(remainingSec)}
         </div>
 
         <p
-          className="text-[15px] leading-relaxed"
-          style={{ color: 'rgba(226, 232, 240, 0.68)' }}
+          className="text-[14px] leading-relaxed"
+          style={{ color: 'rgba(237, 240, 245, 0.68)' }}
         >
           Закрой глаза и посиди в тишине — мозг сейчас закрепляет выученное без новых раздражителей.
         </p>
@@ -66,11 +65,11 @@ export const QuietPauseOverlay: React.FC<QuietPauseOverlayProps> = ({
             e.stopPropagation();
             onClose();
           }}
-          className="pf-glass-btn rounded-full px-5 py-2 text-[13px] font-semibold"
+          className="pf-glass-btn h-8 rounded-[8px] px-4 text-[13px] font-medium"
           style={{
             backgroundColor: 'rgba(255, 255, 255, 0.06)',
             borderColor: 'rgba(255, 255, 255, 0.14)',
-            color: 'rgba(241, 250, 238, 0.78)',
+            color: 'rgba(237, 240, 245, 0.84)',
           }}
         >
           Закрыть

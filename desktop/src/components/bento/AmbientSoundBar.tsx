@@ -1,6 +1,7 @@
 import React from 'react';
 import { AmbientSoundId, CustomSoundTrack } from '@pixel-focus/shared';
 import { AMBIENT_SOUND_LABELS } from '../../audio/ambientAudioEngine';
+import { MusicNoteIcon, SoundIcon } from '../Icons';
 
 interface AmbientSoundBarProps {
   sound: AmbientSoundId;
@@ -27,38 +28,26 @@ export const AmbientSoundBar: React.FC<AmbientSoundBarProps> = ({
 
   return (
     <div
-      className="flex flex-wrap items-center justify-between gap-2 rounded-2xl border px-3 py-2"
+      className="flex flex-nowrap items-center gap-2 rounded-[10px] border px-2.5 py-1.5"
       style={{
-        backgroundColor: 'var(--pf-glass-inset-bg)',
-        borderColor: 'var(--pf-glass-border)',
+        backgroundColor: 'var(--pf-bg)',
+        borderColor: 'var(--pf-hairline)',
       }}
     >
-      <div className="flex flex-wrap items-center gap-1.5">
+      <div className="pf-sound-scroll flex min-w-0 flex-1 items-center gap-1.5 overflow-x-auto">
         <button
           type="button"
           onClick={() => onSelectSound(isMuted ? 'fireplace' : 'off')}
           aria-label={isMuted ? 'Включить звук фокуса' : 'Выключить звук фокуса'}
           title={isMuted ? 'Включить фоновый звук' : 'Выключить фоновый звук'}
-          className="inline-flex h-7 w-7 items-center justify-center rounded-lg border transition-colors"
+          className="inline-flex h-7 w-7 shrink-0 items-center justify-center rounded-[6px] border transition-colors"
           style={{
             backgroundColor: isMuted ? 'transparent' : 'var(--pf-glass-chip-active-bg)',
-            borderColor: isMuted ? 'var(--pf-glass-border)' : 'var(--pf-glass-chip-active-border)',
+            borderColor: isMuted ? 'var(--pf-hairline)' : 'var(--pf-glass-chip-active-border)',
             color: isMuted ? 'var(--pf-text-muted)' : 'var(--pf-glass-chip-active-text)',
           }}
         >
-          {isMuted ? (
-            <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
-              <polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5" />
-              <line x1="23" y1="9" x2="17" y2="15" />
-              <line x1="17" y1="9" x2="23" y2="15" />
-            </svg>
-          ) : (
-            <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
-              <polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5" />
-              <path d="M15.54 8.46a5 5 0 0 1 0 7.07" />
-              <path d="M19.07 4.93a10 10 0 0 1 0 14.14" />
-            </svg>
-          )}
+          <SoundIcon active={!isMuted} size={14} />
         </button>
 
         {AMBIENT_SOUND_LABELS.map((item) => {
@@ -68,11 +57,11 @@ export const AmbientSoundBar: React.FC<AmbientSoundBarProps> = ({
               key={item.id}
               type="button"
               onClick={() => onSelectSound(active ? 'off' : item.id)}
-              className="rounded-lg border px-2 py-0.5 text-[12px] font-semibold transition-colors"
+              className="h-7 shrink-0 whitespace-nowrap rounded-[6px] border px-2 text-[12px] font-medium transition-colors"
               style={{
-                background: active ? 'var(--pf-glass-chip-active-bg)' : 'transparent',
-                borderColor: active ? 'var(--pf-glass-chip-active-border)' : 'var(--pf-glass-border)',
-                color: active ? 'var(--pf-glass-chip-active-text)' : 'var(--pf-text-muted)',
+                backgroundColor: active ? 'var(--pf-surface-raised)' : 'transparent',
+                borderColor: active ? 'var(--pf-glass-chip-active-border)' : 'var(--pf-hairline)',
+                color: active ? 'var(--pf-text)' : 'var(--pf-text-muted)',
               }}
             >
               {item.label}
@@ -89,14 +78,15 @@ export const AmbientSoundBar: React.FC<AmbientSoundBarProps> = ({
               type="button"
               onClick={() => onSelectSound(active ? 'off' : id)}
               title={`Свой звук: ${track.name}`}
-              className="max-w-[130px] truncate rounded-lg border px-2 py-0.5 text-[12px] font-semibold transition-colors"
+              className="inline-flex h-7 max-w-[128px] shrink-0 items-center gap-1 rounded-[6px] border px-2 text-[12px] font-medium transition-colors"
               style={{
-                background: active ? 'var(--pf-glass-chip-active-bg)' : 'transparent',
-                borderColor: active ? 'var(--pf-glass-chip-active-border)' : 'var(--pf-glass-border)',
-                color: active ? 'var(--pf-glass-chip-active-text)' : 'var(--pf-text-muted)',
+                backgroundColor: active ? 'var(--pf-surface-raised)' : 'transparent',
+                borderColor: active ? 'var(--pf-glass-chip-active-border)' : 'var(--pf-hairline)',
+                color: active ? 'var(--pf-text)' : 'var(--pf-text-muted)',
               }}
             >
-              ♪ {track.name}
+              <MusicNoteIcon size={12} />
+              <span className="truncate">{track.name}</span>
             </button>
           );
         })}
@@ -106,10 +96,10 @@ export const AmbientSoundBar: React.FC<AmbientSoundBarProps> = ({
             type="button"
             onClick={onAddCustomSound}
             title="Добавить свой аудиофайл (.mp3, .ogg, .wav, .m4a)"
-            className="rounded-lg border border-dashed px-2 py-0.5 text-[12px] font-semibold transition-colors"
+            className="h-7 shrink-0 whitespace-nowrap rounded-[6px] border border-dashed px-2 text-[12px] font-medium transition-colors hover:bg-[var(--pf-surface-raised)]"
             style={{
-              borderColor: 'var(--pf-glass-border-hover)',
-              color: 'var(--pf-accent)',
+              borderColor: 'var(--pf-hairline-strong)',
+              color: 'var(--pf-text-secondary)',
             }}
           >
             + Добавить звук
@@ -117,18 +107,24 @@ export const AmbientSoundBar: React.FC<AmbientSoundBarProps> = ({
         ) : null}
       </div>
 
-      <div className="flex items-center gap-2">
+      <span
+        className="h-4 w-px shrink-0"
+        style={{ backgroundColor: 'var(--pf-hairline)' }}
+        aria-hidden="true"
+      />
+
+      <div className="flex shrink-0 items-center gap-2">
         {!isMuted ? (
           <button
             type="button"
             onClick={onTogglePreview}
-            className="rounded-lg border px-2 py-0.5 text-[11px] font-semibold transition-colors"
+            className="h-7 shrink-0 whitespace-nowrap rounded-[6px] border px-2 text-[11px] font-medium transition-colors"
             style={{
-              background: previewActive ? 'var(--pf-glass-chip-active-bg)' : 'transparent',
+              backgroundColor: previewActive ? 'var(--pf-surface-raised)' : 'transparent',
               borderColor: previewActive
                 ? 'var(--pf-glass-chip-active-border)'
-                : 'var(--pf-glass-border)',
-              color: previewActive ? 'var(--pf-glass-chip-active-text)' : 'var(--pf-text-muted)',
+                : 'var(--pf-hairline)',
+              color: previewActive ? 'var(--pf-text)' : 'var(--pf-text-muted)',
             }}
             title="Прослушать звук до начала сессии"
           >
@@ -143,7 +139,7 @@ export const AmbientSoundBar: React.FC<AmbientSoundBarProps> = ({
           value={Math.round(volume * 100)}
           onChange={(e) => onChangeVolume(Number(e.target.value) / 100)}
           aria-label="Громкость фонового звука"
-          className="pf-slider h-1.5 w-16 cursor-pointer"
+          className="pf-slider h-1.5 w-20 cursor-pointer"
           disabled={isMuted}
         />
       </div>
