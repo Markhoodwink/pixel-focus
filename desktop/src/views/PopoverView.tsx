@@ -22,7 +22,14 @@ import {
   StudyProtocolId,
 } from '@pixel-focus/shared';
 import { GlassCircularTimer } from '../components/GlassCircularTimer';
-import { FocusIcon, PinIcon, SoundIcon, SunMoonIcon } from '../components/Icons';
+import {
+  FocusIcon,
+  FocusRingLogo,
+  PinIcon,
+  RefreshIcon,
+  SoundIcon,
+  SunMoonIcon,
+} from '../components/Icons';
 import { ModeFormModal } from '../components/ModeFormModal';
 import { PixelBadge, PixelButton, PixelCard } from '../components/PixelUI';
 import { PhysiologicalSighWidget } from '../components/recovery/PhysiologicalSighWidget';
@@ -123,21 +130,21 @@ export const PopoverView: React.FC<PopoverViewProps> = ({ controller }) => {
   const isTimedCycle = isTimedStudyCycle(activeProtocol);
 
   const statusBadge = !activeSession ? (
-    <PixelBadge tone="neutral" className="px-2 py-0 text-[11px]">Ожидание</PixelBadge>
+    <PixelBadge tone="neutral" className="px-1.5 py-0 text-[11px]">Ожидание</PixelBadge>
   ) : phase === 'awaiting_break' ? (
-    <PixelBadge tone="success" className="px-2 py-0 text-[11px]">Готово</PixelBadge>
+    <PixelBadge tone="success" className="px-1.5 py-0 text-[11px]">Готово</PixelBadge>
   ) : phase === 'break' ? (
-    <PixelBadge tone="success" className="px-2 py-0 text-[11px]">Перерыв</PixelBadge>
+    <PixelBadge tone="success" className="px-1.5 py-0 text-[11px]">Перерыв</PixelBadge>
   ) : phase === 'awaiting_next_focus' ? (
-    <PixelBadge tone="secondary" className="px-2 py-0 text-[11px]">Отдохнули</PixelBadge>
+    <PixelBadge tone="secondary" className="px-1.5 py-0 text-[11px]">Отдохнули</PixelBadge>
   ) : isOvertime ? (
-    <PixelBadge tone={isShieldRunning ? 'secondary' : 'warning'} className="px-2 py-0 text-[11px]">
+    <PixelBadge tone={isShieldRunning ? 'secondary' : 'warning'} className="px-1.5 py-0 text-[11px]">
       {isShieldRunning ? 'Доп. время' : 'Пауза'}
     </PixelBadge>
   ) : isShieldRunning ? (
-    <PixelBadge tone="accent" className="px-2 py-0 text-[11px]">Фокус</PixelBadge>
+    <PixelBadge tone="accent" className="px-1.5 py-0 text-[11px]">Фокус</PixelBadge>
   ) : (
-    <PixelBadge tone="warning" className="px-2 py-0 text-[11px]">Пауза</PixelBadge>
+    <PixelBadge tone="warning" className="px-1.5 py-0 text-[11px]">Пауза</PixelBadge>
   );
 
   const handleSelectMode = (modeId: string) => {
@@ -184,26 +191,13 @@ export const PopoverView: React.FC<PopoverViewProps> = ({ controller }) => {
   const isDark = settings.colorScheme === 'dark';
 
   return (
-    <div className="pf-popover-root relative flex flex-col justify-between gap-2 p-3">
-      <div
-        className={`pf-ambient-mesh ${isShieldRunning ? 'pf-ambient-mesh-active' : ''}`}
-        aria-hidden="true"
-      />
-      <div className="pf-frost-noise" aria-hidden="true" />
-
-      <div className="relative z-10 space-y-2">
-        {/* Single-row crisp header: zero wrapping, zero right-edge clipping */}
+    <div className="pf-popover-root flex flex-col justify-between gap-2 p-3">
+      <div className="space-y-2">
+        {/* Single-row crisp header */}
         <div className="flex flex-nowrap items-center justify-between gap-1.5">
           <div className="flex min-w-0 items-center gap-1.5">
-            <span
-              className="inline-block h-2 w-2 shrink-0 rounded-full"
-              style={{
-                background: 'linear-gradient(135deg, var(--pf-ring-start), var(--pf-ring-end))',
-                boxShadow: '0 0 8px rgba(var(--pf-accent-rgb), 0.7)',
-              }}
-              aria-hidden="true"
-            />
-            <span className="text-modern shrink-0 text-[13px] font-bold" style={{ color: 'var(--pf-text)' }}>
+            <FocusRingLogo size={16} isFocusing={isShieldRunning} />
+            <span className="text-modern shrink-0 text-[13px] font-semibold" style={{ color: 'var(--pf-text)' }}>
               PixelFocus
             </span>
             {statusBadge}
@@ -213,7 +207,7 @@ export const PopoverView: React.FC<PopoverViewProps> = ({ controller }) => {
             <PixelButton
               size="xs"
               variant={isSoundOn ? 'secondary' : 'neutral'}
-              className="h-8 w-8 shrink-0 rounded-xl p-0"
+              className="h-7 w-7 shrink-0 rounded-[8px] p-0"
               onClick={() =>
                 void controller.updateSettings({
                   ambientSound: isSoundOn ? 'off' : 'fireplace',
@@ -222,13 +216,13 @@ export const PopoverView: React.FC<PopoverViewProps> = ({ controller }) => {
               title={isSoundOn ? 'Выключить фоновый звук' : 'Включить фоновый звук (Костёр)'}
               aria-label={isSoundOn ? 'Выключить фоновый звук' : 'Включить фоновый звук'}
             >
-              <SoundIcon active={isSoundOn} size={15} />
+              <SoundIcon active={isSoundOn} size={14} />
             </PixelButton>
 
             <PixelButton
               size="xs"
               variant={snapshot.localConfig.popoverPinned ? 'secondary' : 'neutral'}
-              className="h-8 w-8 shrink-0 rounded-xl p-0"
+              className="h-7 w-7 shrink-0 rounded-[8px] p-0"
               onClick={() => void controller.windowAction('toggle-popover-pin')}
               title={
                 snapshot.localConfig.popoverPinned
@@ -241,30 +235,30 @@ export const PopoverView: React.FC<PopoverViewProps> = ({ controller }) => {
                   : 'Закрепить мини-окно поверх окон'
               }
             >
-              <PinIcon pinned={snapshot.localConfig.popoverPinned} size={15} />
+              <PinIcon pinned={snapshot.localConfig.popoverPinned} size={14} />
             </PixelButton>
 
             <PixelButton
               size="xs"
               variant="neutral"
-              className="h-8 w-8 shrink-0 rounded-xl p-0"
+              className="h-7 w-7 shrink-0 rounded-[8px] p-0"
               onClick={() => void controller.toggleColorScheme()}
               title={isDark ? 'Включить светлую тему' : 'Включить тёмную тему'}
               aria-label={isDark ? 'Включить светлую тему' : 'Включить тёмную тему'}
             >
-              <SunMoonIcon isDark={isDark} size={15} />
+              <SunMoonIcon isDark={isDark} size={14} />
             </PixelButton>
           </div>
         </div>
 
         {modes.length === 0 && !activeSession ? (
           <PixelCard className="p-4 text-center">
-            <div className="mb-1 text-[14px] font-bold">Пока нет ни одного режима</div>
+            <div className="mb-1 text-[14px] font-medium">Пока нет ни одного режима</div>
             <div
               className="mb-3 text-[12px] leading-snug"
               style={{ color: 'var(--pf-text-muted)' }}
             >
-              Создайте свой первый режим для учёбы или работы.
+              Создай свой первый режим для учёбы или работы
             </div>
             <PixelButton variant="primary" size="sm" onClick={() => setModalOpen(true)}>
               + Создать режим
@@ -274,11 +268,13 @@ export const PopoverView: React.FC<PopoverViewProps> = ({ controller }) => {
           <PixelCard active={isShieldRunning} className="space-y-2 p-3">
             {activeSession ? (
               <div className="flex items-center justify-between gap-2">
-                <div className="flex min-w-0 items-center gap-1.5 text-[13px] font-bold">
-                  <FocusIcon id={activeSession.modeIcon} size={15} />
+                <div className="flex min-w-0 items-center gap-1.5 text-[13px] font-medium">
+                  <span style={{ color: 'var(--pf-text-muted)' }}>
+                    <FocusIcon id={activeSession.modeIcon} size={14} />
+                  </span>
                   <span className="truncate">{activeSession.modeName}</span>
                 </div>
-                <span className="shrink-0 text-[11px] font-semibold" style={{ color: 'var(--pf-text-muted)' }}>
+                <span className="font-mono-meta shrink-0 text-[11px]" style={{ color: 'var(--pf-text-muted)' }}>
                   {cycleBadgeText}
                 </span>
               </div>
@@ -289,7 +285,7 @@ export const PopoverView: React.FC<PopoverViewProps> = ({ controller }) => {
                     aria-label="Выбор режима"
                     value={selectedMode?.id ?? ''}
                     onChange={(e) => handleSelectMode(e.target.value)}
-                    className="glass-input min-w-0 flex-1 px-2.5 py-1 text-[12px] font-semibold"
+                    className="glass-input h-8 min-w-0 flex-1 px-2.5 text-[12px]"
                   >
                     {modes.map((m) => (
                       <option key={m.id} value={m.id}>
@@ -297,7 +293,7 @@ export const PopoverView: React.FC<PopoverViewProps> = ({ controller }) => {
                       </option>
                     ))}
                   </select>
-                  <PixelButton size="xs" onClick={() => setModalOpen(true)} title="Новый режим">
+                  <PixelButton size="xs" className="h-8 w-8 px-0" onClick={() => setModalOpen(true)} title="Новый режим">
                     +
                   </PixelButton>
                 </div>
@@ -310,17 +306,11 @@ export const PopoverView: React.FC<PopoverViewProps> = ({ controller }) => {
                         key={preset.id}
                         type="button"
                         onClick={() => setProtocol(preset.id)}
-                        className="pf-glass-btn rounded-lg px-2 py-0.5 text-[11px] font-semibold"
+                        className="pf-glass-btn h-6 rounded-[6px] px-2 text-[11px] font-medium"
                         style={{
-                          background: selected
-                            ? 'var(--pf-glass-chip-active-bg)'
-                            : 'var(--pf-glass-inset-bg)',
-                          borderColor: selected
-                            ? 'var(--pf-glass-chip-active-border)'
-                            : 'var(--pf-glass-border)',
-                          color: selected
-                            ? 'var(--pf-glass-chip-active-text)'
-                            : 'var(--pf-text)',
+                          backgroundColor: selected ? 'var(--pf-surface-raised)' : 'transparent',
+                          borderColor: selected ? 'var(--pf-accent)' : 'var(--pf-hairline)',
+                          color: selected ? 'var(--pf-text)' : 'var(--pf-text-muted)',
                         }}
                       >
                         {preset.shortLabel}
@@ -333,27 +323,26 @@ export const PopoverView: React.FC<PopoverViewProps> = ({ controller }) => {
 
             {phase === 'break' && popoverRecoveryMode === 'quiet' ? (
               <div
-                className="flex h-[154px] flex-col items-center justify-center gap-2 rounded-2xl border p-3 text-center"
+                className="flex h-[144px] flex-col items-center justify-center gap-2 rounded-[10px] border p-3 text-center"
                 style={{
-                  background:
-                    'radial-gradient(circle at 50% 40%, rgba(25, 36, 56, 0.92) 0%, rgba(8, 12, 22, 0.96) 80%)',
-                  borderColor: 'var(--pf-glass-border)',
+                  backgroundColor: '#111317',
+                  borderColor: 'var(--pf-hairline-strong)',
                 }}
               >
                 <span
-                  className="text-[10px] font-semibold uppercase tracking-[0.18em]"
-                  style={{ color: 'rgba(226, 232, 240, 0.58)' }}
+                  className="text-[11px] font-medium"
+                  style={{ color: 'rgba(237, 240, 245, 0.58)' }}
                 >
                   Тихая пауза
                 </span>
                 <div
-                  className="font-digits text-[32px] font-bold leading-none tabular-nums"
-                  style={{ color: 'rgba(241, 250, 238, 0.88)' }}
+                  className="font-digits text-[32px] font-medium leading-none tabular-nums"
+                  style={{ color: 'rgba(237, 240, 245, 0.92)' }}
                 >
                   {formatClock(displaySeconds)}
                 </div>
-                <div className="text-[11px]" style={{ color: 'rgba(226, 232, 240, 0.68)' }}>
-                  Закройте глаза на 3–5 минут
+                <div className="text-[11px]" style={{ color: 'rgba(237, 240, 245, 0.68)' }}>
+                  Закрой глаза на 3–5 минут
                 </div>
                 <PixelButton
                   size="xs"
@@ -387,10 +376,10 @@ export const PopoverView: React.FC<PopoverViewProps> = ({ controller }) => {
 
             {phase === 'break' && popoverRecoveryMode === 'none' ? (
               <div
-                className="flex items-center justify-between gap-1.5 rounded-xl border px-2 py-1"
+                className="flex items-center justify-between gap-1.5 rounded-[8px] border px-2 py-1"
                 style={{
-                  borderColor: 'var(--pf-glass-border)',
-                  backgroundColor: 'var(--pf-glass-inset-bg)',
+                  borderColor: 'var(--pf-hairline)',
+                  backgroundColor: 'var(--pf-bg)',
                 }}
               >
                 <span
@@ -405,23 +394,23 @@ export const PopoverView: React.FC<PopoverViewProps> = ({ controller }) => {
                     <button
                       type="button"
                       onClick={() => setBreakIdeaIndex((prev) => (prev + 1) % breakIdeas.length)}
-                      className="pf-glass-btn rounded-md px-1.5 py-0.5 text-[10px]"
+                      className="pf-glass-btn inline-flex h-6 w-6 items-center justify-center rounded-[6px]"
                       style={{
-                        backgroundColor: 'var(--pf-glass-inset-bg)',
+                        backgroundColor: 'transparent',
                         color: 'var(--pf-text-muted)',
                       }}
                       title="Другая идея"
                       aria-label="Другая идея"
                     >
-                      ↻
+                      <RefreshIcon size={12} />
                     </button>
                   ) : null}
                   <button
                     type="button"
                     onClick={() => setPopoverRecoveryMode('quiet')}
-                    className="pf-glass-btn rounded-md px-1.5 py-0.5 text-[10px] font-semibold"
+                    className="pf-glass-btn h-6 rounded-[6px] px-1.5 text-[10px] font-medium"
                     style={{
-                      backgroundColor: 'var(--pf-glass-inset-bg)',
+                      backgroundColor: 'var(--pf-surface-raised)',
                       color: 'var(--pf-text)',
                     }}
                   >
@@ -430,9 +419,9 @@ export const PopoverView: React.FC<PopoverViewProps> = ({ controller }) => {
                   <button
                     type="button"
                     onClick={() => setPopoverRecoveryMode('breath')}
-                    className="pf-glass-btn rounded-md px-1.5 py-0.5 text-[10px] font-semibold"
+                    className="pf-glass-btn h-6 rounded-[6px] px-1.5 text-[10px] font-medium"
                     style={{
-                      backgroundColor: 'var(--pf-glass-inset-bg)',
+                      backgroundColor: 'var(--pf-surface-raised)',
                       color: 'var(--pf-text)',
                     }}
                   >
@@ -446,7 +435,7 @@ export const PopoverView: React.FC<PopoverViewProps> = ({ controller }) => {
               <PixelButton
                 variant="primary"
                 size="sm"
-                className="w-full"
+                className="h-9 w-full"
                 disabled={!selectedMode}
                 onClick={() => {
                   if (selectedMode) {
@@ -687,34 +676,30 @@ export const PopoverView: React.FC<PopoverViewProps> = ({ controller }) => {
         )}
       </div>
 
-      <div className="relative z-10 space-y-1.5 pt-0.5">
+      <div className="space-y-1.5 pt-0.5">
         <div className="space-y-1">
-          <div className="flex items-center justify-between text-[11px] font-semibold" style={{ color: 'var(--pf-text-muted)' }}>
+          <div className="flex items-center justify-between text-[11px] font-medium" style={{ color: 'var(--pf-text-muted)' }}>
             <span>Цель дня</span>
-            <span className="tabular-nums">
+            <span className="font-mono-meta">
               {dailyGoal.todayMinutes}/{dailyGoal.goalMinutes} мин ({dailyGoal.todayGoalPercent}%)
             </span>
           </div>
           <div
-            className="h-1.5 w-full overflow-hidden rounded-full border"
-            style={{
-              borderColor: 'var(--pf-glass-border)',
-              backgroundColor: 'var(--pf-glass-inset-bg)',
-            }}
+            className="h-1 w-full overflow-hidden rounded-full"
+            style={{ backgroundColor: 'var(--pf-glass-ring-track)' }}
           >
             <div
-              className="h-full rounded-full transition-all duration-300"
+              className="h-full rounded-full transition-[width] duration-300"
               style={{
                 width: `${dailyGoal.todayGoalPercent}%`,
-                background:
-                  'linear-gradient(90deg, var(--pf-ring-start), var(--pf-ring-end))',
+                backgroundColor: dailyGoal.todayGoalCompleted ? 'var(--pf-success)' : 'var(--pf-accent)',
               }}
             />
           </div>
         </div>
 
         <div className="flex items-center justify-between gap-2">
-          <div className="text-[12px] font-bold tabular-nums" style={{ color: 'var(--pf-text-muted)' }}>
+          <div className="font-mono-meta text-[11px]" style={{ color: 'var(--pf-text-muted)' }}>
             Сегодня: {formatDurationRu(stats.todaySec)}
           </div>
           <PixelButton

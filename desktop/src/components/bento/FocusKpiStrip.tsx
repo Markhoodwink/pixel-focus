@@ -1,7 +1,7 @@
 import React from 'react';
 import { DailyGoalProgress, FocusStatsSummary, SyncConnectionStatus } from '@pixel-focus/shared';
 import { formatDurationRu, pluralizeRu } from '../../utils/formatters';
-import { PixelBadge, PixelCard } from '../PixelUI';
+import { PixelCard } from '../PixelUI';
 
 interface FocusKpiStripProps {
   stats: FocusStatsSummary;
@@ -35,94 +35,104 @@ export const FocusKpiStrip: React.FC<FocusKpiStripProps> = ({
 
   return (
     <div className="grid grid-cols-2 gap-3 min-[820px]:grid-cols-4">
-      <PixelCard alt className="bento-card-interactive flex flex-col justify-between gap-1.5 p-3.5">
-        <div className="flex items-center justify-between gap-1.5">
-          <span className="text-[12px] font-semibold" style={{ color: 'var(--pf-text-muted)' }}>
+      <PixelCard alt className="bento-card-interactive flex flex-col justify-between gap-2 p-4">
+        <div className="flex items-center justify-between gap-2">
+          <span className="text-[12px] font-medium" style={{ color: 'var(--pf-text-muted)' }}>
             Фокус сегодня
           </span>
-          <PixelBadge tone={dailyGoal.todayGoalCompleted ? 'success' : 'accent'}>
+          <span
+            className="font-mono-meta text-[12px] font-medium"
+            style={{ color: dailyGoal.todayGoalCompleted ? 'var(--pf-success)' : 'var(--pf-accent)' }}
+          >
             {dailyGoal.todayGoalPercent}%
-          </PixelBadge>
+          </span>
         </div>
-        <div className="text-[20px] font-bold leading-tight tabular-nums">
+        <div className="text-[22px] font-medium leading-tight tabular-nums">
           {formatDurationRu(stats.todaySec)}
         </div>
-        <div className="space-y-1">
+        <div className="space-y-1.5">
           <div
-            className="h-1.5 w-full overflow-hidden rounded-full border"
-            style={{
-              backgroundColor: 'var(--pf-glass-inset-bg)',
-              borderColor: 'var(--pf-glass-border)',
-            }}
+            className="h-1 w-full overflow-hidden rounded-full"
+            style={{ backgroundColor: 'var(--pf-glass-ring-track)' }}
           >
             <div
-              className="h-full rounded-full transition-all duration-300"
+              className="h-full rounded-full transition-[width] duration-300"
               style={{
                 width: `${dailyGoal.todayGoalPercent}%`,
-                background:
-                  'linear-gradient(90deg, var(--pf-ring-start), var(--pf-ring-end))',
+                backgroundColor: dailyGoal.todayGoalCompleted ? 'var(--pf-success)' : 'var(--pf-accent)',
               }}
             />
           </div>
-          <div className="text-[11px] font-medium tabular-nums" style={{ color: 'var(--pf-text-muted)' }}>
-            Цель: {dailyGoal.todayMinutes}/{dailyGoal.goalMinutes} мин · {todaySessionsCount} {sessionWord}
+          <div className="font-mono-meta text-[11px]" style={{ color: 'var(--pf-text-muted)' }}>
+            Цель {dailyGoal.todayMinutes}/{dailyGoal.goalMinutes} мин · {todaySessionsCount} {sessionWord}
           </div>
         </div>
       </PixelCard>
 
-      <PixelCard alt className="bento-card-interactive flex flex-col justify-between gap-1.5 p-3.5">
-        <div className="flex items-center justify-between gap-1.5">
-          <span className="text-[12px] font-semibold" style={{ color: 'var(--pf-text-muted)' }}>
+      <PixelCard alt className="bento-card-interactive flex flex-col justify-between gap-2 p-4">
+        <div className="flex items-center justify-between gap-2">
+          <span className="text-[12px] font-medium" style={{ color: 'var(--pf-text-muted)' }}>
             Серия дней
           </span>
-          <PixelBadge tone={stats.currentStreakDays > 0 ? 'accent' : 'neutral'}>
+          <span
+            className="text-[12px] font-medium"
+            style={{ color: stats.currentStreakDays > 0 ? 'var(--pf-accent)' : 'var(--pf-text-muted)' }}
+          >
             {stats.currentStreakDays > 0 ? 'Активна' : 'Старт'}
-          </PixelBadge>
+          </span>
         </div>
-        <div className="text-[20px] font-bold leading-tight tabular-nums">
+        <div className="text-[22px] font-medium leading-tight tabular-nums">
           {stats.currentStreakDays} {streakWord}
         </div>
-        <div className="text-[12px] font-medium tabular-nums" style={{ color: 'var(--pf-text-muted)' }}>
+        <div className="font-mono-meta text-[11px]" style={{ color: 'var(--pf-text-muted)' }}>
           Рекорд: {stats.bestStreakDays}
         </div>
       </PixelCard>
 
-      <PixelCard alt className="bento-card-interactive flex flex-col justify-between gap-1.5 p-3.5">
-        <div className="flex items-center justify-between gap-1.5">
-          <span className="text-[12px] font-semibold" style={{ color: 'var(--pf-text-muted)' }}>
+      <PixelCard alt className="bento-card-interactive flex flex-col justify-between gap-2 p-4">
+        <div className="flex items-center justify-between gap-2">
+          <span className="text-[12px] font-medium" style={{ color: 'var(--pf-text-muted)' }}>
             Щит анти-отвлечения
           </span>
           <span
-            className="inline-block h-2 w-2 rounded-full"
+            className="inline-block h-1.5 w-1.5 rounded-full"
             style={{
-              backgroundColor: antiDistractionEnabled ? 'var(--pf-success)' : '#64748b',
-              boxShadow: antiDistractionEnabled ? '0 0 10px rgba(0, 240, 255, 0.7)' : 'none',
+              backgroundColor: antiDistractionEnabled ? 'var(--pf-success)' : 'var(--pf-text-muted)',
             }}
             aria-hidden="true"
           />
         </div>
-        <div className="text-[18px] font-bold leading-tight">
+        <div className="text-[20px] font-medium leading-tight">
           {!antiDistractionEnabled ? 'Выключен' : isFocusing ? 'Активен' : 'Готов'}
         </div>
-        <div className="text-[12px] font-medium tabular-nums" style={{ color: 'var(--pf-text-muted)' }}>
+        <div className="font-mono-meta text-[11px]" style={{ color: 'var(--pf-text-muted)' }}>
           Отбито: {stats.discipline.resistedCount}
         </div>
       </PixelCard>
 
-      <PixelCard alt className="bento-card-interactive flex flex-col justify-between gap-1.5 p-3.5">
-        <div className="flex items-center justify-between gap-1.5">
-          <span className="text-[12px] font-semibold" style={{ color: 'var(--pf-text-muted)' }}>
+      <PixelCard alt className="bento-card-interactive flex flex-col justify-between gap-2 p-4">
+        <div className="flex items-center justify-between gap-2">
+          <span className="text-[12px] font-medium" style={{ color: 'var(--pf-text-muted)' }}>
             Режим ПК
           </span>
-          <PixelBadge tone={isFocusing ? 'accent' : isPaused ? 'warning' : 'neutral'}>
+          <span
+            className="text-[12px] font-medium"
+            style={{
+              color: isFocusing
+                ? 'var(--pf-accent)'
+                : isPaused
+                  ? 'var(--pf-warning)'
+                  : 'var(--pf-text-muted)',
+            }}
+          >
             {isFocusing ? 'Поток' : isPaused ? 'Пауза' : 'Покой'}
-          </PixelBadge>
+          </span>
         </div>
-        <div className="text-[18px] font-bold leading-tight">
+        <div className="text-[20px] font-medium leading-tight">
           {isFocusing ? 'В фокусе' : isPaused ? 'На паузе' : 'Режим покоя'}
         </div>
-        <div className="text-[12px] font-medium" style={{ color: 'var(--pf-text-muted)' }}>
-          {isFocusing ? SYNC_SHORT[syncStatus] : `0% нагрузки · ${SYNC_SHORT[syncStatus]}`}
+        <div className="text-[12px]" style={{ color: 'var(--pf-text-muted)' }}>
+          {SYNC_SHORT[syncStatus]}
         </div>
       </PixelCard>
     </div>

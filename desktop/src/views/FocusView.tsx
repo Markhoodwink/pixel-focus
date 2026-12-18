@@ -35,7 +35,7 @@ import { GlassCircularTimer } from '../components/GlassCircularTimer';
 import { FocusIcon } from '../components/Icons';
 import { InsightBanner } from '../components/insights/InsightBanner';
 import { ModeFormModal } from '../components/ModeFormModal';
-import { PixelBadge, PixelButton, PixelCard } from '../components/PixelUI';
+import { PixelButton, PixelCard } from '../components/PixelUI';
 import { BreakRecoveryPanel } from '../components/recovery/BreakRecoveryPanel';
 import { StudyProtocolPicker } from '../components/StudyProtocolPicker';
 import { usePixelFocus } from '../hooks/usePixelFocus';
@@ -248,6 +248,30 @@ export const FocusView: React.FC<FocusViewProps> = ({
   const isBreakRunning = Boolean(activeSession) && phase === 'break' && activeSession?.status === 'running';
   const isPaused = activeSession?.status === 'paused';
 
+  const headerStatus = !activeSession
+    ? { label: 'Готов к старту', color: 'var(--pf-text-muted)', live: false }
+    : phase === 'awaiting_break'
+      ? { label: 'Раунд завершён', color: 'var(--pf-success)', live: false }
+      : phase === 'break'
+        ? {
+            label: activeSession.status === 'running' ? 'Свободный перерыв' : 'Пауза перерыва',
+            color: 'var(--pf-success)',
+            live: activeSession.status === 'running',
+          }
+        : phase === 'awaiting_next_focus'
+          ? { label: 'Перерыв окончен', color: 'var(--pf-text-secondary)', live: false }
+          : isOvertime
+            ? {
+                label: isShieldRunning ? 'Доп. время' : 'Пауза · Доп. время',
+                color: 'var(--pf-warning)',
+                live: isShieldRunning,
+              }
+            : {
+                label: isShieldRunning ? 'Идёт фокус' : 'На паузе',
+                color: isShieldRunning ? 'var(--pf-accent)' : 'var(--pf-warning)',
+                live: isShieldRunning,
+              };
+
   return (
     <div className="flex flex-col gap-4">
       {showTopInsight && topInsight ? (
@@ -261,54 +285,50 @@ export const FocusView: React.FC<FocusViewProps> = ({
         />
       ) : null}
 
-      <div className="grid grid-cols-1 items-start gap-4 min-[820px]:grid-cols-12">
+      <div className="grid grid-cols-1 items-start gap-4 min-[880px]:grid-cols-12">
         <PixelCard
           active={isShieldRunning}
-          className="flex flex-col overflow-hidden min-[820px]:col-span-7"
+          className="flex flex-col overflow-hidden min-[880px]:col-span-7"
         >
           <div className="glass-card-header flex flex-wrap items-center justify-between gap-2 px-5 py-3">
             {activeSession ? (
               <div className="flex min-w-0 items-center gap-2">
-                <FocusIcon id={activeSession.modeIcon} size={18} />
-                <span className="truncate text-[16px] font-bold leading-snug">
+                <span style={{ color: 'var(--pf-text-muted)' }}>
+                  <FocusIcon id={activeSession.modeIcon} size={16} />
+                </span>
+                <span className="truncate text-[15px] font-medium leading-snug">
                   {activeSession.modeName}
                 </span>
               </div>
             ) : selectedMode ? (
               <div className="flex min-w-0 items-center gap-2">
-                <FocusIcon id={selectedMode.icon} size={18} />
-                <span className="truncate text-[16px] font-bold leading-snug">
+                <span style={{ color: 'var(--pf-text-muted)' }}>
+                  <FocusIcon id={selectedMode.icon} size={16} />
+                </span>
+                <span className="truncate text-[15px] font-medium leading-snug">
                   Режим: {selectedMode.name}
                 </span>
               </div>
             ) : (
-              <div className="min-w-0 truncate text-[16px] font-bold leading-snug">
+              <div className="min-w-0 truncate text-[15px] font-medium leading-snug">
                 Таймер фокуса
               </div>
             )}
 
-            {!activeSession ? (
-              <PixelBadge tone="neutral">Готов к старту</PixelBadge>
-            ) : phase === 'awaiting_break' ? (
-              <PixelBadge tone="success">Раунд завершён</PixelBadge>
-            ) : phase === 'break' ? (
-              <PixelBadge tone="success">
-                {activeSession.status === 'running' ? 'Свободный перерыв' : 'Пауза перерыва'}
-              </PixelBadge>
-            ) : phase === 'awaiting_next_focus' ? (
-              <PixelBadge tone="secondary">Перерыв окончен</PixelBadge>
-            ) : isOvertime ? (
-              <PixelBadge tone={isShieldRunning ? 'secondary' : 'warning'}>
-                {isShieldRunning ? 'Доп. время' : 'Пауза · Доп. время'}
-              </PixelBadge>
-            ) : (
-              <PixelBadge tone={isShieldRunning ? 'accent' : 'warning'}>
-                {isShieldRunning ? 'Идёт фокус' : 'На паузе'}
-              </PixelBadge>
-            )}
+            <span
+              className="inline-flex items-center gap-1.5 text-[12px] font-medium"
+              style={{ color: headerStatus.color }}
+            >
+              <span
+                className={`inline-block h-1.5 w-1.5 rounded-full ${headerStatus.live ? 'animate-pulse' : ''}`}
+                style={{ backgroundColor: headerStatus.color }}
+                aria-hidden="true"
+              />
+              <span>{headerStatus.label}</span>
+            </span>
           </div>
 
-          <div className="flex flex-col gap-3.5 p-4 sm:p-5">
+          <div className="flex flex-col gap-4 p-5">
             <GlassCircularTimer
               clockText={formatClock(clockSec)}
               progress={timerProgress}
@@ -337,7 +357,7 @@ export const FocusView: React.FC<FocusViewProps> = ({
 
                 <PixelButton
                   variant="primary"
-                  className="w-full py-2.5 text-[15px]"
+                  className="h-11 w-full text-[15px]"
                   disabled={!selectedMode}
                   onClick={() => {
                     if (selectedMode) {
@@ -363,16 +383,16 @@ export const FocusView: React.FC<FocusViewProps> = ({
                 }}
               />
             ) : phase === 'awaiting_break' ? (
-              <div className="space-y-2.5">
+              <div className="space-y-3">
                 <div
-                  className="rounded-xl border px-3 py-2 text-center text-[13px] font-medium"
+                  className="rounded-[10px] border px-3 py-2 text-center text-[13px]"
                   style={{
-                    backgroundColor: 'var(--pf-glass-inset-bg)',
-                    borderColor: 'var(--pf-glass-border)',
-                    color: 'var(--pf-text)',
+                    backgroundColor: 'var(--pf-bg)',
+                    borderColor: 'var(--pf-hairline)',
+                    color: 'var(--pf-text-secondary)',
                   }}
                 >
-                  Отличная работа! Щит отвлечений на паузе — перерыв начнётся только по вашему клику.
+                  Раунд выполнен. Щит отвлечений на паузе — перерыв начнётся по твоему клику
                 </div>
                 <div className="grid grid-cols-1 gap-2 min-[460px]:grid-cols-3">
                   <PixelButton
@@ -396,7 +416,7 @@ export const FocusView: React.FC<FocusViewProps> = ({
                 </div>
               </div>
             ) : phase === 'break' ? (
-              <div className="space-y-2.5">
+              <div className="space-y-3">
                 <div className="grid grid-cols-1 gap-2 min-[460px]:grid-cols-3">
                   {activeSession.status === 'running' ? (
                     <PixelButton
@@ -442,16 +462,16 @@ export const FocusView: React.FC<FocusViewProps> = ({
                 />
               </div>
             ) : phase === 'awaiting_next_focus' ? (
-              <div className="space-y-2.5">
+              <div className="space-y-3">
                 <div
-                  className="rounded-xl border px-3 py-2 text-center text-[13px] font-medium"
+                  className="rounded-[10px] border px-3 py-2 text-center text-[13px]"
                   style={{
-                    backgroundColor: 'var(--pf-glass-inset-bg)',
-                    borderColor: 'var(--pf-glass-border)',
-                    color: 'var(--pf-text)',
+                    backgroundColor: 'var(--pf-bg)',
+                    borderColor: 'var(--pf-hairline)',
+                    color: 'var(--pf-text-secondary)',
                   }}
                 >
-                  Перерыв окончен · ждём тебя. Щит включится сразу после старта раунда.
+                  Перерыв окончен — щит включится сразу после старта раунда
                 </div>
                 <div className="grid grid-cols-1 gap-2 min-[460px]:grid-cols-3">
                   <PixelButton
@@ -478,7 +498,7 @@ export const FocusView: React.FC<FocusViewProps> = ({
               <div className="space-y-2.5">
                 <PixelButton
                   variant="primary"
-                  className="w-full py-2.5 text-[15px]"
+                  className="h-11 w-full text-[15px]"
                   onClick={() =>
                     void controller.finishFocusToBreak(activeSession.id, activeElapsed)
                   }
@@ -512,7 +532,6 @@ export const FocusView: React.FC<FocusViewProps> = ({
 
                   <PixelButton
                     variant="neutral"
-                    className="opacity-85"
                     title="Завершить весь учебный цикл и оценить фокус"
                     onClick={() => setFinishNoteOpen(true)}
                   >
@@ -627,8 +646,8 @@ export const FocusView: React.FC<FocusViewProps> = ({
                 {activeElapsed < 60 && activeProtocol !== 'flowmodoro' ? (
                   <div className="text-center text-[12px]" style={{ color: 'var(--pf-text-muted)' }}>
                     {isTimedCycle
-                      ? 'Кнопки «На перерыв» и «Завершить цикл» станут активны после 1 минуты фокуса.'
-                      : 'Кнопка «Завершить» станет активна после 1 минуты фокуса.'}
+                      ? 'Кнопки «На перерыв» и «Завершить цикл» станут активны после 1 минуты фокуса'
+                      : 'Кнопка «Завершить» станет активна после 1 минуты фокуса'}
                   </div>
                 ) : null}
               </div>
@@ -647,7 +666,7 @@ export const FocusView: React.FC<FocusViewProps> = ({
           </div>
         </PixelCard>
 
-        <div className="flex flex-col gap-4 min-[820px]:col-span-5">
+        <div className="flex flex-col gap-4 min-[880px]:col-span-5">
           <QuickModesCard
             modes={modes}
             selectedModeId={selectedMode?.id ?? ''}

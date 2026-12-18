@@ -9,7 +9,7 @@ interface FocusIconProps {
 
 export const FocusIcon: React.FC<FocusIconProps> = ({
   id,
-  size = 18,
+  size = 16,
   className = '',
 }) => {
   return (
@@ -19,7 +19,7 @@ export const FocusIcon: React.FC<FocusIconProps> = ({
       viewBox="0 0 24 24"
       fill="none"
       stroke="currentColor"
-      strokeWidth="1.75"
+      strokeWidth="1.5"
       strokeLinecap="round"
       strokeLinejoin="round"
       className={className}
@@ -127,7 +127,7 @@ export const SunMoonIcon: React.FC<{ isDark: boolean; size?: number }> = ({
     viewBox="0 0 24 24"
     fill="none"
     stroke="currentColor"
-    strokeWidth="1.75"
+    strokeWidth="1.5"
     strokeLinecap="round"
     strokeLinejoin="round"
     aria-hidden="true"
@@ -151,7 +151,7 @@ export const SunMoonIcon: React.FC<{ isDark: boolean; size?: number }> = ({
 );
 
 export const ShieldIcon: React.FC<{ size?: number; className?: string }> = ({
-  size = 20,
+  size = 16,
   className = '',
 }) => (
   <svg
@@ -160,7 +160,7 @@ export const ShieldIcon: React.FC<{ size?: number; className?: string }> = ({
     viewBox="0 0 24 24"
     fill="none"
     stroke="currentColor"
-    strokeWidth="1.75"
+    strokeWidth="1.5"
     strokeLinecap="round"
     strokeLinejoin="round"
     className={className}
@@ -173,7 +173,7 @@ export const ShieldIcon: React.FC<{ size?: number; className?: string }> = ({
 
 export const SoundIcon: React.FC<{ active: boolean; size?: number }> = ({
   active,
-  size = 15,
+  size = 16,
 }) => (
   <svg
     width={size}
@@ -181,7 +181,7 @@ export const SoundIcon: React.FC<{ active: boolean; size?: number }> = ({
     viewBox="0 0 24 24"
     fill="none"
     stroke="currentColor"
-    strokeWidth="1.8"
+    strokeWidth="1.5"
     strokeLinecap="round"
     strokeLinejoin="round"
     aria-hidden="true"
@@ -203,16 +203,16 @@ export const SoundIcon: React.FC<{ active: boolean; size?: number }> = ({
 
 export const PinIcon: React.FC<{ pinned: boolean; size?: number }> = ({
   pinned,
-  size = 15,
+  size = 16,
 }) => (
   <svg
     width={size}
     height={size}
     viewBox="0 0 24 24"
     fill={pinned ? 'currentColor' : 'none'}
-    fillOpacity={pinned ? 0.22 : 0}
+    fillOpacity={pinned ? 0.18 : 0}
     stroke="currentColor"
-    strokeWidth="1.8"
+    strokeWidth="1.5"
     strokeLinecap="round"
     strokeLinejoin="round"
     aria-hidden="true"
@@ -222,31 +222,136 @@ export const PinIcon: React.FC<{ pinned: boolean; size?: number }> = ({
   </svg>
 );
 
+export const CloseIcon: React.FC<{ size?: number }> = ({ size = 16 }) => (
+  <svg
+    width={size}
+    height={size}
+    viewBox="0 0 24 24"
+    fill="none"
+    stroke="currentColor"
+    strokeWidth="1.5"
+    strokeLinecap="round"
+    strokeLinejoin="round"
+    aria-hidden="true"
+  >
+    <line x1="18" y1="6" x2="6" y2="18" />
+    <line x1="6" y1="6" x2="18" y2="18" />
+  </svg>
+);
+
+export const RefreshIcon: React.FC<{ size?: number }> = ({ size = 16 }) => (
+  <svg
+    width={size}
+    height={size}
+    viewBox="0 0 24 24"
+    fill="none"
+    stroke="currentColor"
+    strokeWidth="1.5"
+    strokeLinecap="round"
+    strokeLinejoin="round"
+    aria-hidden="true"
+  >
+    <path d="M3 12a9 9 0 0 1 15.36-6.36L21 8" />
+    <path d="M21 3v5h-5" />
+    <path d="M21 12a9 9 0 0 1-15.36 6.36L3 16" />
+  </svg>
+);
+
+export const ArrowUpIcon: React.FC<{ size?: number }> = ({ size = 16 }) => (
+  <svg
+    width={size}
+    height={size}
+    viewBox="0 0 24 24"
+    fill="none"
+    stroke="currentColor"
+    strokeWidth="1.5"
+    strokeLinecap="round"
+    strokeLinejoin="round"
+    aria-hidden="true"
+  >
+    <path d="M12 19V5" />
+    <path d="m5 12 7-7 7 7" />
+  </svg>
+);
+
+export const ArrowDownIcon: React.FC<{ size?: number }> = ({ size = 16 }) => (
+  <svg
+    width={size}
+    height={size}
+    viewBox="0 0 24 24"
+    fill="none"
+    stroke="currentColor"
+    strokeWidth="1.5"
+    strokeLinecap="round"
+    strokeLinejoin="round"
+    aria-hidden="true"
+  >
+    <path d="M12 5v14" />
+    <path d="m19 12-7 7-7-7" />
+  </svg>
+);
+
+export const MusicNoteIcon: React.FC<{ size?: number }> = ({ size = 14 }) => (
+  <svg
+    width={size}
+    height={size}
+    viewBox="0 0 24 24"
+    fill="none"
+    stroke="currentColor"
+    strokeWidth="1.5"
+    strokeLinecap="round"
+    strokeLinejoin="round"
+    aria-hidden="true"
+  >
+    <path d="M9 18V5l12-2v13" />
+    <circle cx="6" cy="18" r="3" />
+    <circle cx="18" cy="16" r="3" />
+  </svg>
+);
+
+export const ChevronRightIcon: React.FC<{ size?: number }> = ({ size = 16 }) => (
+  <svg
+    width={size}
+    height={size}
+    viewBox="0 0 24 24"
+    fill="none"
+    stroke="currentColor"
+    strokeWidth="1.5"
+    strokeLinecap="round"
+    strokeLinejoin="round"
+    aria-hidden="true"
+  >
+    <path d="m9 18 6-6-6-6" />
+  </svg>
+);
+
 export const FocusRingLogo: React.FC<{ size?: number; isFocusing?: boolean }> = ({
-  size = 22,
+  size = 18,
   isFocusing = false,
 }) => (
   <svg width={size} height={size} viewBox="0 0 24 24" fill="none" aria-hidden="true">
     <circle
       cx="12"
       cy="12"
-      r="8.5"
-      stroke="url(#pf-logo-ring)"
-      strokeWidth="2.4"
+      r="9"
+      stroke={isFocusing ? 'var(--pf-accent)' : 'currentColor'}
+      strokeWidth="1.75"
+      opacity={isFocusing ? 1 : 0.78}
+    />
+    <line
+      x1="12"
+      y1="3"
+      x2="12"
+      y2="6"
+      stroke={isFocusing ? 'var(--pf-accent)' : 'currentColor'}
+      strokeWidth="1.75"
       strokeLinecap="round"
-      opacity={isFocusing ? 1 : 0.85}
     />
     <circle
       cx="12"
       cy="12"
-      r={isFocusing ? 3.5 : 2.8}
-      fill="url(#pf-logo-ring)"
+      r={isFocusing ? 3 : 2.2}
+      fill="var(--pf-accent)"
     />
-    <defs>
-      <linearGradient id="pf-logo-ring" x1="3" y1="3" x2="21" y2="21" gradientUnits="userSpaceOnUse">
-        <stop stopColor="var(--pf-ring-start)" />
-        <stop offset="1" stopColor="var(--pf-ring-end)" />
-      </linearGradient>
-    </defs>
   </svg>
 );

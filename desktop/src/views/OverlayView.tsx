@@ -34,14 +34,20 @@ export const OverlayView: React.FC<OverlayViewProps> = ({ controller }) => {
       onMouseDown={(e) => e.stopPropagation()}
       onWheel={(e) => e.stopPropagation()}
     >
-      <PixelCard active className="w-full max-w-[500px] overflow-hidden rounded-3xl">
+      <PixelCard
+        className="w-full max-w-[480px] overflow-hidden"
+        style={{
+          borderColor: 'var(--pf-hairline-strong)',
+          boxShadow: '0 20px 48px rgba(0, 0, 0, 0.36)',
+        }}
+      >
         <div className="glass-card-header flex flex-wrap items-center justify-between gap-2 px-5 py-3">
           <div className="flex items-center gap-2">
             <span
-              className="flex h-7 w-7 items-center justify-center rounded-lg border"
+              className="flex h-7 w-7 items-center justify-center rounded-[8px] border"
               style={{
-                backgroundColor: 'var(--pf-glass-chip-active-bg)',
-                borderColor: 'var(--pf-glass-chip-active-border)',
+                backgroundColor: 'var(--pf-surface-raised)',
+                borderColor: 'var(--pf-hairline)',
                 color: 'var(--pf-accent)',
               }}
             >
@@ -51,38 +57,40 @@ export const OverlayView: React.FC<OverlayViewProps> = ({ controller }) => {
               {isPreview ? 'Тест шторки' : 'Анти-отвлечение'}
             </PixelBadge>
           </div>
-          <PixelBadge tone="secondary">
+          <span className="font-mono-meta text-[12px]" style={{ color: 'var(--pf-text-secondary)' }}>
             {targetLabel}
-          </PixelBadge>
+          </span>
         </div>
 
         <div className="space-y-4 p-5">
           <div
-            className="flex items-center justify-between gap-3 rounded-2xl border px-4 py-3"
+            className="flex items-center justify-between gap-3 rounded-[10px] border px-4 py-3"
             style={{
-              borderColor: 'var(--pf-glass-border)',
-              backgroundColor: 'var(--pf-glass-inset-bg)',
+              borderColor: 'var(--pf-hairline)',
+              backgroundColor: 'var(--pf-bg)',
             }}
           >
             <div className="flex min-w-0 items-center gap-2.5">
-              <FocusIcon id={modeIcon} size={18} />
-              <span className="truncate text-[15px] font-bold">{modeName}</span>
+              <span style={{ color: 'var(--pf-text-muted)' }}>
+                <FocusIcon id={modeIcon} size={16} />
+              </span>
+              <span className="truncate text-[14px] font-medium">{modeName}</span>
             </div>
-            <span className="font-digits shrink-0 text-[18px]" aria-label="Таймер фокуса">
+            <span className="font-digits shrink-0 text-[20px]" aria-label="Таймер фокуса">
               {formatClock(displaySec)}
             </span>
           </div>
 
-          <div className="space-y-1.5 px-1">
-            <h2 className="text-[18px] font-bold leading-snug">
+          <div className="space-y-1.5">
+            <h2 className="text-[18px] font-medium leading-snug">
               Идёт фокус: «{modeName}»
             </h2>
-            <p className="text-[14px] leading-relaxed" style={{ color: 'var(--pf-text-muted)' }}>
-              Обнаружено отвлечение: <strong style={{ color: 'var(--pf-text)' }}>{targetLabel}</strong>.
+            <p className="text-[14px] leading-relaxed" style={{ color: 'var(--pf-text-secondary)' }}>
+              Обнаружено отвлечение: <span style={{ color: 'var(--pf-text)' }}>{targetLabel}</span>
               {activeAlert?.windowTitle ? ` (${activeAlert.windowTitle})` : ''}
             </p>
             <p className="text-[13px] leading-relaxed" style={{ color: 'var(--pf-text-muted)' }}>
-              Вернитесь к текущей задаче, чтобы сохранить концентрацию и чистую серию фокуса.
+              Вернись к текущей задаче, чтобы сохранить концентрацию и чистую серию фокуса.
             </p>
           </div>
 
@@ -91,18 +99,18 @@ export const OverlayView: React.FC<OverlayViewProps> = ({ controller }) => {
               <PixelButton
                 size="md"
                 variant="primary"
-                className="w-full text-[15px]"
+                className="w-full"
                 onClick={() => void controller.windowAction('hide-overlay')}
               >
                 Закрыть проверку
               </PixelButton>
             </div>
           ) : isBrowserTab ? (
-            <div className="grid grid-cols-1 gap-2.5 sm:grid-cols-2">
+            <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
               <PixelButton
                 size="md"
                 variant="primary"
-                className="w-full text-[15px]"
+                className="w-full"
                 onClick={() => void controller.resolveDistraction('resisted', 'close-tab')}
               >
                 Закрыть вкладку
@@ -110,7 +118,7 @@ export const OverlayView: React.FC<OverlayViewProps> = ({ controller }) => {
               <PixelButton
                 size="md"
                 variant="secondary"
-                className="w-full text-[15px]"
+                className="w-full"
                 onClick={() => void controller.resolveDistraction('resisted', 'minimize')}
               >
                 Свернуть браузер
@@ -118,7 +126,7 @@ export const OverlayView: React.FC<OverlayViewProps> = ({ controller }) => {
               <PixelButton
                 size="md"
                 variant="secondary"
-                className="w-full text-[15px]"
+                className="w-full"
                 onClick={() => void controller.resolveDistraction('snoozed')}
               >
                 Ещё {snoozeMinutes} мин
@@ -126,18 +134,18 @@ export const OverlayView: React.FC<OverlayViewProps> = ({ controller }) => {
               <PixelButton
                 size="md"
                 variant="danger"
-                className="w-full text-[15px]"
+                className="w-full"
                 onClick={() => void controller.resolveDistraction('broken')}
               >
                 Завершить фокус
               </PixelButton>
             </div>
           ) : (
-            <div className="grid grid-cols-1 gap-2.5 sm:grid-cols-3">
+            <div className="grid grid-cols-1 gap-2 sm:grid-cols-3">
               <PixelButton
                 size="md"
                 variant="primary"
-                className="w-full text-[15px]"
+                className="w-full"
                 onClick={() => void controller.resolveDistraction('resisted', 'minimize')}
               >
                 Свернуть окно
@@ -145,7 +153,7 @@ export const OverlayView: React.FC<OverlayViewProps> = ({ controller }) => {
               <PixelButton
                 size="md"
                 variant="secondary"
-                className="w-full text-[15px]"
+                className="w-full"
                 onClick={() => void controller.resolveDistraction('snoozed')}
               >
                 Ещё {snoozeMinutes} мин
@@ -153,7 +161,7 @@ export const OverlayView: React.FC<OverlayViewProps> = ({ controller }) => {
               <PixelButton
                 size="md"
                 variant="danger"
-                className="w-full text-[15px]"
+                className="w-full"
                 onClick={() => void controller.resolveDistraction('broken')}
               >
                 Завершить фокус

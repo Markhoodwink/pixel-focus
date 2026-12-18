@@ -1,5 +1,6 @@
 import React, { useEffect, useMemo, useState } from 'react';
 import { getAllBreakIdeas } from '@pixel-focus/shared';
+import { RefreshIcon } from '../Icons';
 import { PixelButton, PixelModal } from '../PixelUI';
 import { EyeResetWidget } from './EyeResetWidget';
 import { PhysiologicalSighWidget } from './PhysiologicalSighWidget';
@@ -31,17 +32,17 @@ export const BreakRecoveryPanel: React.FC<BreakRecoveryPanelProps> = ({
   return (
     <>
       <div
-        className="space-y-2 rounded-2xl border p-3"
+        className="space-y-2.5 rounded-[10px] border p-3"
         style={{
-          borderColor: 'var(--pf-glass-border)',
-          backgroundColor: 'var(--pf-glass-inset-bg)',
+          borderColor: 'var(--pf-hairline)',
+          backgroundColor: 'var(--pf-bg)',
         }}
       >
         <div className="flex items-start justify-between gap-2">
           <div className="min-w-0">
             <div
-              className="text-[11px] font-bold uppercase tracking-wider"
-              style={{ color: 'var(--pf-accent-2)' }}
+              className="text-[12px] font-medium"
+              style={{ color: 'var(--pf-text-muted)' }}
             >
               Восстановление
             </div>
@@ -58,7 +59,8 @@ export const BreakRecoveryPanel: React.FC<BreakRecoveryPanelProps> = ({
               title="Показать другую идею для перерыва"
               aria-label="Другая идея для перерыва"
             >
-              ↻ Другая
+              <RefreshIcon size={13} />
+              <span>Другая</span>
             </PixelButton>
           ) : null}
         </div>

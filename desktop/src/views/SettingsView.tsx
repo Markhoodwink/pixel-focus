@@ -16,6 +16,7 @@ import {
 import type { AppUpdateState } from '../../electron/ipcChannels';
 import { AMBIENT_SOUND_LABELS } from '../audio/ambientAudioEngine';
 import { CHANGELOG } from '../changelog';
+import { MusicNoteIcon } from '../components/Icons';
 import {
   PixelBadge,
   PixelButton,
@@ -34,7 +35,7 @@ const SYNC_STATUS_LABEL: Record<
   { text: string; tone: 'success' | 'warning' | 'accent' | 'neutral' }
 > = {
   connected: { text: 'Подключено (Live)', tone: 'success' },
-  connecting: { text: 'Подключение...', tone: 'warning' },
+  connecting: { text: 'Подключение…', tone: 'warning' },
   disconnected: { text: 'Офлайн', tone: 'neutral' },
   auth_error: { text: 'Ошибка токена (401)', tone: 'accent' },
   error: { text: 'Нет связи', tone: 'warning' },
@@ -93,12 +94,12 @@ function getUpdateStatusSummary(updateState: AppUpdateState): {
     }
     case 'error':
       return {
-        text: updateState.errorMessage || 'Не удалось проверить обновления.',
+        text: updateState.errorMessage || 'Не удалось проверить обновления',
         tone: 'warning',
       };
     case 'dev':
       return {
-        text: 'Режим разработки: автообновление работает в установленной версии.',
+        text: 'Режим разработки: автообновление работает в установленной версии',
         tone: 'neutral',
       };
     default:
@@ -137,7 +138,7 @@ export const SettingsView: React.FC<SettingsViewProps> = ({ controller }) => {
       serverUrl: serverUrl.trim(),
       syncToken: syncToken.trim(),
     });
-    setSyncSavedMsg('Настройки синхронизации сохранены.');
+    setSyncSavedMsg('Настройки синхронизации сохранены');
     window.setTimeout(() => setSyncSavedMsg(null), 2500);
   };
 
@@ -145,7 +146,7 @@ export const SettingsView: React.FC<SettingsViewProps> = ({ controller }) => {
     e.preventDefault();
     const pattern = newRulePattern.trim();
     if (!pattern) {
-      setRuleError('Укажите ключевое слово или имя процесса.');
+      setRuleError('Укажи ключевое слово или имя процесса');
       return;
     }
     const label = newRuleLabel.trim() || pattern;
@@ -178,11 +179,11 @@ export const SettingsView: React.FC<SettingsViewProps> = ({ controller }) => {
     e.preventDefault();
     const trimmed = newBreakIdea.trim().slice(0, MAX_BREAK_IDEA_LENGTH).trim();
     if (!trimmed) {
-      setBreakIdeaError('Введите короткую идею для отдыха.');
+      setBreakIdeaError('Введи короткую идею для отдыха');
       return;
     }
     if (settings.customBreakIdeas.length >= MAX_CUSTOM_BREAK_IDEAS) {
-      setBreakIdeaError(`Можно добавить не более ${MAX_CUSTOM_BREAK_IDEAS} идей.`);
+      setBreakIdeaError(`Можно добавить не более ${MAX_CUSTOM_BREAK_IDEAS} идей`);
       return;
     }
     if (
@@ -190,7 +191,7 @@ export const SettingsView: React.FC<SettingsViewProps> = ({ controller }) => {
         (item) => item.toLocaleLowerCase('ru-RU') === trimmed.toLocaleLowerCase('ru-RU'),
       )
     ) {
-      setBreakIdeaError('Такая идея уже добавлена.');
+      setBreakIdeaError('Такая идея уже добавлена');
       return;
     }
     await controller.updateSettings({
@@ -209,14 +210,14 @@ export const SettingsView: React.FC<SettingsViewProps> = ({ controller }) => {
 
   return (
     <div className="space-y-4">
-      <PixelCard alt className="p-4 sm:p-5">
+      <PixelCard alt className="p-5">
         <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
           <div className="min-w-0">
-            <h3 className="text-[18px] font-semibold leading-snug">
+            <h3 className="text-[16px] font-medium leading-snug">
               Оформление и палитра
             </h3>
-            <p className="text-[14px] leading-relaxed" style={{ color: 'var(--pf-text-muted)' }}>
-              Выберите светлое или тёмное стекло и одну из трёх цветовых палитр.
+            <p className="mt-0.5 text-[13px] leading-relaxed" style={{ color: 'var(--pf-text-muted)' }}>
+              Выбери светлую или тёмную тему и одну из трёх цветовых палитр
             </p>
           </div>
           <SchemeToggleButton
@@ -233,30 +234,30 @@ export const SettingsView: React.FC<SettingsViewProps> = ({ controller }) => {
                 key={theme.id}
                 type="button"
                 onClick={() => void controller.updateSettings({ themeId: theme.id })}
-                className="pf-glass-btn flex flex-col items-start gap-2 rounded-2xl p-3.5 text-left"
+                className="pf-glass-btn flex flex-col items-start gap-2 rounded-[10px] p-3.5 text-left"
                 style={{
-                  background: active
-                    ? 'var(--pf-glass-chip-active-bg)'
-                    : 'var(--pf-glass-inset-bg)',
-                  borderColor: active
-                    ? 'var(--pf-glass-chip-active-border)'
-                    : 'var(--pf-glass-border)',
+                  backgroundColor: active ? 'var(--pf-surface-raised)' : 'var(--pf-bg)',
+                  borderColor: active ? 'var(--pf-accent)' : 'var(--pf-hairline)',
                   color: 'var(--pf-text)',
                 }}
               >
                 <div className="flex w-full items-center justify-between gap-2">
-                  <span className="text-[16px] font-bold leading-snug">{theme.name}</span>
-                  {active ? <PixelBadge tone="accent">Выбрана</PixelBadge> : null}
+                  <span className="text-[15px] font-medium leading-snug">{theme.name}</span>
+                  {active ? (
+                    <span className="text-[11px] font-medium" style={{ color: 'var(--pf-accent)' }}>
+                      Выбрана
+                    </span>
+                  ) : null}
                 </div>
-                <p className="text-[13px] leading-relaxed" style={{ color: 'var(--pf-text-muted)' }}>
+                <p className="text-[12px] leading-relaxed" style={{ color: 'var(--pf-text-muted)' }}>
                   {theme.description}
                 </p>
                 <div className="flex gap-1.5">
                   {theme.swatches.map((hex) => (
                     <span
                       key={hex}
-                      className="inline-block h-4 w-4 rounded-full border"
-                      style={{ borderColor: 'var(--pf-border)', backgroundColor: hex }}
+                      className="inline-block h-3.5 w-3.5 rounded-full border"
+                      style={{ borderColor: 'var(--pf-hairline)', backgroundColor: hex }}
                     />
                   ))}
                 </div>
@@ -265,16 +266,16 @@ export const SettingsView: React.FC<SettingsViewProps> = ({ controller }) => {
           })}
         </div>
 
-        <div className="mt-4 space-y-4 border-t pt-3" style={{ borderColor: 'var(--pf-border)' }}>
+        <div className="mt-4 space-y-4 border-t pt-4" style={{ borderColor: 'var(--pf-hairline)' }}>
           <div className="space-y-2">
             <div className="flex flex-wrap items-center justify-between gap-2">
               <div>
-                <div className="text-[15px] font-bold leading-snug">Цель дня (минут)</div>
+                <div className="text-[14px] font-medium leading-snug">Цель дня (минут)</div>
                 <div className="text-[13px]" style={{ color: 'var(--pf-text-muted)' }}>
-                  Дневной ориентир фокуса для прогресс-кольца и достижения «Цель дня».
+                  Дневной ориентир фокуса для прогресс-кольца и достижения «Цель дня»
                 </div>
               </div>
-              <span className="text-[15px] font-bold tabular-nums" style={{ color: 'var(--pf-accent)' }}>
+              <span className="font-mono-meta text-[14px] font-medium" style={{ color: 'var(--pf-accent)' }}>
                 {settings.dailyGoalMinutes} мин
               </span>
             </div>
@@ -306,15 +307,15 @@ export const SettingsView: React.FC<SettingsViewProps> = ({ controller }) => {
             </div>
           </div>
 
-          <div className="space-y-2.5">
+          <div className="space-y-2.5 border-t pt-4" style={{ borderColor: 'var(--pf-hairline)' }}>
             <div className="flex flex-wrap items-center justify-between gap-2">
               <div>
-                <div className="text-[15px] font-bold leading-snug">Фоновый звук фокуса</div>
+                <div className="text-[14px] font-medium leading-snug">Фоновый звук фокуса</div>
                 <div className="text-[13px]" style={{ color: 'var(--pf-text-muted)' }}>
-                  Встроенные сцены Web Audio и ваши синхронизируемые треки (работают только во время фокуса).
+                  Встроенные сцены Web Audio и твои синхронизируемые треки (работают только во время фокуса)
                 </div>
               </div>
-              <span className="text-[13px] font-bold tabular-nums" style={{ color: 'var(--pf-text-muted)' }}>
+              <span className="font-mono-meta text-[12px]" style={{ color: 'var(--pf-text-muted)' }}>
                 Громкость: {Math.round(settings.ambientVolume * 100)}%
               </span>
             </div>
@@ -362,7 +363,7 @@ export const SettingsView: React.FC<SettingsViewProps> = ({ controller }) => {
             </div>
 
             {soundError ? (
-              <div className="text-[13px] font-semibold" style={{ color: 'var(--pf-danger)' }}>
+              <div className="text-[13px] font-medium" style={{ color: 'var(--pf-danger)' }}>
                 {soundError}
               </div>
             ) : null}
@@ -377,14 +378,14 @@ export const SettingsView: React.FC<SettingsViewProps> = ({ controller }) => {
                   return (
                     <div
                       key={track.id}
-                      className="flex flex-wrap items-center justify-between gap-2 rounded-xl border px-3 py-2"
+                      className="flex flex-wrap items-center justify-between gap-2 rounded-[10px] border px-3 py-2"
                       style={{
                         borderColor: isActiveTrack
-                          ? 'var(--pf-glass-chip-active-border)'
-                          : 'var(--pf-glass-border)',
-                        background: isActiveTrack
-                          ? 'var(--pf-glass-chip-active-bg)'
-                          : 'var(--pf-glass-inset-bg)',
+                          ? 'var(--pf-accent)'
+                          : 'var(--pf-hairline)',
+                        backgroundColor: isActiveTrack
+                          ? 'var(--pf-surface-raised)'
+                          : 'var(--pf-bg)',
                       }}
                     >
                       {isRenaming ? (
@@ -405,7 +406,7 @@ export const SettingsView: React.FC<SettingsViewProps> = ({ controller }) => {
                             onChange={(e) => setRenameDraft(e.target.value)}
                             maxLength={60}
                             aria-label="Новое название звука"
-                            className="glass-input min-w-[160px] flex-1 px-2.5 py-1 text-[13px] font-semibold"
+                            className="glass-input h-8 min-w-[160px] flex-1 px-2.5 text-[13px]"
                           />
                           <PixelButton type="submit" size="xs" variant="primary">
                             Сохранить
@@ -421,8 +422,11 @@ export const SettingsView: React.FC<SettingsViewProps> = ({ controller }) => {
                       ) : (
                         <>
                           <div className="flex min-w-0 items-center gap-2">
-                            <span className="truncate text-[14px] font-bold">♪ {track.name}</span>
-                            <span className="text-[12px] tabular-nums" style={{ color: 'var(--pf-text-muted)' }}>
+                            <span style={{ color: 'var(--pf-text-muted)' }}>
+                              <MusicNoteIcon size={14} />
+                            </span>
+                            <span className="truncate text-[13px] font-medium">{track.name}</span>
+                            <span className="font-mono-meta text-[11px]" style={{ color: 'var(--pf-text-muted)' }}>
                               {sizeMb} МБ
                             </span>
                             {isActiveTrack ? <PixelBadge tone="accent">Активен</PixelBadge> : null}
@@ -467,47 +471,47 @@ export const SettingsView: React.FC<SettingsViewProps> = ({ controller }) => {
           </div>
         </div>
 
-        <div className="mt-4 border-t pt-3" style={{ borderColor: 'var(--pf-border)' }}>
+        <div className="mt-4 border-t pt-4" style={{ borderColor: 'var(--pf-hairline)' }}>
           <PixelToggle
             checked={localConfig.autostart}
             onChange={(checked) => void controller.updateLocalConfig({ autostart: checked })}
             label="Автозапуск с Windows"
-            description="Запускать PixelFocus автоматически в системном трее при входе в систему."
+            description="Запускать PixelFocus автоматически в системном трее при входе в систему"
           />
           {isPackaged === false ? (
-            <p className="mt-1.5 text-[13px] font-semibold" style={{ color: 'var(--pf-text-muted)' }}>
+            <p className="mt-1.5 text-[12px]" style={{ color: 'var(--pf-text-muted)' }}>
               Режим разработки: автозапуск с Windows активируется автоматически после запуска из собранного .exe.
             </p>
           ) : null}
         </div>
       </PixelCard>
 
-      <PixelCard alt className="p-4 sm:p-5">
+      <PixelCard alt className="p-5">
         <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
           <div>
-            <h3 className="text-[18px] font-bold leading-snug">
+            <h3 className="text-[16px] font-medium leading-snug">
               Восстановление и порог усталости
             </h3>
-            <p className="text-[14px] leading-relaxed" style={{ color: 'var(--pf-text-muted)' }}>
-              Настройка дневного лимита концентрации для предупреждений и своих идей на время перерыва.
+            <p className="mt-0.5 text-[13px] leading-relaxed" style={{ color: 'var(--pf-text-muted)' }}>
+              Настройка дневного лимита концентрации для предупреждений и своих идей на время перерыва
             </p>
           </div>
-          <PixelBadge tone="secondary">
+          <span className="font-mono-meta text-[13px] font-medium" style={{ color: 'var(--pf-text-secondary)' }}>
             {Math.floor(settings.dailyFatigueMinutes / 60)} ч
             {settings.dailyFatigueMinutes % 60 > 0 ? ` ${settings.dailyFatigueMinutes % 60} м` : ''}
-          </PixelBadge>
+          </span>
         </div>
 
         <div className="space-y-4">
           <div className="space-y-2">
             <div className="flex flex-wrap items-center justify-between gap-2">
               <div>
-                <div className="text-[15px] font-bold leading-snug">Порог усталости за день</div>
+                <div className="text-[14px] font-medium leading-snug">Порог усталости за день</div>
                 <div className="text-[13px]" style={{ color: 'var(--pf-text-muted)' }}>
-                  После этого времени алгоритм рекомендует завершить учёбу и отдохнуть до завтра.
+                  После этого времени алгоритм рекомендует завершить учёбу и отдохнуть до завтра
                 </div>
               </div>
-              <span className="text-[15px] font-bold tabular-nums" style={{ color: 'var(--pf-accent)' }}>
+              <span className="font-mono-meta text-[14px] font-medium" style={{ color: 'var(--pf-accent)' }}>
                 {settings.dailyFatigueMinutes} мин
               </span>
             </div>
@@ -544,15 +548,15 @@ export const SettingsView: React.FC<SettingsViewProps> = ({ controller }) => {
             </div>
           </div>
 
-          <div className="space-y-2 border-t pt-3" style={{ borderColor: 'var(--pf-border)' }}>
+          <div className="space-y-2.5 border-t pt-4" style={{ borderColor: 'var(--pf-hairline)' }}>
             <div className="flex flex-wrap items-center justify-between gap-2">
               <div>
-                <div className="text-[15px] font-bold leading-snug">Свои идеи для перерыва</div>
+                <div className="text-[14px] font-medium leading-snug">Свои идеи для перерыва</div>
                 <div className="text-[13px]" style={{ color: 'var(--pf-text-muted)' }}>
-                  Короткие офлайн-действия (до {MAX_CUSTOM_BREAK_IDEAS} шт.), синхронизируются с Android.
+                  Короткие офлайн-действия (до {MAX_CUSTOM_BREAK_IDEAS} шт.), синхронизируются с Android
                 </div>
               </div>
-              <span className="text-[13px] font-bold tabular-nums" style={{ color: 'var(--pf-text-muted)' }}>
+              <span className="font-mono-meta text-[12px]" style={{ color: 'var(--pf-text-muted)' }}>
                 {settings.customBreakIdeas.length} / {MAX_CUSTOM_BREAK_IDEAS}
               </span>
             </div>
@@ -562,13 +566,13 @@ export const SettingsView: React.FC<SettingsViewProps> = ({ controller }) => {
                 {settings.customBreakIdeas.map((idea, idx) => (
                   <div
                     key={`${idea}-${idx}`}
-                    className="flex items-center justify-between gap-2 rounded-xl border px-3 py-2"
+                    className="flex items-center justify-between gap-2 rounded-[8px] border px-3 py-2"
                     style={{
-                      borderColor: 'var(--pf-glass-border)',
-                      backgroundColor: 'var(--pf-glass-inset-bg)',
+                      borderColor: 'var(--pf-hairline)',
+                      backgroundColor: 'var(--pf-bg)',
                     }}
                   >
-                    <span className="min-w-0 flex-1 text-[13px] font-medium">{idea}</span>
+                    <span className="min-w-0 flex-1 text-[13px]">{idea}</span>
                     <PixelButton
                       size="xs"
                       variant="danger"
@@ -592,7 +596,7 @@ export const SettingsView: React.FC<SettingsViewProps> = ({ controller }) => {
                 onChange={(e) => setNewBreakIdea(e.target.value)}
                 placeholder="Например: Сделать 10 приседаний у окна"
                 aria-label="Новая идея для перерыва"
-                className="glass-input min-w-[200px] flex-1 px-3 py-1.5 text-[14px] font-semibold"
+                className="glass-input h-9 min-w-[200px] flex-1 px-3 text-[13px]"
               />
               <PixelButton
                 type="submit"
@@ -604,7 +608,7 @@ export const SettingsView: React.FC<SettingsViewProps> = ({ controller }) => {
               </PixelButton>
             </form>
             {breakIdeaError ? (
-              <div className="text-[13px] font-semibold" style={{ color: 'var(--pf-danger)' }}>
+              <div className="text-[13px] font-medium" style={{ color: 'var(--pf-danger)' }}>
                 {breakIdeaError}
               </div>
             ) : null}
@@ -612,9 +616,9 @@ export const SettingsView: React.FC<SettingsViewProps> = ({ controller }) => {
         </div>
       </PixelCard>
 
-      <PixelCard alt className="p-4 sm:p-5">
+      <PixelCard alt className="p-5">
         <div className="mb-1 flex flex-wrap items-center justify-between gap-2">
-          <h3 className="text-[18px] font-bold leading-snug">
+          <h3 className="text-[16px] font-medium leading-snug">
             Список отвлечений (анти-отвлечение)
           </h3>
           <PixelButton
@@ -625,18 +629,17 @@ export const SettingsView: React.FC<SettingsViewProps> = ({ controller }) => {
             Проверить шторку
           </PixelButton>
         </div>
-        <p className="mb-2 text-[14px] leading-relaxed" style={{ color: 'var(--pf-text-muted)' }}>
-          Во время активной фокус-сессии PixelFocus отслеживает активное окно Windows и
-          напоминает вернуться к задаче.
+        <p className="mb-3 text-[13px] leading-relaxed" style={{ color: 'var(--pf-text-muted)' }}>
+          Во время активной фокус-сессии PixelFocus отслеживает активное окно Windows и напоминает вернуться к задаче.
         </p>
         <div
-          className="mb-3 flex flex-wrap items-center gap-2 rounded-xl border px-3 py-1.5 text-[14px]"
+          className="mb-3 flex flex-wrap items-center gap-2 rounded-[8px] border px-3 py-2 text-[13px]"
           style={{
-            borderColor: 'var(--pf-glass-border)',
-            backgroundColor: 'var(--pf-glass-inset-bg)',
+            borderColor: 'var(--pf-hairline)',
+            backgroundColor: 'var(--pf-bg)',
           }}
         >
-          <span className="font-bold">Статус наблюдателя:</span>
+          <span className="font-medium">Статус наблюдателя:</span>
           {watcherStatus.state === 'active' ? (
             <PixelBadge tone="success">Активен</PixelBadge>
           ) : watcherStatus.state === 'error' ? (
@@ -648,14 +651,14 @@ export const SettingsView: React.FC<SettingsViewProps> = ({ controller }) => {
           )}
         </div>
 
-        <div className="space-y-2.5 border-b pb-3" style={{ borderColor: 'var(--pf-border)' }}>
+        <div className="space-y-2.5 border-b pb-4" style={{ borderColor: 'var(--pf-hairline)' }}>
           <PixelToggle
             checked={settings.antiDistractionEnabled}
             onChange={(checked) =>
               void controller.updateSettings({ antiDistractionEnabled: checked })
             }
             label="Включить защиту от отвлечений"
-            description="Наблюдатель работает только во время активного фокуса (проверка каждые 250 мс и полупрозрачная шторка)."
+            description="Наблюдатель работает только во время активного фокуса (проверка каждые 250 мс и шторка)"
           />
           <PixelToggle
             checked={settings.minimizeOnReturn}
@@ -663,18 +666,18 @@ export const SettingsView: React.FC<SettingsViewProps> = ({ controller }) => {
               void controller.updateSettings({ minimizeOnReturn: checked })
             }
             label="Сворачивать отвлекающее окно при возврате"
-            description="При нажатии «Свернуть окно» автоматически сворачивать отвлекающее окно."
+            description="При нажатии «Свернуть окно» автоматически сворачивать отвлекающее окно"
           />
           <div className="flex flex-wrap items-center justify-between gap-3 py-1">
             <div className="min-w-0">
-              <div className="text-[15px] font-bold leading-snug">
+              <div className="text-[14px] font-medium leading-snug">
                 Отсрочка напоминания (мин)
               </div>
               <div
-                className="text-[14px] leading-relaxed"
+                className="text-[13px] leading-relaxed"
                 style={{ color: 'var(--pf-text-muted)' }}
               >
-                Сколько минут не тревожить после кнопки «Ещё N мин».
+                Сколько минут не тревожить после кнопки «Ещё N мин»
               </div>
             </div>
             <input
@@ -688,19 +691,19 @@ export const SettingsView: React.FC<SettingsViewProps> = ({ controller }) => {
                   snoozeMinutes: Math.max(1, Math.min(60, Number(e.target.value) || 5)),
                 })
               }
-              className="glass-input w-20 px-2 py-1 text-center text-[15px] font-bold tabular-nums"
+              className="glass-input h-8 w-20 px-2 text-center text-[14px] font-medium tabular-nums"
             />
           </div>
         </div>
 
-        <div className="mt-3 space-y-2">
+        <div className="mt-3 space-y-1.5">
           {settings.distractionRules.map((rule) => (
             <div
               key={rule.id}
-              className="flex flex-wrap items-center justify-between gap-2 rounded-xl border px-3 py-2"
+              className="flex flex-wrap items-center justify-between gap-2 rounded-[8px] border px-3 py-2"
               style={{
-                borderColor: 'var(--pf-glass-border)',
-                backgroundColor: 'var(--pf-glass-inset-bg)',
+                borderColor: 'var(--pf-hairline)',
+                backgroundColor: 'var(--pf-bg)',
               }}
             >
               <div className="flex min-w-0 flex-wrap items-center gap-2">
@@ -710,13 +713,13 @@ export const SettingsView: React.FC<SettingsViewProps> = ({ controller }) => {
                   onChange={() => void handleToggleRule(rule.id)}
                   aria-label={`Включить правило ${rule.label}`}
                 />
-                <span className="text-[15px] font-bold">{rule.label}</span>
-                <span className="break-all text-[14px]" style={{ color: 'var(--pf-text-muted)' }}>
+                <span className="text-[14px] font-medium">{rule.label}</span>
+                <span className="font-mono-meta break-all text-[12px]" style={{ color: 'var(--pf-text-muted)' }}>
                   ({rule.pattern} · {MATCH_TARGET_LABEL[rule.matchTarget]})
                 </span>
               </div>
               <PixelButton
-                size="sm"
+                size="xs"
                 variant="danger"
                 onClick={() => void handleDeleteRule(rule.id)}
               >
@@ -735,41 +738,41 @@ export const SettingsView: React.FC<SettingsViewProps> = ({ controller }) => {
             value={newRuleLabel}
             onChange={(e) => setNewRuleLabel(e.target.value)}
             placeholder="Название (напр. Reddit)"
-            className="glass-input px-2.5 py-1.5 text-[14px] font-bold"
+            className="glass-input h-9 px-3 text-[13px]"
           />
           <input
             type="text"
             value={newRulePattern}
             onChange={(e) => setNewRulePattern(e.target.value)}
             placeholder="Ключевое слово / процесс"
-            className="glass-input px-2.5 py-1.5 text-[14px] font-bold"
+            className="glass-input h-9 px-3 text-[13px]"
           />
           <select
             aria-label="Где искать совпадение"
             value={newRuleTarget}
             onChange={(e) => setNewRuleTarget(e.target.value as DistractionMatchTarget)}
-            className="glass-input px-2.5 py-1.5 text-[14px] font-bold"
+            className="glass-input h-9 px-2.5 text-[13px]"
           >
             <option value="process">Процесс (.exe)</option>
             <option value="title">Заголовок окна</option>
             <option value="both">Процесс или заголовок</option>
           </select>
-          <PixelButton type="submit" size="sm" variant="primary">
+          <PixelButton type="submit" size="sm" variant="primary" className="h-9">
             + Добавить правило
           </PixelButton>
         </form>
         {ruleError ? (
-          <div className="mt-1.5 text-[14px] font-bold" style={{ color: 'var(--pf-danger)' }}>
+          <div className="mt-1.5 text-[13px] font-medium" style={{ color: 'var(--pf-danger)' }}>
             {ruleError}
           </div>
         ) : null}
       </PixelCard>
 
-      <PixelCard alt className="p-4 sm:p-5">
+      <PixelCard alt className="p-5">
         <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
           <div className="min-w-0">
-            <h3 className="text-[18px] font-bold leading-snug">Синхронизация с сервером</h3>
-            <p className="text-[14px] leading-relaxed" style={{ color: 'var(--pf-text-muted)' }}>
+            <h3 className="text-[16px] font-medium leading-snug">Синхронизация с сервером</h3>
+            <p className="font-mono-meta mt-0.5 text-[12px]" style={{ color: 'var(--pf-text-muted)' }}>
               Неотправленных событий в очереди: {pendingCount}
             </p>
           </div>
@@ -778,7 +781,7 @@ export const SettingsView: React.FC<SettingsViewProps> = ({ controller }) => {
 
         <form onSubmit={(e) => void handleSaveSync(e)} className="space-y-3">
           <div>
-            <label className="mb-1 block text-[14px] font-bold" htmlFor="sync-server-url">
+            <label className="mb-1 block text-[13px] font-medium" htmlFor="sync-server-url">
               Адрес сервера
             </label>
             <input
@@ -787,12 +790,12 @@ export const SettingsView: React.FC<SettingsViewProps> = ({ controller }) => {
               value={serverUrl}
               onChange={(e) => setServerUrl(e.target.value)}
               placeholder="https://focus.mark-kun.ru"
-              className="glass-input w-full px-3 py-1.5 text-[15px] font-bold"
+              className="glass-input h-9 w-full px-3 text-[14px]"
             />
           </div>
 
           <div>
-            <label className="mb-1 block text-[14px] font-bold" htmlFor="sync-token-input">
+            <label className="mb-1 block text-[13px] font-medium" htmlFor="sync-token-input">
               Токен синхронизации (SYNC_TOKEN)
             </label>
             <input
@@ -800,18 +803,18 @@ export const SettingsView: React.FC<SettingsViewProps> = ({ controller }) => {
               type="password"
               value={syncToken}
               onChange={(e) => setSyncToken(e.target.value)}
-              placeholder="Введите ваш секретный токен"
-              className="glass-input w-full px-3 py-1.5 text-[15px] font-bold"
+              placeholder="Введи секретный токен"
+              className="glass-input h-9 w-full px-3 text-[14px]"
             />
           </div>
 
           {syncError ? (
-            <div className="text-[14px] font-bold" style={{ color: 'var(--pf-warning)' }}>
+            <div className="text-[13px] font-medium" style={{ color: 'var(--pf-warning)' }}>
               {syncError}
             </div>
           ) : null}
           {syncSavedMsg ? (
-            <div className="text-[14px] font-bold" style={{ color: 'var(--pf-success)' }}>
+            <div className="text-[13px] font-medium" style={{ color: 'var(--pf-success)' }}>
               {syncSavedMsg}
             </div>
           ) : null}
@@ -827,10 +830,12 @@ export const SettingsView: React.FC<SettingsViewProps> = ({ controller }) => {
         </form>
       </PixelCard>
 
-      <PixelCard alt className="p-4 sm:p-5">
+      <PixelCard alt className="p-5">
         <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
-          <h3 className="text-[18px] font-bold leading-snug">О программе PixelFocus</h3>
-          <PixelBadge tone="secondary">v{APP_VERSION}</PixelBadge>
+          <h3 className="text-[16px] font-medium leading-snug">О программе PixelFocus</h3>
+          <span className="font-mono-meta text-[13px]" style={{ color: 'var(--pf-text-muted)' }}>
+            v{APP_VERSION}
+          </span>
         </div>
 
         {(() => {
@@ -843,15 +848,15 @@ export const SettingsView: React.FC<SettingsViewProps> = ({ controller }) => {
             updateState.status === 'available' || updateState.status === 'downloading';
           return (
             <div
-              className="mb-4 space-y-2.5 rounded-2xl border p-3.5"
+              className="mb-4 space-y-2.5 rounded-[10px] border p-3.5"
               style={{
-                borderColor: 'var(--pf-glass-border)',
-                backgroundColor: 'var(--pf-glass-inset-bg)',
+                borderColor: 'var(--pf-hairline)',
+                backgroundColor: 'var(--pf-bg)',
               }}
             >
               <div className="flex flex-wrap items-center justify-between gap-2">
                 <div className="min-w-0 space-y-0.5">
-                  <div className="text-[14px] font-bold">Обновления приложения</div>
+                  <div className="text-[14px] font-medium">Обновления приложения</div>
                   <div className="text-[13px]" style={{ color: 'var(--pf-text-muted)' }}>
                     {updateMeta.text}
                   </div>
@@ -894,10 +899,10 @@ export const SettingsView: React.FC<SettingsViewProps> = ({ controller }) => {
                   style={{ backgroundColor: 'var(--pf-glass-ring-track)' }}
                 >
                   <div
-                    className="h-full rounded-full transition-all duration-200"
+                    className="h-full rounded-full transition-[width] duration-200"
                     style={{
                       width: `${updateState.progressPercent ?? 0}%`,
-                      background: 'linear-gradient(90deg, var(--pf-ring-start), var(--pf-ring-end))',
+                      backgroundColor: 'var(--pf-accent)',
                     }}
                   />
                 </div>
@@ -909,11 +914,11 @@ export const SettingsView: React.FC<SettingsViewProps> = ({ controller }) => {
         <div className="space-y-4">
           {CHANGELOG.map((entry) => (
             <div key={entry.version} className="space-y-1.5">
-              <div className="text-[15px] font-bold leading-snug">
+              <div className="text-[14px] font-medium leading-snug">
                 Версия {entry.version} ({entry.date}) — {entry.title}
               </div>
               <ul
-                className="list-disc space-y-1 pl-5 text-[14px] leading-relaxed"
+                className="list-disc space-y-1 pl-5 text-[13px] leading-relaxed"
                 style={{ color: 'var(--pf-text-muted)' }}
               >
                 {entry.items.map((item) => (

@@ -7,21 +7,34 @@ interface ThemeProviderProps {
   children: React.ReactNode;
 }
 
-interface GlassCssExtra {
+interface UnslopCssExtra {
+  bgSidebar: string;
+  surfaceRaised: string;
+  textSecondary: string;
+  hairline: string;
+  hairlineStrong: string;
   accent2: string;
   accentRgb: string;
   btnPrimaryBg: string;
+  btnPrimaryHoverBg: string;
   btnPrimaryText: string;
   ringStart: string;
   ringEnd: string;
   sparkStroke: string;
+  chipActiveBg: string;
+  chipActiveBorder: string;
   chipActiveText: string;
+  ringTrack: string;
+  tickMajor: string;
+  tickMinor: string;
+  overlayBg: string;
+  panelShadow: string;
 }
 
-function getGlassThemeTokens(
+function getThemeTokens(
   themeId: ThemeId,
   colorScheme: ColorScheme,
-): ThemeTokens & GlassCssExtra {
+): ThemeTokens & UnslopCssExtra {
   const isLight = colorScheme === 'light';
   const isForest = themeId === 'tropical-forest';
   const isAurora = themeId === 'midnight-aurora';
@@ -29,219 +42,297 @@ function getGlassThemeTokens(
   if (isLight) {
     if (isForest) {
       return {
-        bg: '#fefae0',
-        bgAlt: 'rgba(255, 252, 235, 0.70)',
-        surface: 'rgba(255, 253, 242, 0.80)',
-        surfaceHover: 'rgba(255, 254, 247, 0.92)',
-        headerBg: 'rgba(254, 250, 224, 0.82)',
-        bevel: 'rgba(255, 255, 255, 0.94)',
-        border: 'rgba(40, 54, 24, 0.12)',
-        shadow: 'rgba(40, 54, 24, 0.10)',
-        text: '#283618',
-        textMuted: '#4d5d2b',
+        bgSidebar: '#f1ede4',
+        bg: '#f7f4ee',
+        bgAlt: '#f7f4ee',
+        surface: '#fdfbf7',
+        surfaceHover: '#f5f1e7',
+        surfaceRaised: '#eee9de',
+        headerBg: '#f1ede4',
+        bevel: 'rgba(31, 27, 22, 0.06)',
+        border: 'rgba(31, 27, 22, 0.09)',
+        hairline: 'rgba(31, 27, 22, 0.09)',
+        hairlineStrong: 'rgba(31, 27, 22, 0.16)',
+        shadow: 'rgba(31, 27, 22, 0.06)',
+        panelShadow: '0 1px 2px rgba(31, 27, 22, 0.05)',
+        text: '#1f1b16',
+        textSecondary: '#5a5247',
+        textMuted: '#766e62',
         accent: '#bc6c25',
-        accentHover: '#9e571b',
-        accentText: '#fefae0',
-        secondary: 'rgba(96, 108, 56, 0.14)',
-        secondaryText: '#283618',
-        success: '#4e6b2b',
-        warning: '#b45309',
-        danger: '#a63a24',
-        heatmap0: 'rgba(40, 54, 24, 0.08)',
-        heatmap1: 'rgba(221, 161, 94, 0.35)',
-        heatmap2: 'rgba(188, 108, 37, 0.52)',
-        heatmap3: 'rgba(96, 108, 56, 0.72)',
-        heatmap4: '#bc6c25',
-        accent2: '#606c38',
+        accentHover: '#9f581c',
+        accentText: '#fdfbf7',
+        secondary: '#eee9de',
+        secondaryText: '#1f1b16',
+        success: '#3d6b2e',
+        warning: '#a85d17',
+        danger: '#b53c28',
+        heatmap0: 'rgba(31, 27, 22, 0.05)',
+        heatmap1: 'rgba(188, 108, 37, 0.22)',
+        heatmap2: 'rgba(188, 108, 37, 0.44)',
+        heatmap3: 'rgba(188, 108, 37, 0.70)',
+        heatmap4: 'rgba(188, 108, 37, 0.96)',
+        accent2: '#3d6b2e',
         accentRgb: '188, 108, 37',
-        btnPrimaryBg: 'linear-gradient(135deg, #dda15e 0%, #bc6c25 100%)',
-        btnPrimaryText: '#fefae0',
+        btnPrimaryBg: '#bc6c25',
+        btnPrimaryHoverBg: '#9f581c',
+        btnPrimaryText: '#fdfbf7',
         ringStart: '#bc6c25',
-        ringEnd: '#606c38',
+        ringEnd: '#bc6c25',
         sparkStroke: '#bc6c25',
+        chipActiveBg: 'rgba(188, 108, 37, 0.12)',
+        chipActiveBorder: 'rgba(188, 108, 37, 0.40)',
         chipActiveText: '#7c4312',
+        ringTrack: 'rgba(31, 27, 22, 0.08)',
+        tickMajor: 'rgba(31, 27, 22, 0.28)',
+        tickMinor: 'rgba(31, 27, 22, 0.10)',
+        overlayBg: 'rgba(20, 17, 14, 0.54)',
       };
     }
 
     if (isAurora) {
       return {
-        bg: '#eef5ff',
-        bgAlt: 'rgba(248, 251, 255, 0.70)',
-        surface: 'rgba(248, 251, 255, 0.78)',
-        surfaceHover: 'rgba(255, 255, 255, 0.92)',
-        headerBg: 'rgba(240, 246, 255, 0.82)',
-        bevel: 'rgba(255, 255, 255, 0.96)',
-        border: 'rgba(30, 41, 82, 0.11)',
-        shadow: 'rgba(30, 41, 82, 0.09)',
-        text: '#0f172a',
-        textMuted: '#3b4a73',
+        bgSidebar: '#eff1f7',
+        bg: '#f5f6fa',
+        bgAlt: '#f5f6fa',
+        surface: '#ffffff',
+        surfaceHover: '#f5f6fa',
+        surfaceRaised: '#ebedf5',
+        headerBg: '#eff1f7',
+        bevel: 'rgba(19, 22, 36, 0.06)',
+        border: 'rgba(19, 22, 36, 0.09)',
+        hairline: 'rgba(19, 22, 36, 0.09)',
+        hairlineStrong: 'rgba(19, 22, 36, 0.16)',
+        shadow: 'rgba(19, 22, 36, 0.06)',
+        panelShadow: '0 1px 2px rgba(19, 22, 36, 0.05)',
+        text: '#131624',
+        textSecondary: '#4a5068',
+        textMuted: '#6b728a',
         accent: '#7c3aed',
         accentHover: '#6d28d9',
-        accentText: '#f8fbff',
-        secondary: 'rgba(13, 148, 136, 0.12)',
-        secondaryText: '#0f172a',
-        success: '#0d9488',
+        accentText: '#ffffff',
+        secondary: '#ebedf5',
+        secondaryText: '#131624',
+        success: '#0f766e',
         warning: '#b45309',
         danger: '#dc2626',
-        heatmap0: 'rgba(15, 23, 42, 0.07)',
+        heatmap0: 'rgba(19, 22, 36, 0.05)',
         heatmap1: 'rgba(124, 58, 237, 0.22)',
         heatmap2: 'rgba(124, 58, 237, 0.44)',
-        heatmap3: 'rgba(13, 148, 136, 0.68)',
-        heatmap4: '#7c3aed',
-        accent2: '#0d9488',
+        heatmap3: 'rgba(124, 58, 237, 0.70)',
+        heatmap4: 'rgba(124, 58, 237, 0.96)',
+        accent2: '#0f766e',
         accentRgb: '124, 58, 237',
-        btnPrimaryBg: 'linear-gradient(135deg, #7c3aed 0%, #0d9488 100%)',
-        btnPrimaryText: '#f8fbff',
+        btnPrimaryBg: '#7c3aed',
+        btnPrimaryHoverBg: '#6d28d9',
+        btnPrimaryText: '#ffffff',
         ringStart: '#7c3aed',
-        ringEnd: '#0d9488',
+        ringEnd: '#7c3aed',
         sparkStroke: '#7c3aed',
+        chipActiveBg: 'rgba(124, 58, 237, 0.11)',
+        chipActiveBorder: 'rgba(124, 58, 237, 0.38)',
         chipActiveText: '#5b21b6',
+        ringTrack: 'rgba(19, 22, 36, 0.08)',
+        tickMajor: 'rgba(19, 22, 36, 0.28)',
+        tickMinor: 'rgba(19, 22, 36, 0.10)',
+        overlayBg: 'rgba(13, 16, 26, 0.56)',
       };
     }
 
-    // Зимняя (new-year) Light: Punch Red #e63946 + Cerulean #457b9d + Frosted Blue #a8dadc
+    // Зимняя (new-year) Light: cool slate-graphite + Punch Red #e63946
     return {
-      bg: '#f1faee',
-      bgAlt: 'rgba(241, 250, 238, 0.72)',
-      surface: 'rgba(249, 253, 248, 0.78)',
-      surfaceHover: 'rgba(255, 255, 255, 0.92)',
-      headerBg: 'rgba(168, 218, 220, 0.46)',
-      bevel: 'rgba(255, 255, 255, 0.94)',
-      border: 'rgba(29, 53, 87, 0.12)',
-      shadow: 'rgba(29, 53, 87, 0.09)',
-      text: '#1d3557',
-      textMuted: '#3b5c80',
+      bgSidebar: '#f1f3f6',
+      bg: '#f7f8fa',
+      bgAlt: '#f7f8fa',
+      surface: '#ffffff',
+      surfaceHover: '#f4f6f9',
+      surfaceRaised: '#eef1f5',
+      headerBg: '#f1f3f6',
+      bevel: 'rgba(20, 25, 35, 0.06)',
+      border: 'rgba(20, 25, 35, 0.09)',
+      hairline: 'rgba(20, 25, 35, 0.09)',
+      hairlineStrong: 'rgba(20, 25, 35, 0.16)',
+      shadow: 'rgba(20, 25, 35, 0.06)',
+      panelShadow: '0 1px 2px rgba(20, 25, 35, 0.05)',
+      text: '#141923',
+      textSecondary: '#4a5568',
+      textMuted: '#6b7688',
       accent: '#e63946',
       accentHover: '#c82836',
-      accentText: '#f1faee',
-      secondary: 'rgba(69, 123, 157, 0.14)',
-      secondaryText: '#1d3557',
-      success: '#2a7f62',
-      warning: '#c97a16',
-      danger: '#e63946',
-      heatmap0: 'rgba(29, 53, 87, 0.08)',
-      heatmap1: 'rgba(168, 218, 220, 0.65)',
-      heatmap2: 'rgba(69, 123, 157, 0.55)',
-      heatmap3: 'rgba(69, 123, 157, 0.85)',
-      heatmap4: '#e63946',
+      accentText: '#ffffff',
+      secondary: '#eef1f5',
+      secondaryText: '#141923',
+      success: '#15803d',
+      warning: '#b45309',
+      danger: '#dc2626',
+      heatmap0: 'rgba(20, 25, 35, 0.05)',
+      heatmap1: 'rgba(230, 57, 70, 0.22)',
+      heatmap2: 'rgba(230, 57, 70, 0.44)',
+      heatmap3: 'rgba(230, 57, 70, 0.70)',
+      heatmap4: 'rgba(230, 57, 70, 0.96)',
       accent2: '#457b9d',
       accentRgb: '230, 57, 70',
-      btnPrimaryBg: 'linear-gradient(135deg, #e63946 0%, #c82836 100%)',
-      btnPrimaryText: '#f1faee',
+      btnPrimaryBg: '#e63946',
+      btnPrimaryHoverBg: '#c82836',
+      btnPrimaryText: '#ffffff',
       ringStart: '#e63946',
-      ringEnd: '#457b9d',
+      ringEnd: '#e63946',
       sparkStroke: '#e63946',
+      chipActiveBg: 'rgba(230, 57, 70, 0.10)',
+      chipActiveBorder: 'rgba(230, 57, 70, 0.38)',
       chipActiveText: '#9e1c27',
+      ringTrack: 'rgba(20, 25, 35, 0.08)',
+      tickMajor: 'rgba(20, 25, 35, 0.28)',
+      tickMinor: 'rgba(20, 25, 35, 0.10)',
+      overlayBg: 'rgba(15, 20, 30, 0.56)',
     };
   }
 
   if (isForest) {
-    // Лесная Dark: Sunlit Clay #dda15e + Copperwood #bc6c25 + Olive Leaf #606c38
+    // Лесная Dark: warm stone-paper + Sunlit Clay #dda15e
     return {
-      bg: '#1e2912',
-      bgAlt: 'rgba(40, 54, 24, 0.56)',
-      surface: 'rgba(49, 66, 30, 0.58)',
-      surfaceHover: 'rgba(61, 82, 38, 0.74)',
-      headerBg: 'rgba(30, 41, 18, 0.78)',
-      bevel: 'rgba(254, 250, 224, 0.14)',
-      border: 'rgba(221, 161, 94, 0.18)',
-      shadow: 'rgba(12, 18, 7, 0.50)',
-      text: '#fefae0',
-      textMuted: '#e2b980',
+      bgSidebar: '#10100e',
+      bg: '#151412',
+      bgAlt: '#151412',
+      surface: '#1c1b18',
+      surfaceHover: '#22201c',
+      surfaceRaised: '#252420',
+      headerBg: '#10100e',
+      bevel: 'rgba(239, 234, 224, 0.06)',
+      border: 'rgba(239, 234, 224, 0.08)',
+      hairline: 'rgba(239, 234, 224, 0.08)',
+      hairlineStrong: 'rgba(239, 234, 224, 0.15)',
+      shadow: 'rgba(0, 0, 0, 0.32)',
+      panelShadow: 'none',
+      text: '#efeae0',
+      textSecondary: '#aba497',
+      textMuted: '#857f73',
       accent: '#dda15e',
-      accentHover: '#bc6c25',
-      accentText: '#283618',
-      secondary: 'rgba(96, 108, 56, 0.28)',
-      secondaryText: '#fefae0',
-      success: '#8ab152',
+      accentHover: '#c98d4a',
+      accentText: '#1c1710',
+      secondary: '#252420',
+      secondaryText: '#efeae0',
+      success: '#6ea862',
       warning: '#dda15e',
-      danger: '#d95d39',
-      heatmap0: 'rgba(254, 250, 224, 0.08)',
-      heatmap1: 'rgba(96, 108, 56, 0.45)',
-      heatmap2: 'rgba(188, 108, 37, 0.65)',
-      heatmap3: 'rgba(221, 161, 94, 0.85)',
-      heatmap4: '#fefae0',
-      accent2: '#606c38',
+      danger: '#d96348',
+      heatmap0: 'rgba(239, 234, 224, 0.05)',
+      heatmap1: 'rgba(221, 161, 94, 0.22)',
+      heatmap2: 'rgba(221, 161, 94, 0.44)',
+      heatmap3: 'rgba(221, 161, 94, 0.70)',
+      heatmap4: 'rgba(221, 161, 94, 0.96)',
+      accent2: '#6ea862',
       accentRgb: '221, 161, 94',
-      btnPrimaryBg: 'linear-gradient(135deg, #dda15e 0%, #bc6c25 100%)',
-      btnPrimaryText: '#283618',
+      btnPrimaryBg: '#dda15e',
+      btnPrimaryHoverBg: '#c98d4a',
+      btnPrimaryText: '#1c1710',
       ringStart: '#dda15e',
-      ringEnd: '#606c38',
+      ringEnd: '#dda15e',
       sparkStroke: '#dda15e',
-      chipActiveText: '#fefae0',
+      chipActiveBg: 'rgba(221, 161, 94, 0.15)',
+      chipActiveBorder: 'rgba(221, 161, 94, 0.42)',
+      chipActiveText: '#f5d7b0',
+      ringTrack: 'rgba(239, 234, 224, 0.09)',
+      tickMajor: 'rgba(239, 234, 224, 0.28)',
+      tickMinor: 'rgba(239, 234, 224, 0.10)',
+      overlayBg: 'rgba(10, 10, 9, 0.74)',
     };
   }
 
   if (isAurora) {
-    // Северное сияние Dark: Aurora Lavender #a78bfa + Aurora Teal #2dd4bf
+    // Северное сияние Dark: deep quiet ink + Lavender #a78bfa
     return {
-      bg: '#090d1f',
-      bgAlt: 'rgba(14, 20, 48, 0.56)',
-      surface: 'rgba(17, 25, 58, 0.58)',
-      surfaceHover: 'rgba(28, 39, 86, 0.72)',
-      headerBg: 'rgba(10, 15, 36, 0.76)',
-      bevel: 'rgba(167, 139, 250, 0.18)',
-      border: 'rgba(167, 139, 250, 0.16)',
-      shadow: 'rgba(3, 5, 16, 0.52)',
-      text: '#e2f1ff',
-      textMuted: '#9db4d8',
+      bgSidebar: '#0a0c12',
+      bg: '#0f1118',
+      bgAlt: '#0f1118',
+      surface: '#151822',
+      surfaceHover: '#1a1e2b',
+      surfaceRaised: '#1e2230',
+      headerBg: '#0a0c12',
+      bevel: 'rgba(238, 240, 246, 0.06)',
+      border: 'rgba(238, 240, 246, 0.08)',
+      hairline: 'rgba(238, 240, 246, 0.08)',
+      hairlineStrong: 'rgba(238, 240, 246, 0.15)',
+      shadow: 'rgba(0, 0, 0, 0.36)',
+      panelShadow: 'none',
+      text: '#eef0f6',
+      textSecondary: '#9fa7ba',
+      textMuted: '#788196',
       accent: '#a78bfa',
-      accentHover: '#c4b5fd',
-      accentText: '#090d1f',
-      secondary: 'rgba(45, 212, 191, 0.16)',
-      secondaryText: '#e2f1ff',
-      success: '#2dd4bf',
-      warning: '#f59e0b',
-      danger: '#fb7185',
-      heatmap0: 'rgba(226, 241, 255, 0.07)',
-      heatmap1: 'rgba(167, 139, 250, 0.24)',
-      heatmap2: 'rgba(167, 139, 250, 0.48)',
-      heatmap3: 'rgba(45, 212, 191, 0.72)',
-      heatmap4: '#a78bfa',
-      accent2: '#2dd4bf',
+      accentHover: '#9575f7',
+      accentText: '#0f1118',
+      secondary: '#1e2230',
+      secondaryText: '#eef0f6',
+      success: '#2eb89c',
+      warning: '#e5a042',
+      danger: '#e8627a',
+      heatmap0: 'rgba(238, 240, 246, 0.05)',
+      heatmap1: 'rgba(167, 139, 250, 0.22)',
+      heatmap2: 'rgba(167, 139, 250, 0.44)',
+      heatmap3: 'rgba(167, 139, 250, 0.70)',
+      heatmap4: 'rgba(167, 139, 250, 0.96)',
+      accent2: '#2eb89c',
       accentRgb: '167, 139, 250',
-      btnPrimaryBg: 'linear-gradient(135deg, #a78bfa 0%, #2dd4bf 100%)',
-      btnPrimaryText: '#090d1f',
+      btnPrimaryBg: '#a78bfa',
+      btnPrimaryHoverBg: '#9575f7',
+      btnPrimaryText: '#0f1118',
       ringStart: '#a78bfa',
-      ringEnd: '#2dd4bf',
+      ringEnd: '#a78bfa',
       sparkStroke: '#a78bfa',
-      chipActiveText: '#e2f1ff',
+      chipActiveBg: 'rgba(167, 139, 250, 0.15)',
+      chipActiveBorder: 'rgba(167, 139, 250, 0.42)',
+      chipActiveText: '#ddd6fe',
+      ringTrack: 'rgba(238, 240, 246, 0.09)',
+      tickMajor: 'rgba(238, 240, 246, 0.28)',
+      tickMinor: 'rgba(238, 240, 246, 0.10)',
+      overlayBg: 'rgba(7, 9, 14, 0.76)',
     };
   }
 
-  // Зимняя (new-year) Dark: Punch Red #e63946 + Frosted Blue #a8dadc + Oxford Navy #1d3557
+  // Зимняя (new-year) Dark: cool slate-graphite + Punch Red #e63946
   return {
-    bg: '#162944',
-    bgAlt: 'rgba(29, 53, 87, 0.58)',
-    surface: 'rgba(34, 61, 99, 0.58)',
-    surfaceHover: 'rgba(43, 76, 122, 0.74)',
-    headerBg: 'rgba(22, 41, 68, 0.78)',
-    bevel: 'rgba(168, 218, 220, 0.16)',
-    border: 'rgba(168, 218, 220, 0.18)',
-    shadow: 'rgba(9, 18, 34, 0.50)',
-    text: '#f1faee',
-    textMuted: '#b5dce0',
+    bgSidebar: '#0e1014',
+    bg: '#13161b',
+    bgAlt: '#13161b',
+    surface: '#181c22',
+    surfaceHover: '#1e232b',
+    surfaceRaised: '#21262e',
+    headerBg: '#0e1014',
+    bevel: 'rgba(237, 240, 245, 0.06)',
+    border: 'rgba(237, 240, 245, 0.08)',
+    hairline: 'rgba(237, 240, 245, 0.08)',
+    hairlineStrong: 'rgba(237, 240, 245, 0.15)',
+    shadow: 'rgba(0, 0, 0, 0.34)',
+    panelShadow: 'none',
+    text: '#edf0f5',
+    textSecondary: '#a3acb9',
+    textMuted: '#7d8796',
     accent: '#e63946',
-    accentHover: '#f04b57',
-    accentText: '#f1faee',
-    secondary: 'rgba(168, 218, 220, 0.16)',
-    secondaryText: '#f1faee',
-    success: '#52b788',
-    warning: '#f4a261',
+    accentHover: '#d12c39',
+    accentText: '#ffffff',
+    secondary: '#21262e',
+    secondaryText: '#edf0f5',
+    success: '#3eb47f',
+    warning: '#e59b49',
     danger: '#e63946',
-    heatmap0: 'rgba(241, 250, 238, 0.08)',
-    heatmap1: 'rgba(69, 123, 157, 0.40)',
-    heatmap2: 'rgba(168, 218, 220, 0.55)',
-    heatmap3: 'rgba(230, 57, 70, 0.72)',
-    heatmap4: '#e63946',
-    accent2: '#a8dadc',
+    heatmap0: 'rgba(237, 240, 245, 0.05)',
+    heatmap1: 'rgba(230, 57, 70, 0.22)',
+    heatmap2: 'rgba(230, 57, 70, 0.44)',
+    heatmap3: 'rgba(230, 57, 70, 0.70)',
+    heatmap4: 'rgba(230, 57, 70, 0.96)',
+    accent2: '#7ca8c4',
     accentRgb: '230, 57, 70',
-    btnPrimaryBg: 'linear-gradient(135deg, #e63946 0%, #c82836 100%)',
-    btnPrimaryText: '#f1faee',
+    btnPrimaryBg: '#e63946',
+    btnPrimaryHoverBg: '#d12c39',
+    btnPrimaryText: '#ffffff',
     ringStart: '#e63946',
-    ringEnd: '#a8dadc',
+    ringEnd: '#e63946',
     sparkStroke: '#e63946',
-    chipActiveText: '#f1faee',
+    chipActiveBg: 'rgba(230, 57, 70, 0.15)',
+    chipActiveBorder: 'rgba(230, 57, 70, 0.42)',
+    chipActiveText: '#fda4af',
+    ringTrack: 'rgba(237, 240, 245, 0.09)',
+    tickMajor: 'rgba(237, 240, 245, 0.28)',
+    tickMinor: 'rgba(237, 240, 245, 0.10)',
+    overlayBg: 'rgba(9, 11, 15, 0.74)',
   };
 }
 
@@ -251,27 +342,33 @@ export const ThemeProvider: React.FC<ThemeProviderProps> = ({
   children,
 }) => {
   useEffect(() => {
-    const tokens = getGlassThemeTokens(themeId, colorScheme);
+    const tokens = getThemeTokens(themeId, colorScheme);
     const root = document.documentElement;
+    root.style.setProperty('--pf-bg-sidebar', tokens.bgSidebar);
     root.style.setProperty('--pf-bg', tokens.bg);
     root.style.setProperty('--pf-bg-alt', tokens.bgAlt);
     root.style.setProperty('--pf-surface', tokens.surface);
     root.style.setProperty('--pf-surface-hover', tokens.surfaceHover);
+    root.style.setProperty('--pf-surface-raised', tokens.surfaceRaised);
     root.style.setProperty('--pf-header-bg', tokens.headerBg);
     root.style.setProperty('--pf-bevel', tokens.bevel);
     root.style.setProperty('--pf-border', tokens.border);
+    root.style.setProperty('--pf-hairline', tokens.hairline);
+    root.style.setProperty('--pf-hairline-strong', tokens.hairlineStrong);
     root.style.setProperty('--pf-shadow', tokens.shadow);
     root.style.setProperty('--pf-text', tokens.text);
+    root.style.setProperty('--pf-text-secondary', tokens.textSecondary);
     root.style.setProperty('--pf-text-muted', tokens.textMuted);
     root.style.setProperty('--pf-accent', tokens.accent);
     root.style.setProperty('--pf-accent-hover', tokens.accentHover);
     root.style.setProperty('--pf-accent-text', tokens.accentText);
     root.style.setProperty('--pf-accent-2', tokens.accent2);
     root.style.setProperty('--pf-accent-rgb', tokens.accentRgb);
-    root.style.setProperty('--pf-accent-soft', `rgba(${tokens.accentRgb}, 0.14)`);
-    root.style.setProperty('--pf-accent-border', `rgba(${tokens.accentRgb}, 0.46)`);
-    root.style.setProperty('--pf-accent-glow', `rgba(${tokens.accentRgb}, 0.28)`);
+    root.style.setProperty('--pf-accent-soft', `rgba(${tokens.accentRgb}, 0.12)`);
+    root.style.setProperty('--pf-accent-border', `rgba(${tokens.accentRgb}, 0.36)`);
+    root.style.setProperty('--pf-accent-glow', 'none');
     root.style.setProperty('--pf-btn-primary-bg', tokens.btnPrimaryBg);
+    root.style.setProperty('--pf-btn-primary-hover-bg', tokens.btnPrimaryHoverBg);
     root.style.setProperty('--pf-btn-primary-text', tokens.btnPrimaryText);
     root.style.setProperty('--pf-secondary', tokens.secondary);
     root.style.setProperty('--pf-secondary-text', tokens.secondaryText);
@@ -286,15 +383,28 @@ export const ThemeProvider: React.FC<ThemeProviderProps> = ({
     root.style.setProperty('--pf-ring-start', tokens.ringStart);
     root.style.setProperty('--pf-ring-end', tokens.ringEnd);
     root.style.setProperty('--pf-spark-stroke', tokens.sparkStroke);
-    root.style.setProperty(
-      '--pf-glass-chip-active-bg',
-      `rgba(${tokens.accentRgb}, ${colorScheme === 'light' ? '0.14' : '0.22'})`,
-    );
-    root.style.setProperty(
-      '--pf-glass-chip-active-border',
-      `rgba(${tokens.accentRgb}, ${colorScheme === 'light' ? '0.46' : '0.56'})`,
-    );
+    root.style.setProperty('--pf-glass-panel-bg', tokens.surface);
+    root.style.setProperty('--pf-glass-panel-active-bg', tokens.surface);
+    root.style.setProperty('--pf-glass-border', tokens.hairline);
+    root.style.setProperty('--pf-glass-border-hover', tokens.hairlineStrong);
+    root.style.setProperty('--pf-glass-shadow', tokens.panelShadow);
+    root.style.setProperty('--pf-glass-inset-bg', tokens.surfaceRaised);
+    root.style.setProperty('--pf-glass-inset-hover', tokens.surfaceHover);
+    root.style.setProperty('--pf-glass-rail-bg', tokens.bgSidebar);
+    root.style.setProperty('--pf-glass-input-bg', tokens.surfaceRaised);
+    root.style.setProperty('--pf-glass-modal-bg', tokens.surface);
+    root.style.setProperty('--pf-glass-ring-inner', tokens.bg);
+    root.style.setProperty('--pf-glass-ring-track', tokens.ringTrack);
+    root.style.setProperty('--pf-glass-tick-major', tokens.tickMajor);
+    root.style.setProperty('--pf-glass-tick-minor', tokens.tickMinor);
+    root.style.setProperty('--pf-glass-chip-active-bg', tokens.chipActiveBg);
+    root.style.setProperty('--pf-glass-chip-active-border', tokens.chipActiveBorder);
     root.style.setProperty('--pf-glass-chip-active-text', tokens.chipActiveText);
+    root.style.setProperty('--pf-glass-overlay-bg', tokens.overlayBg);
+    root.style.setProperty(
+      '--pf-mono-font',
+      "'Cascadia Mono', 'JetBrains Mono', 'Consolas', ui-monospace, monospace",
+    );
     root.style.colorScheme = colorScheme;
 
     root.dataset.theme = themeId;

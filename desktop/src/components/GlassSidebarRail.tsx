@@ -1,6 +1,6 @@
 import React from 'react';
 import { ColorScheme } from '@pixel-focus/shared';
-import { FocusRingLogo, SunMoonIcon } from './Icons';
+import { SoundIcon, SunMoonIcon } from './Icons';
 
 export type MainTab = 'focus' | 'stats' | 'modes' | 'settings';
 
@@ -17,26 +17,25 @@ interface GlassSidebarRailProps {
 const RAIL_TABS: ReadonlyArray<{
   id: MainTab;
   label: string;
-  shortLabel: string;
 }> = [
-  { id: 'focus', label: 'Фокус', shortLabel: 'Фокус' },
-  { id: 'stats', label: 'Статистика', shortLabel: 'Статы' },
-  { id: 'modes', label: 'Режимы', shortLabel: 'Режимы' },
-  { id: 'settings', label: 'Настройки', shortLabel: 'Опции' },
+  { id: 'focus', label: 'Фокус' },
+  { id: 'stats', label: 'Статистика' },
+  { id: 'modes', label: 'Режимы' },
+  { id: 'settings', label: 'Настройки' },
 ];
 
 function renderRailIcon(tab: MainTab): React.ReactNode {
   switch (tab) {
     case 'focus':
       return (
-        <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
           <circle cx="12" cy="12" r="9" />
           <polyline points="12 7 12 12 15.5 14" />
         </svg>
       );
     case 'stats':
       return (
-        <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
           <path d="M4 20V14" />
           <path d="M10 20V6" />
           <path d="M16 20V11" />
@@ -45,16 +44,16 @@ function renderRailIcon(tab: MainTab): React.ReactNode {
       );
     case 'modes':
       return (
-        <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
-          <rect x="3" y="3" width="8" height="8" rx="2" />
-          <rect x="13" y="3" width="8" height="8" rx="2" />
-          <rect x="3" y="13" width="8" height="8" rx="2" />
-          <rect x="13" y="13" width="8" height="8" rx="2" />
+        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+          <rect x="3" y="3" width="8" height="8" rx="1.5" />
+          <rect x="13" y="3" width="8" height="8" rx="1.5" />
+          <rect x="3" y="13" width="8" height="8" rx="1.5" />
+          <rect x="13" y="13" width="8" height="8" rx="1.5" />
         </svg>
       );
     case 'settings':
       return (
-        <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
           <path d="M12.22 2h-.44a2 2 0 0 0-2 2v.18a2 2 0 0 1-1 1.73l-.43.25a2 2 0 0 1-2 0l-.15-.08a2 2 0 0 0-2.73.73l-.22.38a2 2 0 0 0 .73 2.73l.15.1a2 2 0 0 1 1 1.72v.51a2 2 0 0 1-1 1.74l-.15.09a2 2 0 0 0-.73 2.73l.22.38a2 2 0 0 0 2.73.73l.15-.08a2 2 0 0 1 2 0l.43.25a2 2 0 0 1 1 1.73V20a2 2 0 0 0 2 2h.44a2 2 0 0 0 2-2v-.18a2 2 0 0 1 1-1.73l.43-.25a2 2 0 0 1 2 0l.15.08a2 2 0 0 0 2.73-.73l.22-.39a2 2 0 0 0-.73-2.73l-.15-.08a2 2 0 0 1-1-1.74v-.5a2 2 0 0 1 1-1.74l.15-.09a2 2 0 0 0 .73-2.73l-.22-.38a2 2 0 0 0-2.73-.73l-.15.08a2 2 0 0 1-2 0l-.43-.25a2 2 0 0 1-1-1.73V4a2 2 0 0 0-2-2z" />
           <circle cx="12" cy="12" r="3" />
         </svg>
@@ -75,100 +74,93 @@ export const GlassSidebarRail: React.FC<GlassSidebarRailProps> = ({
 
   return (
     <aside
-      className="glass-rail sticky top-3 z-30 flex w-full shrink-0 flex-row items-center justify-between gap-2 rounded-2xl px-2.5 py-2 min-[720px]:top-4 min-[720px]:h-[calc(100vh-38px-2rem)] min-[720px]:w-[72px] min-[720px]:flex-col min-[720px]:rounded-[22px] min-[720px]:px-2 min-[720px]:py-3.5"
+      className="glass-rail flex w-full shrink-0 flex-row items-center justify-between gap-2 border-b px-3 py-2 min-[760px]:h-full min-[760px]:w-[212px] min-[760px]:flex-col min-[760px]:items-stretch min-[760px]:border-b-0 min-[760px]:border-r min-[760px]:px-3 min-[760px]:py-4"
       aria-label="Боковая панель навигации"
     >
-      <div className="hidden min-[720px]:flex flex-col items-center">
+      <div className="flex min-w-0 flex-1 flex-row items-center gap-1 min-[760px]:flex-col min-[760px]:items-stretch min-[760px]:gap-1">
         <div
-          className="flex h-10 w-10 items-center justify-center rounded-2xl border transition-all duration-300"
-          style={{
-            background: isFocusing
-              ? 'var(--pf-glass-chip-active-bg)'
-              : 'var(--pf-glass-inset-bg)',
-            borderColor: isFocusing ? 'var(--pf-glass-chip-active-border)' : 'var(--pf-glass-border)',
-            boxShadow: isFocusing ? '0 0 22px rgba(var(--pf-accent-rgb), 0.28)' : 'none',
-          }}
-          aria-hidden="true"
+          className="hidden px-2.5 pb-2 text-[12px] font-medium min-[760px]:flex min-[760px]:items-center min-[760px]:justify-between"
+          style={{ color: 'var(--pf-text-muted)' }}
         >
-          <FocusRingLogo size={22} isFocusing={isFocusing} />
+          <span>Разделы</span>
+          {isFocusing ? (
+            <span
+              className="inline-flex items-center gap-1.5 text-[11px]"
+              style={{ color: 'var(--pf-accent)' }}
+            >
+              <span
+                className="inline-block h-1.5 w-1.5 rounded-full animate-pulse"
+                style={{ backgroundColor: 'var(--pf-accent)' }}
+                aria-hidden="true"
+              />
+              <span>Фокус</span>
+            </span>
+          ) : null}
         </div>
+
+        <nav
+          aria-label="Разделы"
+          className="flex flex-1 flex-row items-center gap-1 min-[760px]:flex-initial min-[760px]:flex-col min-[760px]:items-stretch min-[760px]:gap-1"
+        >
+          {RAIL_TABS.map((tab) => {
+            const active = activeTab === tab.id;
+            return (
+              <button
+                key={tab.id}
+                type="button"
+                onClick={() => onSelectTab(tab.id)}
+                aria-label={tab.label}
+                aria-current={active ? 'page' : undefined}
+                className="relative flex h-9 flex-1 items-center justify-center gap-2.5 rounded-[8px] px-2.5 text-[14px] font-medium transition-[background-color,color] duration-150 min-[760px]:flex-none min-[760px]:justify-start"
+                style={{
+                  backgroundColor: active ? 'var(--pf-surface-raised)' : 'transparent',
+                  color: active ? 'var(--pf-text)' : 'var(--pf-text-muted)',
+                }}
+              >
+                {active ? (
+                  <span
+                    aria-hidden="true"
+                    className="hidden min-[760px]:block absolute left-0 top-2 bottom-2 w-[2px] rounded-r"
+                    style={{ backgroundColor: 'var(--pf-accent)' }}
+                  />
+                ) : null}
+                <span
+                  className="flex w-4 shrink-0 items-center justify-center"
+                  style={{ color: active ? 'var(--pf-accent)' : 'currentColor' }}
+                >
+                  {renderRailIcon(tab.id)}
+                </span>
+                <span className="hidden truncate min-[440px]:inline">{tab.label}</span>
+              </button>
+            );
+          })}
+        </nav>
       </div>
 
-      <nav
-        aria-label="Разделы"
-        className="flex flex-1 flex-row items-center justify-around gap-1 min-[720px]:w-full min-[720px]:flex-initial min-[720px]:flex-col min-[720px]:justify-center min-[720px]:gap-2"
+      <div
+        className="flex shrink-0 flex-row items-center gap-1 min-[760px]:flex-col min-[760px]:items-stretch min-[760px]:gap-1 min-[760px]:border-t min-[760px]:pt-3"
+        style={{ borderColor: 'var(--pf-hairline)' }}
       >
-        {RAIL_TABS.map((tab) => {
-          const active = activeTab === tab.id;
-          return (
-            <button
-              key={tab.id}
-              type="button"
-              onClick={() => onSelectTab(tab.id)}
-              aria-label={tab.label}
-              aria-current={active ? 'page' : undefined}
-              title={tab.label}
-              className="pf-rail-item relative flex h-10 flex-1 items-center justify-center gap-1.5 rounded-xl border px-2 transition-all duration-150 min-[720px]:h-11 min-[720px]:w-11 min-[720px]:flex-none min-[720px]:rounded-2xl min-[720px]:px-0"
-              style={{
-                background: active ? 'var(--pf-glass-chip-active-bg)' : 'transparent',
-                borderColor: active ? 'var(--pf-glass-chip-active-border)' : 'transparent',
-                color: active ? 'var(--pf-glass-chip-active-text)' : 'var(--pf-text-muted)',
-                boxShadow: active ? '0 0 18px rgba(var(--pf-accent-rgb), 0.16)' : 'none',
-              }}
-            >
-              {active ? (
-                <span
-                  aria-hidden="true"
-                  className="hidden min-[720px]:block absolute -left-2 top-1/2 h-5 w-1 -translate-y-1/2 rounded-r-full"
-                  style={{
-                    background: 'linear-gradient(180deg, var(--pf-ring-start) 0%, var(--pf-ring-end) 100%)',
-                    boxShadow: '0 0 10px rgba(var(--pf-accent-rgb), 0.6)',
-                  }}
-                />
-              ) : null}
-              {renderRailIcon(tab.id)}
-              <span
-                aria-hidden="true"
-                className="hidden text-[12px] font-semibold min-[430px]:inline min-[720px]:hidden"
-              >
-                {tab.shortLabel}
-              </span>
-              <span aria-hidden="true" className="pf-rail-tooltip hidden min-[720px]:block">
-                {tab.label}
-              </span>
-            </button>
-          );
-        })}
-      </nav>
-
-      <div className="flex shrink-0 flex-row items-center gap-1 min-[720px]:flex-col min-[720px]:gap-2">
         {onToggleSound ? (
           <button
             type="button"
             onClick={onToggleSound}
             aria-label={isSoundActive ? 'Выключить звук фокуса' : 'Включить звук фокуса'}
             title={isSoundActive ? 'Выключить звук фокуса' : 'Включить звук фокуса'}
-            className="pf-rail-item flex h-10 w-10 items-center justify-center rounded-xl border transition-all duration-150 min-[720px]:h-10 min-[720px]:w-10 min-[720px]:rounded-2xl"
+            className="flex h-9 w-9 items-center justify-center gap-2.5 rounded-[8px] px-2.5 text-[13px] font-medium transition-[background-color,color] duration-150 hover:bg-[var(--pf-surface-raised)] min-[760px]:w-full min-[760px]:justify-start"
             style={{
-              background: isSoundActive ? 'var(--pf-glass-chip-active-bg)' : 'var(--pf-glass-inset-bg)',
-              borderColor: isSoundActive ? 'var(--pf-glass-chip-active-border)' : 'var(--pf-glass-border)',
-              color: isSoundActive ? 'var(--pf-glass-chip-active-text)' : 'var(--pf-text-muted)',
+              backgroundColor: isSoundActive ? 'var(--pf-surface-raised)' : 'transparent',
+              color: isSoundActive ? 'var(--pf-text)' : 'var(--pf-text-muted)',
             }}
           >
-            {isSoundActive ? (
-              <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
-                <polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5" />
-                <path d="M15.54 8.46a5 5 0 0 1 0 7.07" />
-              </svg>
-            ) : (
-              <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
-                <polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5" />
-                <line x1="23" y1="9" x2="17" y2="15" />
-                <line x1="17" y1="9" x2="23" y2="15" />
-              </svg>
-            )}
-            <span aria-hidden="true" className="pf-rail-tooltip hidden min-[720px]:block">
-              {isSoundActive ? 'Звук фокуса: вкл' : 'Звук фокуса: выкл'}
+            <span
+              className="flex w-4 shrink-0 items-center justify-center"
+              style={{ color: isSoundActive ? 'var(--pf-accent)' : 'currentColor' }}
+            >
+              <SoundIcon active={isSoundActive} size={16} />
+            </span>
+            <span className="hidden truncate min-[760px]:inline">
+              {isSoundActive ? 'Звук включён' : 'Звук выключен'}
             </span>
           </button>
         ) : null}
@@ -178,16 +170,14 @@ export const GlassSidebarRail: React.FC<GlassSidebarRailProps> = ({
           onClick={onToggleColorScheme}
           aria-label={isDark ? 'Включить светлую тему' : 'Включить тёмную тему'}
           title={isDark ? 'Включить светлую тему' : 'Включить тёмную тему'}
-          className="pf-rail-item flex h-10 w-10 items-center justify-center rounded-xl border transition-all duration-150 min-[720px]:h-10 min-[720px]:w-10 min-[720px]:rounded-2xl"
-          style={{
-            background: 'var(--pf-glass-inset-bg)',
-            borderColor: 'var(--pf-glass-border)',
-            color: 'var(--pf-text)',
-          }}
+          className="flex h-9 w-9 items-center justify-center gap-2.5 rounded-[8px] px-2.5 text-[13px] font-medium transition-[background-color,color] duration-150 hover:bg-[var(--pf-surface-raised)] min-[760px]:w-full min-[760px]:justify-start"
+          style={{ color: 'var(--pf-text-secondary)' }}
         >
-          <SunMoonIcon isDark={isDark} size={18} />
-          <span aria-hidden="true" className="pf-rail-tooltip hidden min-[720px]:block">
-            {isDark ? 'Светлая тема' : 'Тёмная тема'}
+          <span className="flex w-4 shrink-0 items-center justify-center">
+            <SunMoonIcon isDark={isDark} size={16} />
+          </span>
+          <span className="hidden truncate min-[760px]:inline">
+            {isDark ? 'Тёмная тема' : 'Светлая тема'}
           </span>
         </button>
       </div>
