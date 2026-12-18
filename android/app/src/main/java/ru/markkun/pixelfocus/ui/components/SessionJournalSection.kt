@@ -3,19 +3,21 @@ package ru.markkun.pixelfocus.ui.components
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.text.font.FontStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -48,10 +50,16 @@ fun SessionJournalSection(
                 text = "История сессий",
                 color = g.text,
                 fontFamily = GlassFontFamily,
-                fontWeight = FontWeight.Bold,
-                fontSize = 18.sp,
+                fontWeight = FontWeight.SemiBold,
+                fontSize = 16.sp,
             )
-            GlassBadge(text = "Записей: ${recentSessions.size}", tone = GlassBadgeTone.NEUTRAL)
+            Text(
+                text = "Записей: ${recentSessions.size}",
+                color = g.textMuted,
+                fontFamily = GlassFontFamily,
+                fontWeight = FontWeight.Medium,
+                fontSize = 12.sp,
+            )
         }
 
         Spacer(Modifier.height(10.dp))
@@ -79,17 +87,23 @@ fun SessionJournalRow(
     modifier: Modifier = Modifier,
 ) {
     val g = LocalGlassColors.current
-    val shape = RoundedCornerShape(14.dp)
+    val shape = RoundedCornerShape(10.dp)
     val formattedTime = runCatching {
         Instant.parse(item.endedAt).atZone(ZoneId.systemDefault()).format(JOURNAL_DATE_FMT)
     }.getOrDefault("")
+    val statusDotColor = if (item.isClean) g.success else g.warning
+    val statusLabel = if (item.isClean) "Чисто" else "Срыв"
+    val protoLabel = item.protocol?.takeIf { it.isNotBlank() }?.let {
+        StudyCycles.formatProtocolShortLabel(it)
+    }
+
     Column(
         modifier = modifier
             .fillMaxWidth()
             .clip(shape)
-            .background(g.insetBg, shape)
-            .border(1.dp, g.borderBottom, shape)
-            .padding(horizontal = 12.dp, vertical = 9.dp),
+            .background(g.surfaceRaised, shape)
+            .border(1.dp, g.hairline, shape)
+            .padding(horizontal = 12.dp, vertical = 10.dp),
         verticalArrangement = Arrangement.spacedBy(4.dp),
     ) {
         Row(
@@ -98,37 +112,43 @@ fun SessionJournalRow(
             verticalAlignment = Alignment.CenterVertically,
         ) {
             Row(
-                modifier = Modifier.weight(1f),
+                modifier = Modifier.weight(1f).padding(end = 8.dp),
                 horizontalArrangement = Arrangement.spacedBy(6.dp),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
-                FocusIcon(id = item.modeIcon, sizeDp = 16.dp)
+                FocusIcon(id = item.modeIcon, sizeDp = 15.dp, tint = g.textMuted)
                 Text(
                     text = item.modeName,
                     color = g.text,
                     fontFamily = GlassFontFamily,
-                    fontWeight = FontWeight.Bold,
+                    fontWeight = FontWeight.Medium,
                     fontSize = 14.sp,
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis,
                 )
-                GlassBadge(
-                    text = if (item.isClean) "Чисто" else "Срыв",
-                    tone = if (item.isClean) GlassBadgeTone.SUCCESS else GlassBadgeTone.WARNING,
+                Box(
+                    modifier = Modifier
+                        .size(6.dp)
+                        .clip(CircleShape)
+                        .background(statusDotColor),
                 )
-                if (!item.protocol.isNullOrBlank()) {
-                    GlassBadge(
-                        text = StudyCycles.formatProtocolShortLabel(item.protocol),
-                        tone = GlassBadgeTone.SECONDARY,
-                    )
-                }
+                Text(
+                    text = if (protoLabel != null) "$statusLabel · $protoLabel" else statusLabel,
+                    color = statusDotColor,
+                    fontFamily = GlassFontFamily,
+                    fontWeight = FontWeight.Medium,
+                    fontSize = 11.sp,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                )
             }
             Text(
                 text = "${Formatters.formatShortDurationRu(item.elapsedSec)}${if (formattedTime.isNotEmpty()) " · $formattedTime" else ""}",
                 color = g.textMuted,
                 fontFamily = GlassFontFamily,
-                fontWeight = FontWeight.SemiBold,
+                fontWeight = FontWeight.Medium,
                 fontSize = 11.sp,
+                maxLines = 1,
             )
         }
         if (item.focusQuality != null || !item.cycleGoal.isNullOrBlank()) {
@@ -138,7 +158,7 @@ fun SessionJournalRow(
             }.joinToString(" · ")
             Text(
                 text = details,
-                color = g.textMuted,
+                color = g.textSecondary,
                 fontFamily = GlassFontFamily,
                 fontSize = 12.sp,
             )
@@ -146,9 +166,8 @@ fun SessionJournalRow(
         if (!item.note.isNullOrBlank()) {
             Text(
                 text = "«${item.note}»",
-                color = g.textMuted,
+                color = g.textSecondary,
                 fontFamily = GlassFontFamily,
-                fontStyle = FontStyle.Italic,
                 fontSize = 12.sp,
             )
         }

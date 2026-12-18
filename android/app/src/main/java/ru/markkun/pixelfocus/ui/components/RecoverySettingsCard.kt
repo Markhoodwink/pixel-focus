@@ -22,6 +22,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import ru.markkun.pixelfocus.data.MAX_BREAK_IDEA_LENGTH
@@ -43,7 +44,7 @@ fun RecoverySettingsCard(
     val g = LocalGlassColors.current
     var newIdeaDraft by remember { mutableStateOf("") }
     var ideaError by remember { mutableStateOf<String?>(null) }
-    val rowShape = remember { RoundedCornerShape(14.dp) }
+    val rowShape = remember { RoundedCornerShape(10.dp) }
 
     GlassCard(modifier = modifier.fillMaxWidth()) {
         Row(
@@ -55,13 +56,18 @@ fun RecoverySettingsCard(
                 text = "Восстановление и порог усталости",
                 color = g.text,
                 fontFamily = GlassFontFamily,
-                fontWeight = FontWeight.Bold,
-                fontSize = 17.sp,
+                fontWeight = FontWeight.SemiBold,
+                fontSize = 16.sp,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
                 modifier = Modifier.weight(1f).padding(end = 8.dp),
             )
-            GlassBadge(
+            Text(
                 text = StudyInsights.formatHmRu(dailyFatigueMinutes),
-                tone = GlassBadgeTone.SECONDARY,
+                color = g.textSecondary,
+                fontFamily = GlassFontFamily,
+                fontWeight = FontWeight.Medium,
+                fontSize = 13.sp,
             )
         }
 
@@ -73,7 +79,7 @@ fun RecoverySettingsCard(
             fontSize = 13.sp,
         )
 
-        Spacer(Modifier.height(10.dp))
+        Spacer(Modifier.height(12.dp))
         Row(
             modifier = Modifier.fillMaxWidth(),
             horizontalArrangement = Arrangement.SpaceBetween,
@@ -83,15 +89,15 @@ fun RecoverySettingsCard(
                 text = "Порог усталости за день",
                 color = g.text,
                 fontFamily = GlassFontFamily,
-                fontWeight = FontWeight.Bold,
-                fontSize = 15.sp,
+                fontWeight = FontWeight.Medium,
+                fontSize = 14.sp,
             )
             Text(
                 text = "$dailyFatigueMinutes мин",
                 color = g.accent,
                 fontFamily = GlassFontFamily,
-                fontWeight = FontWeight.Bold,
-                fontSize = 14.sp,
+                fontWeight = FontWeight.Medium,
+                fontSize = 13.sp,
             )
         }
 
@@ -120,12 +126,12 @@ fun RecoverySettingsCard(
                     modifier = Modifier.weight(1f),
                     minHeight = 36.dp,
                 ) {
-                    Text(label, fontFamily = GlassFontFamily, fontWeight = FontWeight.Bold, fontSize = 12.sp)
+                    Text(label, fontFamily = GlassFontFamily, fontWeight = FontWeight.Medium, fontSize = 12.sp)
                 }
             }
         }
 
-        Spacer(Modifier.height(14.dp))
+        Spacer(Modifier.height(16.dp))
         Row(
             modifier = Modifier.fillMaxWidth(),
             horizontalArrangement = Arrangement.SpaceBetween,
@@ -135,27 +141,27 @@ fun RecoverySettingsCard(
                 text = "Свои идеи для перерыва",
                 color = g.text,
                 fontFamily = GlassFontFamily,
-                fontWeight = FontWeight.Bold,
-                fontSize = 15.sp,
+                fontWeight = FontWeight.Medium,
+                fontSize = 14.sp,
             )
             Text(
                 text = "${customBreakIdeas.size} / $MAX_CUSTOM_BREAK_IDEAS",
                 color = g.textMuted,
                 fontFamily = GlassFontFamily,
-                fontWeight = FontWeight.SemiBold,
-                fontSize = 13.sp,
+                fontWeight = FontWeight.Medium,
+                fontSize = 12.sp,
             )
         }
 
-        Spacer(Modifier.height(6.dp))
+        Spacer(Modifier.height(8.dp))
         for ((idx, idea) in customBreakIdeas.withIndex()) {
             Row(
                 modifier = Modifier
                     .fillMaxWidth()
                     .padding(bottom = 6.dp)
                     .clip(rowShape)
-                    .background(g.insetBg, rowShape)
-                    .border(1.dp, g.borderBottom, rowShape)
+                    .background(g.surfaceRaised, rowShape)
+                    .border(1.dp, g.hairline, rowShape)
                     .padding(horizontal = 12.dp, vertical = 8.dp),
                 horizontalArrangement = Arrangement.SpaceBetween,
                 verticalAlignment = Alignment.CenterVertically,
@@ -174,7 +180,7 @@ fun RecoverySettingsCard(
                     variant = GlassButtonVariant.DANGER,
                     minHeight = 32.dp,
                 ) {
-                    Text("Удал.", fontFamily = GlassFontFamily, fontSize = 12.sp)
+                    Text("Удал.", fontFamily = GlassFontFamily, fontWeight = FontWeight.Medium, fontSize = 12.sp)
                 }
             }
         }
@@ -191,7 +197,7 @@ fun RecoverySettingsCard(
                 text = ideaError ?: "",
                 color = g.danger,
                 fontFamily = GlassFontFamily,
-                fontWeight = FontWeight.SemiBold,
+                fontWeight = FontWeight.Medium,
                 fontSize = 12.sp,
             )
         }
@@ -218,7 +224,7 @@ fun RecoverySettingsCard(
             modifier = Modifier.fillMaxWidth(),
             minHeight = 40.dp,
         ) {
-            Text("+ Добавить идею", fontFamily = GlassFontFamily, fontWeight = FontWeight.Bold, fontSize = 13.sp)
+            Text("+ Добавить идею", fontFamily = GlassFontFamily, fontWeight = FontWeight.SemiBold, fontSize = 13.sp)
         }
     }
 }

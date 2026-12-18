@@ -44,7 +44,7 @@ fun BreakRecoverySection(
 
     GlassCard(
         modifier = modifier.fillMaxWidth(),
-        contentPadding = PaddingValues(14.dp),
+        contentPadding = PaddingValues(16.dp),
     ) {
         Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
             Row(
@@ -54,21 +54,20 @@ fun BreakRecoverySection(
             ) {
                 Column(
                     modifier = Modifier.weight(1f),
-                    verticalArrangement = Arrangement.spacedBy(3.dp),
+                    verticalArrangement = Arrangement.spacedBy(4.dp),
                 ) {
                     Text(
-                        text = "ВОССТАНОВЛЕНИЕ",
-                        color = g.secondary,
+                        text = "Восстановление",
+                        color = g.textMuted,
                         fontFamily = GlassFontFamily,
-                        fontWeight = FontWeight.Bold,
-                        fontSize = 11.sp,
-                        letterSpacing = 0.8.sp,
+                        fontWeight = FontWeight.Medium,
+                        fontSize = 12.sp,
                     )
                     Text(
                         text = currentIdea,
                         color = g.text,
                         fontFamily = GlassFontFamily,
-                        fontWeight = FontWeight.Medium,
+                        fontWeight = FontWeight.Normal,
                         fontSize = 13.sp,
                     )
                 }
@@ -80,9 +79,9 @@ fun BreakRecoverySection(
                         minHeight = 32.dp,
                     ) {
                         Text(
-                            text = "↻ Другая",
+                            text = "Другая",
                             fontFamily = GlassFontFamily,
-                            fontWeight = FontWeight.SemiBold,
+                            fontWeight = FontWeight.Medium,
                             fontSize = 12.sp,
                         )
                     }
@@ -101,7 +100,7 @@ fun BreakRecoverySection(
                     Text(
                         text = "Тихая пауза",
                         fontFamily = GlassFontFamily,
-                        fontWeight = FontWeight.SemiBold,
+                        fontWeight = FontWeight.Medium,
                         fontSize = 12.sp,
                     )
                 }
@@ -113,7 +112,7 @@ fun BreakRecoverySection(
                     Text(
                         text = "Дыхание",
                         fontFamily = GlassFontFamily,
-                        fontWeight = FontWeight.SemiBold,
+                        fontWeight = FontWeight.Medium,
                         fontSize = 12.sp,
                     )
                 }
@@ -125,7 +124,7 @@ fun BreakRecoverySection(
                     Text(
                         text = "Глаза 20-20-20",
                         fontFamily = GlassFontFamily,
-                        fontWeight = FontWeight.SemiBold,
+                        fontWeight = FontWeight.Medium,
                         fontSize = 12.sp,
                     )
                 }

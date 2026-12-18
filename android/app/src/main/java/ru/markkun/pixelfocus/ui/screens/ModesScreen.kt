@@ -16,6 +16,7 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.rememberScrollState
@@ -32,6 +33,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.window.Dialog
@@ -41,8 +43,6 @@ import ru.markkun.pixelfocus.data.FocusMode
 import ru.markkun.pixelfocus.data.StudyCycles
 import ru.markkun.pixelfocus.ui.MainUiState
 import ru.markkun.pixelfocus.ui.components.FocusIcon
-import ru.markkun.pixelfocus.ui.components.GlassBadge
-import ru.markkun.pixelfocus.ui.components.GlassBadgeTone
 import ru.markkun.pixelfocus.ui.components.GlassButton
 import ru.markkun.pixelfocus.ui.components.GlassButtonVariant
 import ru.markkun.pixelfocus.ui.components.GlassCard
@@ -65,7 +65,7 @@ fun ModesScreen(
 
     LazyColumn(
         modifier = Modifier.fillMaxSize(),
-        contentPadding = PaddingValues(14.dp),
+        contentPadding = PaddingValues(horizontal = 16.dp, vertical = 12.dp),
         verticalArrangement = Arrangement.spacedBy(12.dp),
     ) {
         item(key = "modes_header", contentType = "header") {
@@ -80,16 +80,18 @@ fun ModesScreen(
                             text = "Мои режимы фокуса",
                             color = g.text,
                             fontFamily = GlassFontFamily,
-                            fontWeight = FontWeight.Bold,
-                            fontSize = 18.sp,
+                            fontWeight = FontWeight.SemiBold,
+                            fontSize = 17.sp,
                         )
+                        Spacer(Modifier.height(2.dp))
                         Text(
                             text = "Синхронизируются между ПК и телефоном в реальном времени.",
                             color = g.textMuted,
                             fontFamily = GlassFontFamily,
-                            fontSize = 14.sp,
+                            fontSize = 13.sp,
                         )
                     }
+                    Spacer(Modifier.width(12.dp))
                     GlassButton(
                         onClick = { showCreate = true },
                         variant = GlassButtonVariant.PRIMARY,
@@ -97,8 +99,9 @@ fun ModesScreen(
                         Text(
                             text = "+ Создать",
                             fontFamily = GlassFontFamily,
-                            fontWeight = FontWeight.Bold,
-                            fontSize = 14.sp,
+                            fontWeight = FontWeight.SemiBold,
+                            fontSize = 13.sp,
+                            maxLines = 1,
                         )
                     }
                 }
@@ -112,15 +115,15 @@ fun ModesScreen(
                         text = "Режимов пока нет",
                         color = g.text,
                         fontFamily = GlassFontFamily,
-                        fontWeight = FontWeight.Bold,
-                        fontSize = 17.sp,
+                        fontWeight = FontWeight.SemiBold,
+                        fontSize = 16.sp,
                     )
-                    Spacer(Modifier.height(6.dp))
+                    Spacer(Modifier.height(4.dp))
                     Text(
                         text = "Создайте собственный режим с иконкой и удобным учебным протоколом.",
                         color = g.textMuted,
                         fontFamily = GlassFontFamily,
-                        fontSize = 14.sp,
+                        fontSize = 13.sp,
                     )
                 }
             }
@@ -149,28 +152,45 @@ fun ModesScreen(
                         Row(
                             verticalAlignment = Alignment.CenterVertically,
                             horizontalArrangement = Arrangement.spacedBy(10.dp),
-                            modifier = Modifier.weight(1f),
+                            modifier = Modifier.weight(1f).padding(end = 8.dp),
                         ) {
-                            FocusIcon(id = mode.icon, sizeDp = 24.dp)
+                            Box(
+                                modifier = Modifier
+                                    .size(36.dp)
+                                    .clip(RoundedCornerShape(10.dp))
+                                    .background(g.surfaceRaised)
+                                    .border(1.dp, g.hairline, RoundedCornerShape(10.dp)),
+                                contentAlignment = Alignment.Center,
+                            ) {
+                                FocusIcon(id = mode.icon, sizeDp = 18.dp, tint = g.textSecondary)
+                            }
                             Column {
                                 Text(
                                     text = mode.name,
                                     color = g.text,
                                     fontFamily = GlassFontFamily,
-                                    fontWeight = FontWeight.Bold,
-                                    fontSize = 17.sp,
+                                    fontWeight = FontWeight.SemiBold,
+                                    fontSize = 16.sp,
+                                    maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis,
                                 )
                                 Text(
                                     text = subtitle,
                                     color = g.textMuted,
                                     fontFamily = GlassFontFamily,
                                     fontSize = 13.sp,
+                                    maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis,
                                 )
                             }
                         }
-                        GlassBadge(
+                        Text(
                             text = if (resolved.protocol == "stopwatch") "∞" else protoShort,
-                            tone = GlassBadgeTone.SECONDARY,
+                            color = g.textMuted,
+                            fontFamily = GlassFontFamily,
+                            fontWeight = FontWeight.Medium,
+                            fontSize = 12.sp,
+                            maxLines = 1,
                         )
                     }
                     Spacer(Modifier.height(10.dp))
@@ -183,14 +203,14 @@ fun ModesScreen(
                             variant = GlassButtonVariant.NEUTRAL,
                             modifier = Modifier.weight(1f),
                         ) {
-                            Text("Изменить", fontFamily = GlassFontFamily, fontWeight = FontWeight.Bold)
+                            Text("Изменить", fontFamily = GlassFontFamily, fontWeight = FontWeight.Medium)
                         }
                         GlassButton(
                             onClick = { onDeleteMode(mode.id) },
                             variant = GlassButtonVariant.DANGER,
                             modifier = Modifier.weight(1f),
                         ) {
-                            Text("Удалить", fontFamily = GlassFontFamily, fontWeight = FontWeight.Bold)
+                            Text("Удалить", fontFamily = GlassFontFamily, fontWeight = FontWeight.Medium)
                         }
                     }
                 }
@@ -261,17 +281,17 @@ fun ModeEditorDialog(
                     text = title,
                     color = g.text,
                     fontFamily = GlassFontFamily,
-                    fontWeight = FontWeight.Bold,
-                    fontSize = 19.sp,
+                    fontWeight = FontWeight.SemiBold,
+                    fontSize = 18.sp,
                 )
-                Spacer(Modifier.height(10.dp))
+                Spacer(Modifier.height(12.dp))
 
                 Text(
                     text = "Название режима",
                     color = g.text,
                     fontFamily = GlassFontFamily,
-                    fontWeight = FontWeight.SemiBold,
-                    fontSize = 14.sp,
+                    fontWeight = FontWeight.Medium,
+                    fontSize = 13.sp,
                 )
                 Spacer(Modifier.height(4.dp))
                 GlassTextField(
@@ -283,16 +303,16 @@ fun ModeEditorDialog(
                     placeholder = "Например: Алгоритмы или Чтение",
                 )
 
-                Spacer(Modifier.height(10.dp))
+                Spacer(Modifier.height(12.dp))
                 Text(
                     text = "Иконка режима",
                     color = g.text,
                     fontFamily = GlassFontFamily,
-                    fontWeight = FontWeight.SemiBold,
-                    fontSize = 14.sp,
+                    fontWeight = FontWeight.Medium,
+                    fontSize = 13.sp,
                 )
                 Spacer(Modifier.height(6.dp))
-                val iconShape = remember { RoundedCornerShape(14.dp) }
+                val iconShape = remember { RoundedCornerShape(10.dp) }
                 FlowRow(
                     horizontalArrangement = Arrangement.spacedBy(6.dp),
                     verticalArrangement = Arrangement.spacedBy(6.dp),
@@ -301,21 +321,25 @@ fun ModeEditorDialog(
                         val selected = icon == opt.id
                         Box(
                             modifier = Modifier
-                                .size(48.dp)
+                                .size(44.dp)
                                 .clip(iconShape)
                                 .background(
-                                    color = if (selected) g.accentContainer else g.insetBg,
+                                    color = if (selected) g.chipActiveBg else g.surfaceRaised,
                                     shape = iconShape,
                                 )
                                 .border(
                                     width = 1.dp,
-                                    color = if (selected) g.accent else g.borderBottom,
+                                    color = if (selected) g.chipActiveBorder else g.hairline,
                                     shape = iconShape,
                                 )
                                 .clickable { icon = opt.id },
                             contentAlignment = Alignment.Center,
                         ) {
-                            FocusIcon(id = opt.id, sizeDp = 22.dp)
+                            FocusIcon(
+                                id = opt.id,
+                                sizeDp = 20.dp,
+                                tint = if (selected) g.chipActiveText else g.textSecondary,
+                            )
                         }
                     }
                 }
@@ -325,8 +349,8 @@ fun ModeEditorDialog(
                     text = "Учебный протокол",
                     color = g.text,
                     fontFamily = GlassFontFamily,
-                    fontWeight = FontWeight.SemiBold,
-                    fontSize = 14.sp,
+                    fontWeight = FontWeight.Medium,
+                    fontSize = 13.sp,
                 )
                 Spacer(Modifier.height(6.dp))
                 ProtocolSelectorSection(
@@ -357,8 +381,8 @@ fun ModeEditorDialog(
                         text = error ?: "",
                         color = g.danger,
                         fontFamily = GlassFontFamily,
-                        fontWeight = FontWeight.Bold,
-                        fontSize = 14.sp,
+                        fontWeight = FontWeight.Medium,
+                        fontSize = 13.sp,
                     )
                 }
 
@@ -372,7 +396,7 @@ fun ModeEditorDialog(
                         variant = GlassButtonVariant.NEUTRAL,
                         modifier = Modifier.weight(1f),
                     ) {
-                        Text("Отмена", fontFamily = GlassFontFamily, fontWeight = FontWeight.Bold)
+                        Text("Отмена", fontFamily = GlassFontFamily, fontWeight = FontWeight.Medium)
                     }
                     GlassButton(
                         onClick = {
@@ -395,7 +419,7 @@ fun ModeEditorDialog(
                         Text(
                             text = if (initialMode == null) "Создать" else "Сохранить",
                             fontFamily = GlassFontFamily,
-                            fontWeight = FontWeight.Bold,
+                            fontWeight = FontWeight.SemiBold,
                         )
                     }
                 }

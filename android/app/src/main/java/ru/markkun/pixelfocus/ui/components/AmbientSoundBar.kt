@@ -40,20 +40,28 @@ fun AmbientSoundBar(
     onSelectSound: (String) -> Unit,
     onChangeVolume: (Double) -> Unit,
     onAddCustomSound: (() -> Unit)? = null,
+    embedded: Boolean = false,
     modifier: Modifier = Modifier,
 ) {
     val g = LocalGlassColors.current
-    val shape = remember { RoundedCornerShape(16.dp) }
-    val chipShape = remember { RoundedCornerShape(10.dp) }
+    val shape = remember { RoundedCornerShape(10.dp) }
+    val chipShape = remember { RoundedCornerShape(8.dp) }
+    val unselectedChipBg = if (embedded) g.surfaceRaised else g.surface
 
-    Column(
-        modifier = modifier
+    val containerModifier = if (embedded) {
+        modifier.fillMaxWidth()
+    } else {
+        modifier
             .fillMaxWidth()
             .clip(shape)
-            .background(g.insetBg, shape)
-            .border(1.dp, g.borderBottom, shape)
-            .padding(horizontal = 12.dp, vertical = 10.dp),
-        verticalArrangement = Arrangement.spacedBy(6.dp),
+            .background(g.surfaceRaised, shape)
+            .border(1.dp, g.hairline, shape)
+            .padding(12.dp)
+    }
+
+    Column(
+        modifier = containerModifier,
+        verticalArrangement = Arrangement.spacedBy(8.dp),
     ) {
         Row(
             modifier = Modifier.fillMaxWidth(),
@@ -62,16 +70,16 @@ fun AmbientSoundBar(
         ) {
             Text(
                 text = "Фоновый звук",
-                color = g.textMuted,
+                color = g.textSecondary,
                 fontFamily = GlassFontFamily,
-                fontWeight = FontWeight.SemiBold,
-                fontSize = 12.sp,
+                fontWeight = FontWeight.Medium,
+                fontSize = 13.sp,
             )
             Text(
                 text = if (sound == "off") "Выкл" else "${(volume * 100).roundToInt()}%",
                 color = if (sound == "off") g.textMuted else g.accent,
                 fontFamily = GlassFontFamily,
-                fontWeight = FontWeight.Bold,
+                fontWeight = FontWeight.Medium,
                 fontSize = 12.sp,
             )
         }
@@ -87,23 +95,24 @@ fun AmbientSoundBar(
                     modifier = Modifier
                         .clip(chipShape)
                         .background(
-                            color = if (selected) g.accentContainer else g.panelTop.copy(alpha = 0.6f),
+                            color = if (selected) g.chipActiveBg else unselectedChipBg,
                             shape = chipShape,
                         )
                         .border(
                             width = 1.dp,
-                            color = if (selected) g.accent else g.borderBottom,
+                            color = if (selected) g.chipActiveBorder else g.hairline,
                             shape = chipShape,
                         )
                         .clickable { onSelectSound(id) }
-                        .padding(horizontal = 10.dp, vertical = 5.dp),
+                        .padding(horizontal = 10.dp, vertical = 6.dp),
                 ) {
                     Text(
                         text = label,
-                        color = if (selected) g.text else g.textMuted,
+                        color = if (selected) g.chipActiveText else g.textSecondary,
                         fontFamily = GlassFontFamily,
-                        fontWeight = FontWeight.SemiBold,
+                        fontWeight = FontWeight.Medium,
                         fontSize = 12.sp,
+                        maxLines = 1,
                     )
                 }
             }
@@ -111,27 +120,34 @@ fun AmbientSoundBar(
             for (track in customSounds) {
                 val customSoundId = "custom:${track.id}"
                 val selected = sound == customSoundId
-                Box(
+                Row(
                     modifier = Modifier
-                        .widthIn(max = 150.dp)
+                        .widthIn(max = 156.dp)
                         .clip(chipShape)
                         .background(
-                            color = if (selected) g.accentContainer else g.panelTop.copy(alpha = 0.6f),
+                            color = if (selected) g.chipActiveBg else unselectedChipBg,
                             shape = chipShape,
                         )
                         .border(
                             width = 1.dp,
-                            color = if (selected) g.accent else g.borderBottom,
+                            color = if (selected) g.chipActiveBorder else g.hairline,
                             shape = chipShape,
                         )
                         .clickable { onSelectSound(if (selected) "off" else customSoundId) }
-                        .padding(horizontal = 10.dp, vertical = 5.dp),
+                        .padding(horizontal = 10.dp, vertical = 6.dp),
+                    horizontalArrangement = Arrangement.spacedBy(5.dp),
+                    verticalAlignment = Alignment.CenterVertically,
                 ) {
+                    FocusIcon(
+                        id = "music",
+                        sizeDp = 13.dp,
+                        tint = if (selected) g.chipActiveText else g.textMuted,
+                    )
                     Text(
-                        text = "♪ ${track.name}",
-                        color = if (selected) g.text else g.textMuted,
+                        text = track.name,
+                        color = if (selected) g.chipActiveText else g.textSecondary,
                         fontFamily = GlassFontFamily,
-                        fontWeight = FontWeight.SemiBold,
+                        fontWeight = FontWeight.Medium,
                         fontSize = 12.sp,
                         maxLines = 1,
                         overflow = TextOverflow.Ellipsis,
@@ -143,17 +159,18 @@ fun AmbientSoundBar(
                 Box(
                     modifier = Modifier
                         .clip(chipShape)
-                        .background(g.panelTop.copy(alpha = 0.4f), chipShape)
-                        .border(1.dp, g.accent.copy(alpha = 0.55f), chipShape)
+                        .background(unselectedChipBg, chipShape)
+                        .border(1.dp, g.hairlineStrong, chipShape)
                         .clickable(onClick = onAddCustomSound)
-                        .padding(horizontal = 10.dp, vertical = 5.dp),
+                        .padding(horizontal = 10.dp, vertical = 6.dp),
                 ) {
                     Text(
                         text = "+ Свой звук",
-                        color = g.accent,
+                        color = g.text,
                         fontFamily = GlassFontFamily,
-                        fontWeight = FontWeight.Bold,
+                        fontWeight = FontWeight.Medium,
                         fontSize = 12.sp,
+                        maxLines = 1,
                     )
                 }
             }

@@ -32,10 +32,10 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.core.content.FileProvider
@@ -47,8 +47,6 @@ import ru.markkun.pixelfocus.data.StatsExporter
 import ru.markkun.pixelfocus.ui.MainUiState
 import ru.markkun.pixelfocus.ui.components.AchievementPairRow
 import ru.markkun.pixelfocus.ui.components.FocusIcon
-import ru.markkun.pixelfocus.ui.components.GlassBadge
-import ru.markkun.pixelfocus.ui.components.GlassBadgeTone
 import ru.markkun.pixelfocus.ui.components.GlassButton
 import ru.markkun.pixelfocus.ui.components.GlassButtonVariant
 import ru.markkun.pixelfocus.ui.components.GlassCard
@@ -71,7 +69,7 @@ fun StatsScreen(uiState: MainUiState) {
 
     LazyColumn(
         modifier = Modifier.fillMaxSize(),
-        contentPadding = PaddingValues(14.dp),
+        contentPadding = PaddingValues(horizontal = 16.dp, vertical = 12.dp),
         verticalArrangement = Arrangement.spacedBy(12.dp),
     ) {
         item(key = "ai_export", contentType = "ai_export") {
@@ -89,7 +87,7 @@ fun StatsScreen(uiState: MainUiState) {
                     )
                     val clipboard = context.getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager
                     clipboard.setPrimaryClip(ClipData.newPlainText("PixelFocus отчёт для ИИ", md))
-                    Toast.makeText(context, "Отчёт для ИИ скопирован!", Toast.LENGTH_SHORT).show()
+                    Toast.makeText(context, "Отчёт для ИИ скопирован", Toast.LENGTH_SHORT).show()
                 },
                 onShareFormat = { format ->
                     val dateSlug = LocalDate.now().toString()
@@ -134,7 +132,7 @@ fun StatsScreen(uiState: MainUiState) {
             Row(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .padding(horizontal = 4.dp, vertical = 2.dp),
+                    .padding(horizontal = 2.dp, vertical = 2.dp),
                 horizontalArrangement = Arrangement.SpaceBetween,
                 verticalAlignment = Alignment.CenterVertically,
             ) {
@@ -142,12 +140,15 @@ fun StatsScreen(uiState: MainUiState) {
                     text = "Анализ и рекомендации",
                     color = g.text,
                     fontFamily = GlassFontFamily,
-                    fontWeight = FontWeight.Bold,
-                    fontSize = 18.sp,
+                    fontWeight = FontWeight.SemiBold,
+                    fontSize = 16.sp,
                 )
-                GlassBadge(
+                Text(
                     text = if (uiState.insights.isNotEmpty()) "Выводов: ${uiState.insights.size}" else "В балансе",
-                    tone = if (uiState.insights.isNotEmpty()) GlassBadgeTone.SECONDARY else GlassBadgeTone.NEUTRAL,
+                    color = g.textMuted,
+                    fontFamily = GlassFontFamily,
+                    fontWeight = FontWeight.Medium,
+                    fontSize = 12.sp,
                 )
             }
         }
@@ -216,17 +217,19 @@ fun StatsScreen(uiState: MainUiState) {
                     horizontalArrangement = Arrangement.SpaceBetween,
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
-                    Column(modifier = Modifier.weight(1f)) {
+                    Column(modifier = Modifier.weight(1f).padding(end = 8.dp)) {
                         Text(
                             text = "Цель дня: ${dailyGoal.todayMinutes} из ${dailyGoal.goalMinutes} мин",
                             color = g.text,
                             fontFamily = GlassFontFamily,
-                            fontWeight = FontWeight.Bold,
-                            fontSize = 16.sp,
+                            fontWeight = FontWeight.SemiBold,
+                            fontSize = 15.sp,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
                         )
                         Text(
                             text = if (dailyGoal.todayGoalCompleted) {
-                                "Дневная цель выполнена!"
+                                "Дневная цель выполнена"
                             } else {
                                 "Осталось ${maxOf(0, dailyGoal.goalMinutes - dailyGoal.todayMinutes)} мин до цели"
                             },
@@ -235,20 +238,22 @@ fun StatsScreen(uiState: MainUiState) {
                             fontSize = 12.sp,
                         )
                     }
-                    GlassBadge(
+                    Text(
                         text = "${dailyGoal.todayGoalPercent}%",
-                        tone = if (dailyGoal.todayGoalCompleted) GlassBadgeTone.SUCCESS else GlassBadgeTone.ACCENT,
+                        color = if (dailyGoal.todayGoalCompleted) g.success else g.accent,
+                        fontFamily = GlassFontFamily,
+                        fontWeight = FontWeight.SemiBold,
+                        fontSize = 14.sp,
                     )
                 }
-                Spacer(Modifier.height(8.dp))
+                Spacer(Modifier.height(10.dp))
                 val goalShape = remember { RoundedCornerShape(999.dp) }
                 Box(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .height(10.dp)
+                        .height(6.dp)
                         .clip(goalShape)
-                        .background(g.ringTrack, goalShape)
-                        .border(1.dp, g.borderBottom, goalShape),
+                        .background(g.ringTrack, goalShape),
                 ) {
                     val frac = (dailyGoal.todayGoalPercent / 100f).coerceIn(0f, 1f)
                     if (frac > 0f) {
@@ -256,7 +261,7 @@ fun StatsScreen(uiState: MainUiState) {
                             modifier = Modifier
                                 .fillMaxWidth(frac)
                                 .fillMaxHeight()
-                                .background(Brush.horizontalGradient(listOf(g.ringStart, g.ringEnd))),
+                                .background(if (dailyGoal.todayGoalCompleted) g.success else g.accent),
                         )
                     }
                 }
@@ -275,13 +280,14 @@ fun StatsScreen(uiState: MainUiState) {
                             text = "Текущая серия",
                             color = g.textMuted,
                             fontFamily = GlassFontFamily,
-                            fontSize = 13.sp,
+                            fontSize = 12.sp,
                         )
+                        Spacer(Modifier.height(2.dp))
                         Text(
                             text = "${stats.currentStreakDays} ${Formatters.pluralizeRu(stats.currentStreakDays, "день", "дня", "дней")}",
                             color = g.text,
                             fontFamily = GlassFontFamily,
-                            fontWeight = FontWeight.Bold,
+                            fontWeight = FontWeight.SemiBold,
                             fontSize = 18.sp,
                         )
                     }
@@ -290,13 +296,14 @@ fun StatsScreen(uiState: MainUiState) {
                             text = "Лучшая серия",
                             color = g.textMuted,
                             fontFamily = GlassFontFamily,
-                            fontSize = 13.sp,
+                            fontSize = 12.sp,
                         )
+                        Spacer(Modifier.height(2.dp))
                         Text(
                             text = "${stats.bestStreakDays} ${Formatters.pluralizeRu(stats.bestStreakDays, "день", "дня", "дней")}",
                             color = g.text,
                             fontFamily = GlassFontFamily,
-                            fontWeight = FontWeight.Bold,
+                            fontWeight = FontWeight.SemiBold,
                             fontSize = 18.sp,
                         )
                     }
@@ -312,17 +319,20 @@ fun StatsScreen(uiState: MainUiState) {
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
                     Text(
-                        text = "Календарь активности (12 недель)",
+                        text = "Календарь активности (12 нед.)",
                         color = g.text,
                         fontFamily = GlassFontFamily,
-                        fontWeight = FontWeight.Bold,
-                        fontSize = 16.sp,
+                        fontWeight = FontWeight.SemiBold,
+                        fontSize = 15.sp,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                        modifier = Modifier.weight(1f).padding(end = 8.dp),
                     )
                     Text(
                         text = "${stats.totalCompletedSessions} сессий",
                         color = g.textMuted,
                         fontFamily = GlassFontFamily,
-                        fontSize = 13.sp,
+                        fontSize = 12.sp,
                     )
                 }
                 Spacer(Modifier.height(10.dp))
@@ -340,29 +350,18 @@ fun StatsScreen(uiState: MainUiState) {
                         ) {
                             for (day in week) {
                                 val cellColor = when (day.level) {
-                                    1 -> g.accent.copy(alpha = 0.26f)
-                                    2 -> g.accent.copy(alpha = 0.50f)
-                                    3 -> g.accent.copy(alpha = 0.76f)
-                                    4 -> g.accent
-                                    else -> g.insetBg
+                                    1 -> g.accent.copy(alpha = 0.22f)
+                                    2 -> g.accent.copy(alpha = 0.44f)
+                                    3 -> g.accent.copy(alpha = 0.70f)
+                                    4 -> g.accent.copy(alpha = 0.96f)
+                                    else -> g.surfaceRaised
                                 }
                                 Box(
                                     modifier = Modifier
                                         .fillMaxWidth()
                                         .height(14.dp)
                                         .clip(cellShape)
-                                        .background(cellColor, cellShape)
-                                        .then(
-                                            if (day.level == 0) {
-                                                Modifier.border(
-                                                    0.5.dp,
-                                                    g.borderBottom.copy(alpha = 0.28f),
-                                                    cellShape,
-                                                )
-                                            } else {
-                                                Modifier
-                                            },
-                                        ),
+                                        .background(cellColor, cellShape),
                                 )
                             }
                         }
@@ -377,19 +376,13 @@ fun StatsScreen(uiState: MainUiState) {
                     text = "Последние 14 дней",
                     color = g.text,
                     fontFamily = GlassFontFamily,
-                    fontWeight = FontWeight.Bold,
-                    fontSize = 16.sp,
+                    fontWeight = FontWeight.SemiBold,
+                    fontSize = 15.sp,
                 )
                 Spacer(Modifier.height(10.dp))
 
                 val maxSec = maxOf(60, stats.dailyBars.maxOfOrNull { it.totalSec } ?: 60)
-                val barShape = remember { RoundedCornerShape(topStart = 6.dp, topEnd = 6.dp) }
-                val activeBarBrush = remember(g.ringStart, g.ringEnd) {
-                    Brush.verticalGradient(listOf(g.ringStart, g.ringEnd))
-                }
-                val emptyBarBrush = remember(g.insetBg) {
-                    Brush.verticalGradient(listOf(g.insetBg, g.insetBg))
-                }
+                val barShape = remember { RoundedCornerShape(topStart = 4.dp, topEnd = 4.dp) }
                 Row(
                     modifier = Modifier
                         .fillMaxWidth()
@@ -417,7 +410,10 @@ fun StatsScreen(uiState: MainUiState) {
                                         .fillMaxWidth()
                                         .fillMaxHeight(if (point.totalSec > 0) fraction else 0.06f)
                                         .clip(barShape)
-                                        .background(if (point.totalSec > 0) activeBarBrush else emptyBarBrush, barShape),
+                                        .background(
+                                            if (point.totalSec > 0) g.accent else g.surfaceRaised,
+                                            barShape,
+                                        ),
                                 )
                             }
                             Spacer(Modifier.height(4.dp))
@@ -426,6 +422,7 @@ fun StatsScreen(uiState: MainUiState) {
                                 color = g.textMuted,
                                 fontFamily = GlassFontFamily,
                                 fontSize = 10.sp,
+                                maxLines = 1,
                             )
                         }
                     }
@@ -444,12 +441,18 @@ fun StatsScreen(uiState: MainUiState) {
                         text = "Дисциплина и анти-отвлечения",
                         color = g.text,
                         fontFamily = GlassFontFamily,
-                        fontWeight = FontWeight.Bold,
-                        fontSize = 16.sp,
+                        fontWeight = FontWeight.SemiBold,
+                        fontSize = 15.sp,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                        modifier = Modifier.weight(1f).padding(end = 8.dp),
                     )
-                    GlassBadge(
+                    Text(
                         text = "${stats.discipline.cleanPercent}% чистых",
-                        tone = if (stats.discipline.cleanPercent >= 80) GlassBadgeTone.SUCCESS else GlassBadgeTone.WARNING,
+                        color = if (stats.discipline.cleanPercent >= 80) g.success else g.warning,
+                        fontFamily = GlassFontFamily,
+                        fontWeight = FontWeight.Medium,
+                        fontSize = 12.sp,
                     )
                 }
                 Spacer(Modifier.height(10.dp))
@@ -470,8 +473,8 @@ fun StatsScreen(uiState: MainUiState) {
                     text = "По пользовательским режимам",
                     color = g.text,
                     fontFamily = GlassFontFamily,
-                    fontWeight = FontWeight.Bold,
-                    fontSize = 16.sp,
+                    fontWeight = FontWeight.SemiBold,
+                    fontSize = 15.sp,
                 )
                 Spacer(Modifier.height(8.dp))
                 if (stats.modeBreakdown.isEmpty()) {
@@ -479,7 +482,7 @@ fun StatsScreen(uiState: MainUiState) {
                         text = "Завершённых сессий длительностью от 1 минуты пока нет.",
                         color = g.textMuted,
                         fontFamily = GlassFontFamily,
-                        fontSize = 14.sp,
+                        fontSize = 13.sp,
                     )
                 } else {
                     for (item in stats.modeBreakdown) {
@@ -491,24 +494,28 @@ fun StatsScreen(uiState: MainUiState) {
                             verticalAlignment = Alignment.CenterVertically,
                         ) {
                             Row(
+                                modifier = Modifier.weight(1f).padding(end = 8.dp),
                                 verticalAlignment = Alignment.CenterVertically,
                                 horizontalArrangement = Arrangement.spacedBy(8.dp),
                             ) {
-                                FocusIcon(id = item.modeIcon, sizeDp = 18.dp)
+                                FocusIcon(id = item.modeIcon, sizeDp = 16.dp, tint = g.textMuted)
                                 Text(
                                     text = "${item.modeName} (${item.sessionCount})",
                                     color = g.text,
                                     fontFamily = GlassFontFamily,
-                                    fontWeight = FontWeight.Bold,
+                                    fontWeight = FontWeight.Medium,
                                     fontSize = 14.sp,
+                                    maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis,
                                 )
                             }
                             Text(
                                 text = "${Formatters.formatShortDurationRu(item.totalSec)} · ${item.percent}%",
                                 color = g.textMuted,
                                 fontFamily = GlassFontFamily,
-                                fontWeight = FontWeight.Bold,
-                                fontSize = 14.sp,
+                                fontWeight = FontWeight.Medium,
+                                fontSize = 13.sp,
+                                maxLines = 1,
                             )
                         }
                     }
@@ -520,7 +527,7 @@ fun StatsScreen(uiState: MainUiState) {
             Row(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .padding(horizontal = 4.dp, vertical = 2.dp),
+                    .padding(horizontal = 2.dp, vertical = 2.dp),
                 horizontalArrangement = Arrangement.SpaceBetween,
                 verticalAlignment = Alignment.CenterVertically,
             ) {
@@ -528,12 +535,15 @@ fun StatsScreen(uiState: MainUiState) {
                     text = "Достижения",
                     color = g.text,
                     fontFamily = GlassFontFamily,
-                    fontWeight = FontWeight.Bold,
-                    fontSize = 18.sp,
+                    fontWeight = FontWeight.SemiBold,
+                    fontSize = 16.sp,
                 )
-                GlassBadge(
-                    text = "$unlockedCount из ${uiState.achievements.size}",
-                    tone = if (unlockedCount > 0) GlassBadgeTone.ACCENT else GlassBadgeTone.NEUTRAL,
+                Text(
+                    text = "$unlockedCount / ${uiState.achievements.size}",
+                    color = g.textMuted,
+                    fontFamily = GlassFontFamily,
+                    fontWeight = FontWeight.Medium,
+                    fontSize = 12.sp,
                 )
             }
         }
@@ -550,7 +560,7 @@ fun StatsScreen(uiState: MainUiState) {
             Row(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .padding(horizontal = 4.dp, vertical = 2.dp),
+                    .padding(horizontal = 2.dp, vertical = 2.dp),
                 horizontalArrangement = Arrangement.SpaceBetween,
                 verticalAlignment = Alignment.CenterVertically,
             ) {
@@ -558,12 +568,15 @@ fun StatsScreen(uiState: MainUiState) {
                     text = "История сессий",
                     color = g.text,
                     fontFamily = GlassFontFamily,
-                    fontWeight = FontWeight.Bold,
-                    fontSize = 18.sp,
+                    fontWeight = FontWeight.SemiBold,
+                    fontSize = 16.sp,
                 )
-                GlassBadge(
+                Text(
                     text = "Записей: ${uiState.recentSessions.size}",
-                    tone = GlassBadgeTone.NEUTRAL,
+                    color = g.textMuted,
+                    fontFamily = GlassFontFamily,
+                    fontWeight = FontWeight.Medium,
+                    fontSize = 12.sp,
                 )
             }
         }
@@ -599,15 +612,15 @@ private fun AiExportSection(
     onShareFormat: (String) -> Unit,
 ) {
     val g = LocalGlassColors.current
-    val pillShape = remember { RoundedCornerShape(10.dp) }
+    val pillShape = remember { RoundedCornerShape(8.dp) }
 
     GlassCard {
         Text(
             text = "Экспорт для анализа в ИИ",
             color = g.text,
             fontFamily = GlassFontFamily,
-            fontWeight = FontWeight.Bold,
-            fontSize = 17.sp,
+            fontWeight = FontWeight.SemiBold,
+            fontSize = 16.sp,
         )
         Spacer(Modifier.height(4.dp))
         Text(
@@ -628,18 +641,19 @@ private fun AiExportSection(
                     modifier = Modifier
                         .weight(1f)
                         .clip(pillShape)
-                        .background(if (selected) g.accentContainer else g.insetBg, pillShape)
-                        .border(1.dp, if (selected) g.accent else g.borderBottom, pillShape)
+                        .background(if (selected) g.chipActiveBg else g.surfaceRaised, pillShape)
+                        .border(1.dp, if (selected) g.chipActiveBorder else g.hairline, pillShape)
                         .clickable { onSelectPeriod(opt) }
                         .padding(vertical = 8.dp),
                     contentAlignment = Alignment.Center,
                 ) {
                     Text(
                         text = opt.labelRu,
-                        color = if (selected) g.text else g.textMuted,
+                        color = if (selected) g.chipActiveText else g.textSecondary,
                         fontFamily = GlassFontFamily,
-                        fontWeight = FontWeight.SemiBold,
+                        fontWeight = FontWeight.Medium,
                         fontSize = 12.sp,
+                        maxLines = 1,
                     )
                 }
             }
@@ -652,7 +666,7 @@ private fun AiExportSection(
             variant = GlassButtonVariant.PRIMARY,
             modifier = Modifier.fillMaxWidth(),
         ) {
-            Text("Скопировать для ИИ", fontFamily = GlassFontFamily, fontWeight = FontWeight.Bold)
+            Text("Скопировать для ИИ", fontFamily = GlassFontFamily, fontWeight = FontWeight.SemiBold)
         }
 
         Spacer(Modifier.height(8.dp))
@@ -666,14 +680,14 @@ private fun AiExportSection(
                 variant = GlassButtonVariant.SECONDARY,
                 modifier = Modifier.weight(1f),
             ) {
-                Text("Поделиться .md", fontFamily = GlassFontFamily, fontWeight = FontWeight.Bold, fontSize = 13.sp)
+                Text("Поделиться .md", fontFamily = GlassFontFamily, fontWeight = FontWeight.Medium, fontSize = 13.sp)
             }
             GlassButton(
                 onClick = { onShareFormat("json") },
                 variant = GlassButtonVariant.NEUTRAL,
                 modifier = Modifier.weight(1f),
             ) {
-                Text("Поделиться .json", fontFamily = GlassFontFamily, fontWeight = FontWeight.Bold, fontSize = 13.sp)
+                Text("Поделиться .json", fontFamily = GlassFontFamily, fontWeight = FontWeight.Medium, fontSize = 13.sp)
             }
         }
     }
@@ -726,15 +740,17 @@ private fun KpiCard(
             text = label,
             color = g.textMuted,
             fontFamily = GlassFontFamily,
-            fontSize = 13.sp,
+            fontSize = 12.sp,
         )
         Spacer(Modifier.height(4.dp))
         Text(
             text = value,
             color = g.text,
             fontFamily = GlassFontFamily,
-            fontWeight = FontWeight.Bold,
+            fontWeight = FontWeight.SemiBold,
             fontSize = 18.sp,
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis,
         )
     }
 }
@@ -747,12 +763,12 @@ private fun DisciplineTile(
     modifier: Modifier = Modifier,
 ) {
     val g = LocalGlassColors.current
-    val shape = remember { RoundedCornerShape(14.dp) }
+    val shape = remember { RoundedCornerShape(10.dp) }
     Column(
         modifier = modifier
             .clip(shape)
-            .background(g.insetBg, shape)
-            .border(1.dp, g.borderBottom, shape)
+            .background(g.surfaceRaised, shape)
+            .border(1.dp, g.hairline, shape)
             .padding(10.dp),
         horizontalAlignment = Alignment.CenterHorizontally,
     ) {
@@ -760,14 +776,14 @@ private fun DisciplineTile(
             text = count.toString(),
             color = accentColor,
             fontFamily = GlassFontFamily,
-            fontWeight = FontWeight.Bold,
-            fontSize = 20.sp,
+            fontWeight = FontWeight.SemiBold,
+            fontSize = 19.sp,
         )
         Text(
             text = label,
             color = g.textMuted,
             fontFamily = GlassFontFamily,
-            fontSize = 13.sp,
+            fontSize = 12.sp,
         )
     }
 }

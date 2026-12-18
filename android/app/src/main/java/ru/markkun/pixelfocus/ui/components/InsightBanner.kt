@@ -42,25 +42,19 @@ fun InsightBanner(
         "positive" -> g.success
         else -> g.secondary
     }
-    val badgeTone = when (insight.severity) {
-        "warning" -> GlassBadgeTone.ACCENT
-        "nudge" -> GlassBadgeTone.WARNING
-        "positive" -> GlassBadgeTone.SUCCESS
-        else -> GlassBadgeTone.SECONDARY
-    }
 
     GlassCard(
         modifier = modifier.fillMaxWidth(),
-        contentPadding = PaddingValues(horizontal = 12.dp, vertical = 10.dp),
+        contentPadding = PaddingValues(horizontal = 14.dp, vertical = 12.dp),
     ) {
         Row(
             modifier = Modifier.fillMaxWidth(),
             verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(8.dp),
+            horizontalArrangement = Arrangement.spacedBy(10.dp),
         ) {
             Box(
                 modifier = Modifier
-                    .size(8.dp)
+                    .size(6.dp)
                     .clip(CircleShape)
                     .background(dotColor),
             )
@@ -73,10 +67,10 @@ fun InsightBanner(
             ) {
                 Text(
                     text = buildAnnotatedString {
-                        withStyle(SpanStyle(fontWeight = FontWeight.Bold, color = g.text)) {
+                        withStyle(SpanStyle(fontWeight = FontWeight.Medium, color = g.text)) {
                             append("${insight.title}: ")
                         }
-                        withStyle(SpanStyle(fontWeight = FontWeight.Normal, color = g.textMuted)) {
+                        withStyle(SpanStyle(fontWeight = FontWeight.Normal, color = g.textSecondary)) {
                             append(insight.message)
                         }
                     },
@@ -90,13 +84,20 @@ fun InsightBanner(
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
                     if (!insight.metricBadge.isNullOrBlank()) {
-                        GlassBadge(text = insight.metricBadge, tone = badgeTone)
+                        Text(
+                            text = insight.metricBadge,
+                            color = dotColor,
+                            fontFamily = GlassFontFamily,
+                            fontWeight = FontWeight.Medium,
+                            fontSize = 11.sp,
+                            maxLines = 1,
+                        )
                     }
                     Text(
                         text = "Подробнее →",
                         color = g.accent,
                         fontFamily = GlassFontFamily,
-                        fontWeight = FontWeight.SemiBold,
+                        fontWeight = FontWeight.Medium,
                         fontSize = 12.sp,
                     )
                 }
@@ -106,7 +107,7 @@ fun InsightBanner(
                 modifier = Modifier
                     .size(28.dp)
                     .clip(RoundedCornerShape(8.dp))
-                    .background(g.insetBg)
+                    .background(g.surfaceRaised)
                     .clickable(onClick = onDismiss),
                 contentAlignment = Alignment.Center,
             ) {
@@ -114,7 +115,7 @@ fun InsightBanner(
                     text = "×",
                     color = g.textMuted,
                     fontFamily = GlassFontFamily,
-                    fontWeight = FontWeight.Bold,
+                    fontWeight = FontWeight.Medium,
                     fontSize = 16.sp,
                 )
             }

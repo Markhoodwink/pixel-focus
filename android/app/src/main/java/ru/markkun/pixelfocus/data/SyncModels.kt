@@ -14,7 +14,7 @@ import kotlinx.serialization.json.buildJsonObject
 import kotlinx.serialization.json.encodeToJsonElement
 import kotlinx.serialization.json.put
 
-const val APP_VERSION = "1.1.0"
+const val APP_VERSION = "1.2.0"
 const val DEFAULT_SERVER_URL = "https://focus.mark-kun.ru"
 const val DEFAULT_DAILY_GOAL_MINUTES = 120
 const val MIN_DAILY_GOAL_MINUTES = 15

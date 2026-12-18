@@ -63,8 +63,7 @@ import ru.markkun.pixelfocus.service.PermissionHelper
 import ru.markkun.pixelfocus.ui.MainUiState
 import ru.markkun.pixelfocus.ui.components.AboutAppCard
 import ru.markkun.pixelfocus.ui.components.AmbientSoundBar
-import ru.markkun.pixelfocus.ui.components.GlassBadge
-import ru.markkun.pixelfocus.ui.components.GlassBadgeTone
+import ru.markkun.pixelfocus.ui.components.FocusIcon
 import ru.markkun.pixelfocus.ui.components.GlassButton
 import ru.markkun.pixelfocus.ui.components.GlassButtonVariant
 import ru.markkun.pixelfocus.ui.components.GlassCard
@@ -173,7 +172,7 @@ fun SettingsScreen(
 
     LazyColumn(
         modifier = Modifier.fillMaxSize(),
-        contentPadding = PaddingValues(14.dp),
+        contentPadding = PaddingValues(horizontal = 16.dp, vertical = 12.dp),
         verticalArrangement = Arrangement.spacedBy(12.dp),
     ) {
         item(key = "theme_and_sound", contentType = "theme_card") {
@@ -187,24 +186,26 @@ fun SettingsScreen(
                         text = "Оформление и палитра",
                         color = g.text,
                         fontFamily = GlassFontFamily,
-                        fontWeight = FontWeight.Bold,
-                        fontSize = 18.sp,
+                        fontWeight = FontWeight.SemiBold,
+                        fontSize = 16.sp,
                     )
                     GlassButton(
                         onClick = onToggleColorScheme,
                         variant = GlassButtonVariant.NEUTRAL,
+                        minHeight = 36.dp,
                     ) {
                         Text(
                             text = if (g.isDark) "Тёмная" else "Светлая",
                             fontFamily = GlassFontFamily,
-                            fontWeight = FontWeight.Bold,
+                            fontWeight = FontWeight.Medium,
+                            fontSize = 13.sp,
                         )
                     }
                 }
 
                 Spacer(Modifier.height(12.dp))
 
-                val itemShape = remember { RoundedCornerShape(16.dp) }
+                val itemShape = remember { RoundedCornerShape(12.dp) }
                 for (theme in THEME_CATALOG) {
                     val active = settings.themeId == theme.id
                     Column(
@@ -213,12 +214,12 @@ fun SettingsScreen(
                             .padding(bottom = 8.dp)
                             .clip(itemShape)
                             .background(
-                                color = if (active) g.accentContainer else g.insetBg,
+                                color = if (active) g.chipActiveBg else g.surfaceRaised,
                                 shape = itemShape,
                             )
                             .border(
                                 1.dp,
-                                if (active) g.accent else g.borderBottom,
+                                if (active) g.chipActiveBorder else g.hairline,
                                 itemShape,
                             )
                             .clickable { onSelectTheme(theme.id) }
@@ -233,11 +234,17 @@ fun SettingsScreen(
                                 text = theme.name,
                                 color = g.text,
                                 fontFamily = GlassFontFamily,
-                                fontWeight = FontWeight.Bold,
-                                fontSize = 16.sp,
+                                fontWeight = FontWeight.SemiBold,
+                                fontSize = 15.sp,
                             )
                             if (active) {
-                                GlassBadge(text = "Выбрана", tone = GlassBadgeTone.ACCENT)
+                                Text(
+                                    text = "Активна",
+                                    color = g.accent,
+                                    fontFamily = GlassFontFamily,
+                                    fontWeight = FontWeight.Medium,
+                                    fontSize = 12.sp,
+                                )
                             }
                         }
                         Spacer(Modifier.height(4.dp))
@@ -247,7 +254,7 @@ fun SettingsScreen(
                             fontFamily = GlassFontFamily,
                             fontSize = 13.sp,
                         )
-                        Spacer(Modifier.height(6.dp))
+                        Spacer(Modifier.height(8.dp))
                         Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                             for (swatch in theme.swatches) {
                                 Box(
@@ -255,7 +262,7 @@ fun SettingsScreen(
                                         .size(16.dp)
                                         .clip(CircleShape)
                                         .background(swatch)
-                                        .border(1.dp, g.borderBottom, CircleShape),
+                                        .border(1.dp, g.hairlineStrong, CircleShape),
                                 )
                             }
                         }
@@ -272,10 +279,16 @@ fun SettingsScreen(
                         text = "Цель дня (минут)",
                         color = g.text,
                         fontFamily = GlassFontFamily,
-                        fontWeight = FontWeight.Bold,
-                        fontSize = 15.sp,
+                        fontWeight = FontWeight.Medium,
+                        fontSize = 14.sp,
                     )
-                    GlassBadge(text = "${settings.dailyGoalMinutes} мин", tone = GlassBadgeTone.ACCENT)
+                    Text(
+                        text = "${settings.dailyGoalMinutes} мин",
+                        color = g.accent,
+                        fontFamily = GlassFontFamily,
+                        fontWeight = FontWeight.Medium,
+                        fontSize = 13.sp,
+                    )
                 }
                 Slider(
                     value = settings.dailyGoalMinutes.toFloat(),
@@ -298,12 +311,12 @@ fun SettingsScreen(
                             modifier = Modifier.weight(1f),
                             minHeight = 36.dp,
                         ) {
-                            Text("${preset}м", fontFamily = GlassFontFamily, fontWeight = FontWeight.Bold, fontSize = 12.sp)
+                            Text("${preset}м", fontFamily = GlassFontFamily, fontWeight = FontWeight.Medium, fontSize = 12.sp)
                         }
                     }
                 }
 
-                Spacer(Modifier.height(10.dp))
+                Spacer(Modifier.height(12.dp))
                 AmbientSoundBar(
                     sound = settings.ambientSound,
                     volume = settings.ambientVolume,
@@ -314,16 +327,16 @@ fun SettingsScreen(
                 )
 
                 if (customSounds.isNotEmpty()) {
-                    Spacer(Modifier.height(10.dp))
+                    Spacer(Modifier.height(12.dp))
                     Text(
-                        text = "Мои загруженные звуки (${customSounds.size})",
+                        text = "Загруженные звуки (${customSounds.size})",
                         color = g.text,
                         fontFamily = GlassFontFamily,
-                        fontWeight = FontWeight.Bold,
+                        fontWeight = FontWeight.Medium,
                         fontSize = 14.sp,
                     )
-                    Spacer(Modifier.height(6.dp))
-                    val trackShape = remember { RoundedCornerShape(14.dp) }
+                    Spacer(Modifier.height(8.dp))
+                    val trackShape = remember { RoundedCornerShape(10.dp) }
                     for (track in customSounds) {
                         val soundKey = "custom:${track.id}"
                         val isActive = settings.ambientSound == soundKey
@@ -333,33 +346,42 @@ fun SettingsScreen(
                                 .fillMaxWidth()
                                 .padding(bottom = 6.dp)
                                 .clip(trackShape)
-                                .background(if (isActive) g.accentContainer else g.insetBg, trackShape)
-                                .border(1.dp, if (isActive) g.accent else g.borderBottom, trackShape)
+                                .background(if (isActive) g.chipActiveBg else g.surfaceRaised, trackShape)
+                                .border(1.dp, if (isActive) g.chipActiveBorder else g.hairline, trackShape)
                                 .padding(horizontal = 12.dp, vertical = 8.dp),
                             horizontalArrangement = Arrangement.SpaceBetween,
                             verticalAlignment = Alignment.CenterVertically,
                         ) {
-                            Column(
+                            Row(
                                 modifier = Modifier
                                     .weight(1f)
                                     .clickable { onSelectAmbientSound(if (isActive) "off" else soundKey) }
                                     .padding(end = 8.dp),
+                                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                                verticalAlignment = Alignment.CenterVertically,
                             ) {
-                                Text(
-                                    text = "♪ ${track.name}",
-                                    color = g.text,
-                                    fontFamily = GlassFontFamily,
-                                    fontWeight = FontWeight.SemiBold,
-                                    fontSize = 14.sp,
-                                    maxLines = 1,
-                                    overflow = TextOverflow.Ellipsis,
+                                FocusIcon(
+                                    id = "music",
+                                    sizeDp = 15.dp,
+                                    tint = if (isActive) g.accent else g.textMuted,
                                 )
-                                Text(
-                                    text = if (isActive) "Выбран · $sizeMb" else sizeMb,
-                                    color = if (isActive) g.accent else g.textMuted,
-                                    fontFamily = GlassFontFamily,
-                                    fontSize = 11.sp,
-                                )
+                                Column {
+                                    Text(
+                                        text = track.name,
+                                        color = g.text,
+                                        fontFamily = GlassFontFamily,
+                                        fontWeight = FontWeight.Medium,
+                                        fontSize = 14.sp,
+                                        maxLines = 1,
+                                        overflow = TextOverflow.Ellipsis,
+                                    )
+                                    Text(
+                                        text = if (isActive) "Выбран · $sizeMb" else sizeMb,
+                                        color = if (isActive) g.accent else g.textMuted,
+                                        fontFamily = GlassFontFamily,
+                                        fontSize = 11.sp,
+                                    )
+                                }
                             }
                             Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                                 GlassButton(
@@ -367,14 +389,14 @@ fun SettingsScreen(
                                     variant = GlassButtonVariant.NEUTRAL,
                                     minHeight = 32.dp,
                                 ) {
-                                    Text("Изм.", fontFamily = GlassFontFamily, fontSize = 12.sp)
+                                    Text("Изм.", fontFamily = GlassFontFamily, fontWeight = FontWeight.Medium, fontSize = 12.sp)
                                 }
                                 GlassButton(
                                     onClick = { onDeleteCustomSound(track.id) },
                                     variant = GlassButtonVariant.DANGER,
                                     minHeight = 32.dp,
                                 ) {
-                                    Text("Удал.", fontFamily = GlassFontFamily, fontSize = 12.sp)
+                                    Text("Удал.", fontFamily = GlassFontFamily, fontWeight = FontWeight.Medium, fontSize = 12.sp)
                                 }
                             }
                         }
@@ -398,15 +420,15 @@ fun SettingsScreen(
                     text = "Анти-отвлечение и разрешения",
                     color = g.text,
                     fontFamily = GlassFontFamily,
-                    fontWeight = FontWeight.Bold,
-                    fontSize = 18.sp,
+                    fontWeight = FontWeight.SemiBold,
+                    fontSize = 16.sp,
                 )
                 Spacer(Modifier.height(4.dp))
                 Text(
                     text = "Чтобы шторка вовремя останавливала отвлечения во время фокуса, выдайте системе 3 разрешения:",
                     color = g.textMuted,
                     fontFamily = GlassFontFamily,
-                    fontSize = 14.sp,
+                    fontSize = 13.sp,
                 )
                 Spacer(Modifier.height(8.dp))
 
@@ -428,8 +450,9 @@ fun SettingsScreen(
                         text = "Отсрочка «Ещё N мин»",
                         color = g.text,
                         fontFamily = GlassFontFamily,
-                        fontWeight = FontWeight.Bold,
-                        fontSize = 15.sp,
+                        fontWeight = FontWeight.Medium,
+                        fontSize = 14.sp,
+                        modifier = Modifier.weight(1f).padding(end = 8.dp),
                     )
                     Row(
                         horizontalArrangement = Arrangement.spacedBy(8.dp),
@@ -438,21 +461,23 @@ fun SettingsScreen(
                         GlassButton(
                             onClick = { onSetSnoozeMinutes(maxOf(1, settings.snoozeMinutes - 1)) },
                             variant = GlassButtonVariant.NEUTRAL,
+                            minHeight = 36.dp,
                         ) {
-                            Text("−", fontFamily = GlassFontFamily, fontWeight = FontWeight.Bold)
+                            Text("−", fontFamily = GlassFontFamily, fontWeight = FontWeight.Medium)
                         }
                         Text(
                             text = "${settings.snoozeMinutes} мин",
                             color = g.text,
                             fontFamily = GlassFontFamily,
-                            fontWeight = FontWeight.Bold,
-                            fontSize = 15.sp,
+                            fontWeight = FontWeight.SemiBold,
+                            fontSize = 14.sp,
                         )
                         GlassButton(
                             onClick = { onSetSnoozeMinutes(minOf(60, settings.snoozeMinutes + 1)) },
                             variant = GlassButtonVariant.NEUTRAL,
+                            minHeight = 36.dp,
                         ) {
-                            Text("+", fontFamily = GlassFontFamily, fontWeight = FontWeight.Bold)
+                            Text("+", fontFamily = GlassFontFamily, fontWeight = FontWeight.Medium)
                         }
                     }
                 }
@@ -470,7 +495,7 @@ fun SettingsScreen(
 
                 PermissionCard(
                     title = "Поверх других окон",
-                    description = "Нужно для показа полупрозрачной шторки поверх отвлекающего приложения.",
+                    description = "Нужно для показа шторки поверх отвлекающего приложения.",
                     granted = hasOverlayAccess,
                     buttonLabel = "Разрешить поверх окон",
                     onAction = { PermissionHelper.openOverlaySettings(context) },
@@ -501,31 +526,36 @@ fun SettingsScreen(
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
                     Text(
-                        text = "Выбор приложений для ограничения",
+                        text = "Приложения для ограничения",
                         color = g.text,
                         fontFamily = GlassFontFamily,
-                        fontWeight = FontWeight.Bold,
-                        fontSize = 17.sp,
-                        modifier = Modifier.weight(1f),
+                        fontWeight = FontWeight.SemiBold,
+                        fontSize = 16.sp,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                        modifier = Modifier.weight(1f).padding(end = 8.dp),
                     )
-                    GlassBadge(
+                    Text(
                         text = "${uiState.localConfig.blockedPackages.size} выбр.",
-                        tone = GlassBadgeTone.SECONDARY,
+                        color = g.textMuted,
+                        fontFamily = GlassFontFamily,
+                        fontWeight = FontWeight.Medium,
+                        fontSize = 12.sp,
                     )
                 }
                 Spacer(Modifier.height(4.dp))
                 Text(
-                    text = "Отметьте приложения, при открытии которых появится шторка. Частые отвлечения подсвечены сверху.",
+                    text = "Отметьте приложения, при открытии которых появится шторка. Частые отвлечения показаны сверху.",
                     color = g.textMuted,
                     fontFamily = GlassFontFamily,
-                    fontSize = 14.sp,
+                    fontSize = 13.sp,
                 )
-                Spacer(Modifier.height(8.dp))
+                Spacer(Modifier.height(10.dp))
 
                 GlassTextField(
                     value = appQuery,
                     onValueChange = { appQuery = it },
-                    placeholder = "Поиск по названию или пакету...",
+                    placeholder = "Поиск по названию или пакету",
                 )
             }
         }
@@ -537,7 +567,7 @@ fun SettingsScreen(
                         text = if (installedApps.isEmpty()) "Загрузка списка приложений..." else "Приложения не найдены.",
                         color = g.textMuted,
                         fontFamily = GlassFontFamily,
-                        fontSize = 14.sp,
+                        fontSize = 13.sp,
                     )
                 }
             }
@@ -557,35 +587,52 @@ fun SettingsScreen(
         }
 
         item(key = "sync_card", contentType = "sync_card") {
+            val dotColor = when (uiState.syncStatus.status.name) {
+                "CONNECTED" -> g.success
+                "CONNECTING" -> g.warning
+                "AUTH_ERROR" -> g.danger
+                "ERROR" -> g.warning
+                else -> g.textMuted
+            }
             GlassCard {
                 Row(
                     modifier = Modifier.fillMaxWidth(),
                     horizontalArrangement = Arrangement.SpaceBetween,
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
-                    Column(modifier = Modifier.weight(1f)) {
+                    Column(modifier = Modifier.weight(1f).padding(end = 8.dp)) {
                         Text(
                             text = "Синхронизация с сервером",
                             color = g.text,
                             fontFamily = GlassFontFamily,
-                            fontWeight = FontWeight.Bold,
-                            fontSize = 18.sp,
+                            fontWeight = FontWeight.SemiBold,
+                            fontSize = 16.sp,
                         )
                         Text(
                             text = "В очереди: ${uiState.pendingCount}",
                             color = g.textMuted,
                             fontFamily = GlassFontFamily,
-                            fontSize = 14.sp,
+                            fontSize = 13.sp,
                         )
                     }
-                    val tone = when (uiState.syncStatus.status.name) {
-                        "CONNECTED" -> GlassBadgeTone.SUCCESS
-                        "CONNECTING" -> GlassBadgeTone.WARNING
-                        "AUTH_ERROR" -> GlassBadgeTone.ACCENT
-                        "ERROR" -> GlassBadgeTone.WARNING
-                        else -> GlassBadgeTone.NEUTRAL
+                    Row(
+                        horizontalArrangement = Arrangement.spacedBy(6.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        Box(
+                            modifier = Modifier
+                                .size(6.dp)
+                                .clip(CircleShape)
+                                .background(dotColor),
+                        )
+                        Text(
+                            text = uiState.syncStatus.status.labelRu,
+                            color = dotColor,
+                            fontFamily = GlassFontFamily,
+                            fontWeight = FontWeight.Medium,
+                            fontSize = 12.sp,
+                        )
                     }
-                    GlassBadge(text = uiState.syncStatus.status.labelRu, tone = tone)
                 }
 
                 Spacer(Modifier.height(10.dp))
@@ -593,8 +640,8 @@ fun SettingsScreen(
                     text = "Адрес сервера",
                     color = g.text,
                     fontFamily = GlassFontFamily,
-                    fontWeight = FontWeight.SemiBold,
-                    fontSize = 14.sp,
+                    fontWeight = FontWeight.Medium,
+                    fontSize = 13.sp,
                 )
                 Spacer(Modifier.height(4.dp))
                 GlassTextField(
@@ -609,8 +656,8 @@ fun SettingsScreen(
                     text = "Токен синхронизации (SYNC_TOKEN)",
                     color = g.text,
                     fontFamily = GlassFontFamily,
-                    fontWeight = FontWeight.SemiBold,
-                    fontSize = 14.sp,
+                    fontWeight = FontWeight.Medium,
+                    fontSize = 13.sp,
                 )
                 Spacer(Modifier.height(4.dp))
                 GlassTextField(
@@ -626,8 +673,8 @@ fun SettingsScreen(
                         text = uiState.syncStatus.error,
                         color = g.warning,
                         fontFamily = GlassFontFamily,
-                        fontWeight = FontWeight.SemiBold,
-                        fontSize = 14.sp,
+                        fontWeight = FontWeight.Medium,
+                        fontSize = 13.sp,
                     )
                 }
 
@@ -637,12 +684,12 @@ fun SettingsScreen(
                         text = syncFeedback ?: "",
                         color = if (syncFeedbackIsError) g.danger else g.success,
                         fontFamily = GlassFontFamily,
-                        fontWeight = FontWeight.SemiBold,
-                        fontSize = 14.sp,
+                        fontWeight = FontWeight.Medium,
+                        fontSize = 13.sp,
                     )
                 }
 
-                Spacer(Modifier.height(10.dp))
+                Spacer(Modifier.height(12.dp))
                 Row(
                     modifier = Modifier.fillMaxWidth(),
                     horizontalArrangement = Arrangement.spacedBy(8.dp),
@@ -656,7 +703,7 @@ fun SettingsScreen(
                         variant = GlassButtonVariant.SECONDARY,
                         modifier = Modifier.weight(1f),
                     ) {
-                        Text("Сохранить", fontFamily = GlassFontFamily, fontWeight = FontWeight.Bold)
+                        Text("Сохранить", fontFamily = GlassFontFamily, fontWeight = FontWeight.Medium, maxLines = 1)
                     }
                     GlassButton(
                         onClick = {
@@ -672,13 +719,15 @@ fun SettingsScreen(
                             }
                         },
                         variant = GlassButtonVariant.PRIMARY,
-                        modifier = Modifier.weight(1.3f),
+                        modifier = Modifier.weight(1.2f),
                     ) {
                         Text(
-                            text = "Проверить и синхронизировать",
+                            text = "Проверить связь",
                             fontFamily = GlassFontFamily,
-                            fontWeight = FontWeight.Bold,
+                            fontWeight = FontWeight.SemiBold,
                             fontSize = 13.sp,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
                         )
                     }
                 }
@@ -713,7 +762,7 @@ private fun InstalledAppRow(
     onToggle: () -> Unit,
 ) {
     val g = LocalGlassColors.current
-    val rowShape = remember { RoundedCornerShape(16.dp) }
+    val rowShape = remember { RoundedCornerShape(10.dp) }
     val trackShape = remember { RoundedCornerShape(999.dp) }
     Row(
         modifier = Modifier
@@ -721,44 +770,36 @@ private fun InstalledAppRow(
             .defaultMinSize(minHeight = 48.dp)
             .clip(rowShape)
             .background(
-                color = when {
-                    checked -> g.accentContainer
-                    app.isCommonDistractor -> g.panelTop.copy(alpha = 0.78f)
-                    else -> g.insetBg
-                },
+                color = if (checked) g.chipActiveBg else g.surface,
                 shape = rowShape,
             )
             .border(
                 width = 1.dp,
-                color = if (checked) g.accent.copy(alpha = 0.60f) else g.borderBottom,
+                color = if (checked) g.chipActiveBorder else g.hairline,
                 shape = rowShape,
             )
             .clickable(onClick = onToggle)
-            .padding(horizontal = 12.dp, vertical = 8.dp),
+            .padding(horizontal = 12.dp, vertical = 10.dp),
         horizontalArrangement = Arrangement.SpaceBetween,
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        Column(modifier = Modifier.weight(1f).padding(end = 8.dp)) {
-            Row(
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(6.dp),
-            ) {
-                Text(
-                    text = app.label,
-                    color = g.text,
-                    fontFamily = GlassFontFamily,
-                    fontWeight = FontWeight.SemiBold,
-                    fontSize = 15.sp,
-                )
-                if (app.isCommonDistractor) {
-                    GlassBadge(text = "Отвлекает", tone = GlassBadgeTone.WARNING)
-                }
-            }
+        Column(modifier = Modifier.weight(1f).padding(end = 10.dp)) {
             Text(
-                text = app.packageName,
-                color = g.textMuted,
+                text = app.label,
+                color = g.text,
                 fontFamily = GlassFontFamily,
-                fontSize = 12.sp,
+                fontWeight = FontWeight.Medium,
+                fontSize = 14.sp,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+            )
+            Text(
+                text = if (app.isCommonDistractor) "${app.packageName} · Частое отвлечение" else app.packageName,
+                color = if (app.isCommonDistractor) g.warning else g.textMuted,
+                fontFamily = GlassFontFamily,
+                fontSize = 11.sp,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
             )
         }
 
@@ -766,8 +807,8 @@ private fun InstalledAppRow(
             modifier = Modifier
                 .size(width = 44.dp, height = 24.dp)
                 .clip(trackShape)
-                .background(if (checked) g.accent else g.insetBg, trackShape)
-                .border(1.dp, if (checked) g.accent else g.borderBottom, trackShape)
+                .background(if (checked) g.accent else g.surfaceRaised, trackShape)
+                .border(1.dp, if (checked) g.accent else g.hairlineStrong, trackShape)
                 .padding(2.dp),
             contentAlignment = Alignment.CenterStart,
         ) {
@@ -776,7 +817,7 @@ private fun InstalledAppRow(
                     .offset(x = if (checked) 20.dp else 0.dp)
                     .size(18.dp)
                     .clip(CircleShape)
-                    .background(Color.White, CircleShape),
+                    .background(if (checked) g.accentText else Color.White, CircleShape),
             )
         }
     }
@@ -797,8 +838,8 @@ private fun RenameSoundDialog(
                 text = "Переименовать звук",
                 color = g.text,
                 fontFamily = GlassFontFamily,
-                fontWeight = FontWeight.Bold,
-                fontSize = 18.sp,
+                fontWeight = FontWeight.SemiBold,
+                fontSize = 16.sp,
             )
             Spacer(Modifier.height(10.dp))
             GlassTextField(
@@ -816,14 +857,14 @@ private fun RenameSoundDialog(
                     variant = GlassButtonVariant.NEUTRAL,
                     modifier = Modifier.weight(1f),
                 ) {
-                    Text("Отмена", fontFamily = GlassFontFamily, fontWeight = FontWeight.Bold)
+                    Text("Отмена", fontFamily = GlassFontFamily, fontWeight = FontWeight.Medium)
                 }
                 GlassButton(
                     onClick = { onConfirm(draft.ifBlank { track.name }) },
                     variant = GlassButtonVariant.PRIMARY,
                     modifier = Modifier.weight(1f),
                 ) {
-                    Text("Сохранить", fontFamily = GlassFontFamily, fontWeight = FontWeight.Bold)
+                    Text("Сохранить", fontFamily = GlassFontFamily, fontWeight = FontWeight.SemiBold)
                 }
             }
         }
@@ -839,14 +880,14 @@ private fun PermissionCard(
     onAction: () -> Unit,
 ) {
     val g = LocalGlassColors.current
-    val shape = remember { RoundedCornerShape(16.dp) }
+    val shape = remember { RoundedCornerShape(10.dp) }
 
     Column(
         modifier = Modifier
             .fillMaxWidth()
             .clip(shape)
-            .background(g.insetBg, shape)
-            .border(1.dp, g.borderBottom, shape)
+            .background(g.surfaceRaised, shape)
+            .border(1.dp, g.hairline, shape)
             .padding(12.dp),
     ) {
         Row(
@@ -858,13 +899,16 @@ private fun PermissionCard(
                 text = title,
                 color = g.text,
                 fontFamily = GlassFontFamily,
-                fontWeight = FontWeight.SemiBold,
-                fontSize = 15.sp,
+                fontWeight = FontWeight.Medium,
+                fontSize = 14.sp,
                 modifier = Modifier.weight(1f).padding(end = 8.dp),
             )
-            GlassBadge(
+            Text(
                 text = if (granted) "Выдано" else "Требуется",
-                tone = if (granted) GlassBadgeTone.SUCCESS else GlassBadgeTone.WARNING,
+                color = if (granted) g.success else g.warning,
+                fontFamily = GlassFontFamily,
+                fontWeight = FontWeight.Medium,
+                fontSize = 12.sp,
             )
         }
         Spacer(Modifier.height(4.dp))
@@ -872,7 +916,7 @@ private fun PermissionCard(
             text = description,
             color = g.textMuted,
             fontFamily = GlassFontFamily,
-            fontSize = 13.sp,
+            fontSize = 12.sp,
         )
         if (!granted) {
             Spacer(Modifier.height(8.dp))
@@ -884,8 +928,10 @@ private fun PermissionCard(
                 Text(
                     text = buttonLabel,
                     fontFamily = GlassFontFamily,
-                    fontWeight = FontWeight.Bold,
-                    fontSize = 14.sp,
+                    fontWeight = FontWeight.SemiBold,
+                    fontSize = 13.sp,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
                 )
             }
         }

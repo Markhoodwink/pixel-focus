@@ -15,6 +15,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import ru.markkun.pixelfocus.BuildConfig
@@ -37,25 +38,23 @@ fun AboutAppCard(
             horizontalArrangement = Arrangement.SpaceBetween,
             verticalAlignment = Alignment.CenterVertically,
         ) {
-            Column(modifier = Modifier.weight(1f)) {
-                Text(
-                    text = "О приложении",
-                    color = g.text,
-                    fontFamily = GlassFontFamily,
-                    fontWeight = FontWeight.Bold,
-                    fontSize = 18.sp,
-                )
-                Text(
-                    text = "PixelFocus v$versionName",
-                    color = g.textMuted,
-                    fontFamily = GlassFontFamily,
-                    fontSize = 13.sp,
-                )
-            }
-            GlassBadge(text = "v$versionName", tone = GlassBadgeTone.SECONDARY)
+            Text(
+                text = "О приложении",
+                color = g.text,
+                fontFamily = GlassFontFamily,
+                fontWeight = FontWeight.SemiBold,
+                fontSize = 16.sp,
+            )
+            Text(
+                text = "v$versionName",
+                color = g.textMuted,
+                fontFamily = GlassFontFamily,
+                fontWeight = FontWeight.Medium,
+                fontSize = 13.sp,
+            )
         }
 
-        Spacer(Modifier.height(10.dp))
+        Spacer(Modifier.height(8.dp))
 
         val (statusText, statusColor) = when (updateStatus) {
             AndroidUpdateStatus.Idle -> "Проверьте наличие новой версии на GitHub Releases." to g.textMuted
@@ -69,8 +68,8 @@ fun AboutAppCard(
             text = statusText,
             color = statusColor,
             fontFamily = GlassFontFamily,
-            fontWeight = FontWeight.SemiBold,
-            fontSize = 14.sp,
+            fontWeight = FontWeight.Medium,
+            fontSize = 13.sp,
         )
 
         Spacer(Modifier.height(10.dp))
@@ -88,8 +87,10 @@ fun AboutAppCard(
                 Text(
                     text = if (updateStatus is AndroidUpdateStatus.Checking) "Проверка..." else "Проверить обновления",
                     fontFamily = GlassFontFamily,
-                    fontWeight = FontWeight.Bold,
+                    fontWeight = FontWeight.Medium,
                     fontSize = 13.sp,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
                 )
             }
 
@@ -107,10 +108,11 @@ fun AboutAppCard(
                     modifier = Modifier.weight(1f),
                 ) {
                     Text(
-                        text = "Скачать обновление",
+                        text = "Скачать APK",
                         fontFamily = GlassFontFamily,
-                        fontWeight = FontWeight.Bold,
+                        fontWeight = FontWeight.SemiBold,
                         fontSize = 13.sp,
+                        maxLines = 1,
                     )
                 }
             }

@@ -9,6 +9,7 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
@@ -19,7 +20,9 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -34,6 +37,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import kotlinx.coroutines.delay
@@ -52,8 +56,6 @@ import ru.markkun.pixelfocus.ui.components.AmbientSoundBar
 import ru.markkun.pixelfocus.ui.components.BreakRecoverySection
 import ru.markkun.pixelfocus.ui.components.EyeReset2020Dialog
 import ru.markkun.pixelfocus.ui.components.FocusIcon
-import ru.markkun.pixelfocus.ui.components.GlassBadge
-import ru.markkun.pixelfocus.ui.components.GlassBadgeTone
 import ru.markkun.pixelfocus.ui.components.GlassButton
 import ru.markkun.pixelfocus.ui.components.GlassButtonVariant
 import ru.markkun.pixelfocus.ui.components.GlassCard
@@ -150,7 +152,7 @@ fun FocusScreen(
 
     LazyColumn(
         modifier = Modifier.fillMaxSize(),
-        contentPadding = PaddingValues(horizontal = 14.dp, vertical = 10.dp),
+        contentPadding = PaddingValues(horizontal = 16.dp, vertical = 12.dp),
         verticalArrangement = Arrangement.spacedBy(12.dp),
     ) {
         if (showTopInsight) {
@@ -176,40 +178,57 @@ fun FocusScreen(
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
                     Row(
-                        modifier = Modifier.weight(1f),
+                        modifier = Modifier.weight(1f).padding(end = 8.dp),
                         horizontalArrangement = Arrangement.spacedBy(8.dp),
                         verticalAlignment = Alignment.CenterVertically,
                     ) {
                         val headerIcon = active?.modeIcon ?: selectedMode?.icon
                         if (headerIcon != null) {
-                            FocusIcon(id = headerIcon, sizeDp = 18.dp)
+                            FocusIcon(id = headerIcon, sizeDp = 16.dp, tint = g.textMuted)
                         }
                         Text(
                             text = active?.modeName ?: selectedMode?.let { "Режим: ${it.name}" } ?: "Таймер фокуса",
                             color = g.text,
                             fontFamily = GlassFontFamily,
-                            fontWeight = FontWeight.Bold,
-                            fontSize = 16.sp,
+                            fontWeight = FontWeight.SemiBold,
+                            fontSize = 15.sp,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
                         )
                     }
-                    val (badgeText, badgeTone) = when {
-                        active == null -> "Готов" to GlassBadgeTone.NEUTRAL
-                        phase == "awaiting_break" -> "Раунд завершён" to GlassBadgeTone.SUCCESS
-                        phase == "break" && active.status == "running" -> "Перерыв" to GlassBadgeTone.SECONDARY
-                        phase == "break" -> "Перерыв (пауза)" to GlassBadgeTone.WARNING
-                        phase == "awaiting_next_focus" -> "Перерыв окончен" to GlassBadgeTone.SUCCESS
-                        isOvertime && active.status == "running" -> "Доп. время" to GlassBadgeTone.SECONDARY
-                        isOvertime -> "Пауза · Доп. время" to GlassBadgeTone.WARNING
-                        active.status == "running" -> "Идёт фокус" to GlassBadgeTone.ACCENT
-                        else -> "На паузе" to GlassBadgeTone.WARNING
+                    val (statusLabel, statusDotColor) = when {
+                        active == null -> "Готов" to g.textMuted
+                        phase == "awaiting_break" -> "Раунд завершён" to g.success
+                        phase == "break" && active.status == "running" -> "Перерыв" to g.success
+                        phase == "break" -> "Пауза перерыва" to g.warning
+                        phase == "awaiting_next_focus" -> "Перерыв окончен" to g.success
+                        isOvertime && active.status == "running" -> "Доп. время" to g.warning
+                        isOvertime -> "Пауза · Доп. время" to g.warning
+                        active.status == "running" -> "Идёт фокус" to g.accent
+                        else -> "На паузе" to g.warning
                     }
-                    GlassBadge(
-                        text = badgeText,
-                        tone = badgeTone,
-                    )
+                    Row(
+                        horizontalArrangement = Arrangement.spacedBy(6.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        Box(
+                            modifier = Modifier
+                                .size(6.dp)
+                                .clip(CircleShape)
+                                .background(statusDotColor),
+                        )
+                        Text(
+                            text = statusLabel,
+                            color = if (active == null) g.textMuted else statusDotColor,
+                            fontFamily = GlassFontFamily,
+                            fontWeight = FontWeight.Medium,
+                            fontSize = 12.sp,
+                            maxLines = 1,
+                        )
+                    }
                 }
 
-                Spacer(Modifier.height(10.dp))
+                Spacer(Modifier.height(12.dp))
 
                 LiveSessionTimerDisplay(
                     active = active,
@@ -264,7 +283,7 @@ fun FocusScreen(
         }
 
         item(key = "quick_modes", contentType = "quick_modes") {
-            GlassCard(contentPadding = PaddingValues(14.dp)) {
+            GlassCard(contentPadding = PaddingValues(16.dp)) {
                 Row(
                     modifier = Modifier.fillMaxWidth(),
                     horizontalArrangement = Arrangement.SpaceBetween,
@@ -274,7 +293,7 @@ fun FocusScreen(
                         text = "Ваши режимы",
                         color = g.text,
                         fontFamily = GlassFontFamily,
-                        fontWeight = FontWeight.Bold,
+                        fontWeight = FontWeight.SemiBold,
                         fontSize = 15.sp,
                     )
                     GlassButton(
@@ -282,7 +301,7 @@ fun FocusScreen(
                         variant = GlassButtonVariant.NEUTRAL,
                         minHeight = 32.dp,
                     ) {
-                        Text("+ Новый режим", fontFamily = GlassFontFamily, fontWeight = FontWeight.SemiBold, fontSize = 12.sp)
+                        Text("+ Новый режим", fontFamily = GlassFontFamily, fontWeight = FontWeight.Medium, fontSize = 12.sp)
                     }
                 }
 
@@ -292,11 +311,11 @@ fun FocusScreen(
                     Row(
                         modifier = Modifier
                             .fillMaxWidth()
-                            .clip(RoundedCornerShape(14.dp))
-                            .background(g.insetBg)
-                            .border(1.dp, g.borderBottom, RoundedCornerShape(14.dp))
+                            .clip(RoundedCornerShape(10.dp))
+                            .background(g.surfaceRaised)
+                            .border(1.dp, g.hairline, RoundedCornerShape(10.dp))
                             .padding(horizontal = 12.dp, vertical = 10.dp),
-                        horizontalArrangement = Arrangement.SpaceBetween,
+                        horizontalArrangement = Arrangement.spacedBy(10.dp),
                         verticalAlignment = Alignment.CenterVertically,
                     ) {
                         Text(
@@ -311,11 +330,11 @@ fun FocusScreen(
                             variant = GlassButtonVariant.PRIMARY,
                             minHeight = 36.dp,
                         ) {
-                            Text("+ Создать", fontFamily = GlassFontFamily, fontWeight = FontWeight.Bold, fontSize = 13.sp)
+                            Text("+ Создать", fontFamily = GlassFontFamily, fontWeight = FontWeight.SemiBold, fontSize = 13.sp)
                         }
                     }
                 } else {
-                    val chipShape = remember { RoundedCornerShape(12.dp) }
+                    val chipShape = remember { RoundedCornerShape(8.dp) }
                     FlowRow(
                         horizontalArrangement = Arrangement.spacedBy(6.dp),
                         verticalArrangement = Arrangement.spacedBy(6.dp),
@@ -331,26 +350,33 @@ fun FocusScreen(
                             Row(
                                 modifier = Modifier
                                     .clip(chipShape)
-                                    .background(if (selected) g.accentContainer else g.insetBg, chipShape)
-                                    .border(1.dp, if (selected) g.accent else g.borderBottom, chipShape)
+                                    .background(if (selected) g.chipActiveBg else g.surfaceRaised, chipShape)
+                                    .border(1.dp, if (selected) g.chipActiveBorder else g.hairline, chipShape)
                                     .clickable(enabled = active == null) { selectedModeId = mode.id }
                                     .padding(horizontal = 10.dp, vertical = 7.dp),
                                 verticalAlignment = Alignment.CenterVertically,
                                 horizontalArrangement = Arrangement.spacedBy(6.dp),
                             ) {
-                                FocusIcon(id = mode.icon, sizeDp = 15.dp)
+                                FocusIcon(
+                                    id = mode.icon,
+                                    sizeDp = 15.dp,
+                                    tint = if (selected) g.chipActiveText else g.textMuted,
+                                )
                                 Text(
                                     text = mode.name,
-                                    color = g.text,
+                                    color = if (selected) g.chipActiveText else g.text,
                                     fontFamily = GlassFontFamily,
-                                    fontWeight = FontWeight.SemiBold,
+                                    fontWeight = FontWeight.Medium,
                                     fontSize = 13.sp,
+                                    maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis,
                                 )
                                 Text(
                                     text = protoTag,
                                     color = g.textMuted,
                                     fontFamily = GlassFontFamily,
                                     fontSize = 12.sp,
+                                    maxLines = 1,
                                 )
                             }
                         }
@@ -360,7 +386,7 @@ fun FocusScreen(
         }
 
         item(key = "ambient_sound", contentType = "ambient_sound") {
-            GlassCard(contentPadding = PaddingValues(12.dp)) {
+            GlassCard(contentPadding = PaddingValues(16.dp)) {
                 AmbientSoundBar(
                     sound = uiState.syncState.settings.ambientSound,
                     volume = uiState.syncState.settings.ambientVolume,
@@ -368,6 +394,7 @@ fun FocusScreen(
                     onSelectSound = onSelectAmbientSound,
                     onChangeVolume = onChangeAmbientVolume,
                     onAddCustomSound = { audioPickerLauncher.launch(arrayOf("audio/*")) },
+                    embedded = true,
                 )
             }
         }
@@ -383,10 +410,18 @@ fun FocusScreen(
                         horizontalArrangement = Arrangement.SpaceBetween,
                         verticalAlignment = Alignment.CenterVertically,
                     ) {
-                        Text("Цель дня", color = g.textMuted, fontFamily = GlassFontFamily, fontSize = 12.sp)
-                        GlassBadge(
+                        Text(
+                            text = "Цель дня",
+                            color = g.textMuted,
+                            fontFamily = GlassFontFamily,
+                            fontSize = 12.sp,
+                        )
+                        Text(
                             text = "${uiState.dailyGoal.todayGoalPercent}%",
-                            tone = if (uiState.dailyGoal.todayGoalCompleted) GlassBadgeTone.SUCCESS else GlassBadgeTone.ACCENT,
+                            color = if (uiState.dailyGoal.todayGoalCompleted) g.success else g.accent,
+                            fontFamily = GlassFontFamily,
+                            fontWeight = FontWeight.Medium,
+                            fontSize = 12.sp,
                         )
                     }
                     Spacer(Modifier.height(4.dp))
@@ -394,25 +429,42 @@ fun FocusScreen(
                         text = "${uiState.dailyGoal.todayMinutes}/${uiState.dailyGoal.goalMinutes} мин",
                         color = g.text,
                         fontFamily = GlassFontFamily,
-                        fontWeight = FontWeight.Bold,
-                        fontSize = 16.sp,
+                        fontWeight = FontWeight.SemiBold,
+                        fontSize = 17.sp,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                    )
+                    Text(
+                        text = if (uiState.dailyGoal.todayGoalCompleted) "Выполнена" else "В процессе",
+                        color = g.textMuted,
+                        fontFamily = GlassFontFamily,
+                        fontSize = 11.sp,
+                        maxLines = 1,
                     )
                 }
                 GlassCard(modifier = Modifier.weight(1f)) {
-                    Text("Серия", color = g.textMuted, fontFamily = GlassFontFamily, fontSize = 12.sp)
+                    Text(
+                        text = "Серия",
+                        color = g.textMuted,
+                        fontFamily = GlassFontFamily,
+                        fontSize = 12.sp,
+                    )
                     Spacer(Modifier.height(4.dp))
                     Text(
                         text = "${uiState.stats.currentStreakDays} ${Formatters.pluralizeRu(uiState.stats.currentStreakDays, "день", "дня", "дней")}",
                         color = g.text,
                         fontFamily = GlassFontFamily,
-                        fontWeight = FontWeight.Bold,
-                        fontSize = 16.sp,
+                        fontWeight = FontWeight.SemiBold,
+                        fontSize = 17.sp,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
                     )
                     Text(
                         text = "Рекорд: ${uiState.stats.bestStreakDays}",
                         color = g.textMuted,
                         fontFamily = GlassFontFamily,
                         fontSize = 11.sp,
+                        maxLines = 1,
                     )
                 }
             }
@@ -424,20 +476,28 @@ fun FocusScreen(
                 horizontalArrangement = Arrangement.spacedBy(10.dp),
             ) {
                 GlassCard(modifier = Modifier.weight(1f)) {
-                    Text("Дисциплина", color = g.textMuted, fontFamily = GlassFontFamily, fontSize = 12.sp)
+                    Text(
+                        text = "Дисциплина",
+                        color = g.textMuted,
+                        fontFamily = GlassFontFamily,
+                        fontSize = 12.sp,
+                    )
                     Spacer(Modifier.height(4.dp))
                     Text(
                         text = "${uiState.stats.discipline.cleanPercent}% чистых",
                         color = g.text,
                         fontFamily = GlassFontFamily,
-                        fontWeight = FontWeight.Bold,
-                        fontSize = 16.sp,
+                        fontWeight = FontWeight.SemiBold,
+                        fontSize = 17.sp,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
                     )
                     Text(
                         text = "Отбито: ${uiState.stats.discipline.resistedCount}",
                         color = g.success,
                         fontFamily = GlassFontFamily,
                         fontSize = 11.sp,
+                        maxLines = 1,
                     )
                 }
                 GlassCard(
@@ -445,20 +505,29 @@ fun FocusScreen(
                         .weight(1f)
                         .clickable { onGoToStats() },
                 ) {
-                    Text("Статистика →", color = g.accent, fontFamily = GlassFontFamily, fontWeight = FontWeight.SemiBold, fontSize = 12.sp)
+                    Text(
+                        text = "Статистика →",
+                        color = g.accent,
+                        fontFamily = GlassFontFamily,
+                        fontWeight = FontWeight.Medium,
+                        fontSize = 12.sp,
+                    )
                     Spacer(Modifier.height(4.dp))
                     Text(
                         text = Formatters.formatDurationRu(uiState.stats.todaySec),
                         color = g.text,
                         fontFamily = GlassFontFamily,
-                        fontWeight = FontWeight.Bold,
-                        fontSize = 16.sp,
+                        fontWeight = FontWeight.SemiBold,
+                        fontSize = 17.sp,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
                     )
                     Text(
                         text = uiState.syncStatus.status.labelRu,
                         color = g.textMuted,
                         fontFamily = GlassFontFamily,
                         fontSize = 11.sp,
+                        maxLines = 1,
                     )
                 }
             }
@@ -601,7 +670,7 @@ private fun LiveSessionTimerDisplay(
         phase == "awaiting_next_focus" ->
             "Перерыв завершён · можно начинать следующий раунд"
         isOvertime ->
-            "Доп. время (+${(active?.overtimeAddedSec ?: 0) / 60} мин) · Всего: ${Formatters.formatDurationRu(phaseElapsed)}"
+            "Доп. время (+${(active.overtimeAddedSec ?: 0) / 60} мин) · Всего: ${Formatters.formatDurationRu(phaseElapsed)}"
         else ->
             "Прошло: ${Formatters.formatDurationRu(phaseElapsed)} · Отбито: ${active.resistedDistractions}"
     }
@@ -684,7 +753,7 @@ private fun LiveSessionTimerDisplay(
             Text(
                 text = "Начать фокус",
                 fontFamily = GlassFontFamily,
-                fontWeight = FontWeight.Bold,
+                fontWeight = FontWeight.SemiBold,
                 fontSize = 15.sp,
             )
         }

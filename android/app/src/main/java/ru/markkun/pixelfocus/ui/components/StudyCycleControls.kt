@@ -7,9 +7,7 @@ import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -23,6 +21,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import ru.markkun.pixelfocus.data.ActiveSession
@@ -44,7 +43,7 @@ fun ProtocolSelectorSection(
     modifier: Modifier = Modifier,
 ) {
     val g = LocalGlassColors.current
-    val chipShape = remember { RoundedCornerShape(12.dp) }
+    val chipShape = remember { RoundedCornerShape(8.dp) }
     val activePreset = StudyCycles.getPreset(selectedProtocol)
 
     Column(
@@ -62,18 +61,19 @@ fun ProtocolSelectorSection(
                 Row(
                     modifier = Modifier
                         .clip(chipShape)
-                        .background(if (selected) g.accentContainer else g.insetBg, chipShape)
-                        .border(1.dp, if (selected) g.accent else g.borderBottom, chipShape)
+                        .background(if (selected) g.chipActiveBg else g.surfaceRaised, chipShape)
+                        .border(1.dp, if (selected) g.chipActiveBorder else g.hairline, chipShape)
                         .clickable { onSelectProtocol(preset.id) }
                         .padding(horizontal = 12.dp, vertical = 8.dp),
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
                     Text(
                         text = preset.shortLabel,
-                        color = if (selected) g.text else g.textMuted,
+                        color = if (selected) g.chipActiveText else g.textSecondary,
                         fontFamily = GlassFontFamily,
-                        fontWeight = if (selected) FontWeight.Bold else FontWeight.SemiBold,
+                        fontWeight = FontWeight.Medium,
                         fontSize = 13.sp,
+                        maxLines = 1,
                     )
                 }
             }
@@ -111,15 +111,15 @@ fun CustomCycleSteppers(
     modifier: Modifier = Modifier,
 ) {
     val g = LocalGlassColors.current
-    val cardShape = remember { RoundedCornerShape(14.dp) }
+    val cardShape = remember { RoundedCornerShape(10.dp) }
 
     Column(
         modifier = modifier
             .fillMaxWidth()
             .clip(cardShape)
-            .background(g.insetBg, cardShape)
-            .border(1.dp, g.borderBottom, cardShape)
-            .padding(10.dp),
+            .background(g.surfaceRaised, cardShape)
+            .border(1.dp, g.hairline, cardShape)
+            .padding(12.dp),
         verticalArrangement = Arrangement.spacedBy(8.dp),
     ) {
         StepperRow(
@@ -188,11 +188,13 @@ private fun StepperRow(
     ) {
         Text(
             text = label,
-            color = g.text,
+            color = g.textSecondary,
             fontFamily = GlassFontFamily,
             fontWeight = FontWeight.Medium,
             fontSize = 13.sp,
-            modifier = Modifier.weight(1f),
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis,
+            modifier = Modifier.weight(1f).padding(end = 8.dp),
         )
         Row(
             horizontalArrangement = Arrangement.spacedBy(8.dp),
@@ -203,21 +205,22 @@ private fun StepperRow(
                 variant = GlassButtonVariant.NEUTRAL,
                 minHeight = 32.dp,
             ) {
-                Text("−", fontFamily = GlassFontFamily, fontWeight = FontWeight.Bold, fontSize = 14.sp)
+                Text("−", fontFamily = GlassFontFamily, fontWeight = FontWeight.Medium, fontSize = 14.sp)
             }
             Text(
                 text = valueText,
                 color = g.text,
                 fontFamily = GlassFontFamily,
-                fontWeight = FontWeight.Bold,
+                fontWeight = FontWeight.SemiBold,
                 fontSize = 13.sp,
+                maxLines = 1,
             )
             GlassButton(
                 onClick = onPlus,
                 variant = GlassButtonVariant.NEUTRAL,
                 minHeight = 32.dp,
             ) {
-                Text("+", fontFamily = GlassFontFamily, fontWeight = FontWeight.Bold, fontSize = 14.sp)
+                Text("+", fontFamily = GlassFontFamily, fontWeight = FontWeight.Medium, fontSize = 14.sp)
             }
         }
     }
@@ -260,7 +263,9 @@ fun ActiveCyclePhaseControls(
                     Text(
                         text = "Начать перерыв ($breakMin мин)",
                         fontFamily = GlassFontFamily,
-                        fontWeight = FontWeight.Bold,
+                        fontWeight = FontWeight.SemiBold,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
                     )
                 }
                 Row(
@@ -275,8 +280,10 @@ fun ActiveCyclePhaseControls(
                         Text(
                             text = "Дожать +5 мин",
                             fontFamily = GlassFontFamily,
-                            fontWeight = FontWeight.Bold,
+                            fontWeight = FontWeight.Medium,
                             fontSize = 13.sp,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
                         )
                     }
                     GlassButton(
@@ -285,10 +292,12 @@ fun ActiveCyclePhaseControls(
                         modifier = Modifier.weight(1.1f),
                     ) {
                         Text(
-                            text = "Пропустить к раунду $nextRound",
+                            text = "К раунду $nextRound",
                             fontFamily = GlassFontFamily,
-                            fontWeight = FontWeight.SemiBold,
-                            fontSize = 12.sp,
+                            fontWeight = FontWeight.Medium,
+                            fontSize = 13.sp,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
                         )
                     }
                 }
@@ -301,8 +310,9 @@ fun ActiveCyclePhaseControls(
                     Text(
                         text = "Завершить цикл",
                         fontFamily = GlassFontFamily,
-                        fontWeight = FontWeight.Bold,
+                        fontWeight = FontWeight.Medium,
                         fontSize = 13.sp,
+                        maxLines = 1,
                     )
                 }
             }
@@ -322,7 +332,8 @@ fun ActiveCyclePhaseControls(
                         Text(
                             text = if (isRunning) "Пауза" else "Продолжить",
                             fontFamily = GlassFontFamily,
-                            fontWeight = FontWeight.Bold,
+                            fontWeight = FontWeight.Medium,
+                            maxLines = 1,
                         )
                     }
                     GlassButton(
@@ -330,7 +341,12 @@ fun ActiveCyclePhaseControls(
                         variant = GlassButtonVariant.NEUTRAL,
                         modifier = Modifier.weight(0.7f),
                     ) {
-                        Text("+5 мин", fontFamily = GlassFontFamily, fontWeight = FontWeight.Bold)
+                        Text(
+                            text = "+5 мин",
+                            fontFamily = GlassFontFamily,
+                            fontWeight = FontWeight.Medium,
+                            maxLines = 1,
+                        )
                     }
                 }
                 Row(
@@ -340,13 +356,15 @@ fun ActiveCyclePhaseControls(
                     GlassButton(
                         onClick = { onStartNextRound(null) },
                         variant = GlassButtonVariant.PRIMARY,
-                        modifier = Modifier.weight(1.2f),
+                        modifier = Modifier.weight(1.1f),
                     ) {
                         Text(
-                            text = "Пропустить к раунду $nextRound",
+                            text = "Раунд $nextRound",
                             fontFamily = GlassFontFamily,
-                            fontWeight = FontWeight.Bold,
+                            fontWeight = FontWeight.SemiBold,
                             fontSize = 13.sp,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
                         )
                     }
                     GlassButton(
@@ -357,8 +375,10 @@ fun ActiveCyclePhaseControls(
                         Text(
                             text = "Завершить цикл",
                             fontFamily = GlassFontFamily,
-                            fontWeight = FontWeight.Bold,
+                            fontWeight = FontWeight.Medium,
                             fontSize = 13.sp,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
                         )
                     }
                 }
@@ -384,7 +404,8 @@ fun ActiveCyclePhaseControls(
                     Text(
                         text = "Начать раунд $nextRound",
                         fontFamily = GlassFontFamily,
-                        fontWeight = FontWeight.Bold,
+                        fontWeight = FontWeight.SemiBold,
+                        maxLines = 1,
                     )
                 }
                 Row(
@@ -396,14 +417,21 @@ fun ActiveCyclePhaseControls(
                         variant = GlassButtonVariant.SECONDARY,
                         modifier = Modifier.weight(1f),
                     ) {
-                        Text("+5 мин", fontFamily = GlassFontFamily, fontWeight = FontWeight.Bold)
+                        Text("+5 мин", fontFamily = GlassFontFamily, fontWeight = FontWeight.Medium, maxLines = 1)
                     }
                     GlassButton(
                         onClick = onOpenFinishDialog,
                         variant = GlassButtonVariant.NEUTRAL,
                         modifier = Modifier.weight(1f),
                     ) {
-                        Text("Завершить цикл", fontFamily = GlassFontFamily, fontWeight = FontWeight.Bold)
+                        Text(
+                            text = "Завершить цикл",
+                            fontFamily = GlassFontFamily,
+                            fontWeight = FontWeight.Medium,
+                            fontSize = 13.sp,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
+                        )
                     }
                 }
             }
@@ -420,8 +448,9 @@ fun ActiveCyclePhaseControls(
                         Text(
                             text = "На перерыв",
                             fontFamily = GlassFontFamily,
-                            fontWeight = FontWeight.Bold,
+                            fontWeight = FontWeight.SemiBold,
                             fontSize = 15.sp,
+                            maxLines = 1,
                         )
                     }
 
@@ -437,7 +466,8 @@ fun ActiveCyclePhaseControls(
                             Text(
                                 text = if (isRunning) "Пауза" else "Продолжить",
                                 fontFamily = GlassFontFamily,
-                                fontWeight = FontWeight.Bold,
+                                fontWeight = FontWeight.Medium,
+                                maxLines = 1,
                             )
                         }
                         GlassButton(
@@ -445,7 +475,7 @@ fun ActiveCyclePhaseControls(
                             variant = GlassButtonVariant.NEUTRAL,
                             modifier = Modifier.weight(0.75f),
                         ) {
-                            Text("+5 мин", fontFamily = GlassFontFamily, fontWeight = FontWeight.Bold)
+                            Text("+5 мин", fontFamily = GlassFontFamily, fontWeight = FontWeight.Medium, maxLines = 1)
                         }
                     }
 
@@ -453,14 +483,15 @@ fun ActiveCyclePhaseControls(
                         onClick = onOpenFinishDialog,
                         variant = GlassButtonVariant.NEUTRAL,
                         modifier = Modifier.fillMaxWidth(),
-                        minHeight = 38.dp,
+                        minHeight = 40.dp,
                     ) {
                         Text(
                             text = "Завершить цикл",
                             color = g.textMuted,
                             fontFamily = GlassFontFamily,
-                            fontWeight = FontWeight.SemiBold,
+                            fontWeight = FontWeight.Medium,
                             fontSize = 13.sp,
+                            maxLines = 1,
                         )
                     }
                 }
@@ -478,7 +509,9 @@ fun ActiveCyclePhaseControls(
                             Text(
                                 text = if (isRunning) "Пауза" else "Продолжить",
                                 fontFamily = GlassFontFamily,
-                                fontWeight = FontWeight.Bold,
+                                fontWeight = FontWeight.Medium,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis,
                             )
                         }
                         GlassButton(
@@ -490,8 +523,10 @@ fun ActiveCyclePhaseControls(
                             Text(
                                 text = "На перерыв",
                                 fontFamily = GlassFontFamily,
-                                fontWeight = FontWeight.Bold,
+                                fontWeight = FontWeight.Medium,
                                 fontSize = 13.sp,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis,
                             )
                         }
                         GlassButton(
@@ -499,7 +534,7 @@ fun ActiveCyclePhaseControls(
                             variant = GlassButtonVariant.DANGER,
                             modifier = Modifier.weight(0.8f),
                         ) {
-                            Text("Сброс", fontFamily = GlassFontFamily, fontWeight = FontWeight.Bold)
+                            Text("Сброс", fontFamily = GlassFontFamily, fontWeight = FontWeight.Medium, maxLines = 1)
                         }
                     }
 
@@ -515,10 +550,11 @@ fun ActiveCyclePhaseControls(
                         ) {
                             Text(
                                 text = "+5 мин",
-                                color = g.textMuted,
+                                color = g.textSecondary,
                                 fontFamily = GlassFontFamily,
-                                fontWeight = FontWeight.SemiBold,
+                                fontWeight = FontWeight.Medium,
                                 fontSize = 12.sp,
+                                maxLines = 1,
                             )
                         }
                         GlassButton(
@@ -530,10 +566,12 @@ fun ActiveCyclePhaseControls(
                         ) {
                             Text(
                                 text = "Завершить цикл",
-                                color = g.textMuted,
+                                color = g.textSecondary,
                                 fontFamily = GlassFontFamily,
-                                fontWeight = FontWeight.SemiBold,
+                                fontWeight = FontWeight.Medium,
                                 fontSize = 12.sp,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis,
                             )
                         }
                     }
@@ -548,10 +586,12 @@ fun ActiveCyclePhaseControls(
                             modifier = Modifier.fillMaxWidth(),
                         ) {
                             Text(
-                                text = "На перерыв · Отдых: ~$breakMin мин",
+                                text = "На перерыв · Отдых ~$breakMin мин",
                                 fontFamily = GlassFontFamily,
-                                fontWeight = FontWeight.Bold,
-                                fontSize = 14.sp,
+                                fontWeight = FontWeight.Medium,
+                                fontSize = 13.sp,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis,
                             )
                         }
                     }
@@ -568,28 +608,32 @@ fun ActiveCyclePhaseControls(
                             Text(
                                 text = if (isRunning) "Пауза" else "Продолжить",
                                 fontFamily = GlassFontFamily,
-                                fontWeight = FontWeight.Bold,
+                                fontWeight = FontWeight.Medium,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis,
                             )
                         }
                         GlassButton(
                             onClick = onOpenFinishDialog,
                             enabled = elapsedSec >= 60 || completedRounds > 0,
                             variant = GlassButtonVariant.NEUTRAL,
-                            modifier = Modifier.weight(1f),
+                            modifier = Modifier.weight(1.1f),
                         ) {
                             Text(
                                 text = if (protocol == "flowmodoro") "Завершить цикл" else "Завершить",
                                 fontFamily = GlassFontFamily,
-                                fontWeight = FontWeight.Bold,
-                                fontSize = if (protocol == "flowmodoro") 12.sp else 14.sp,
+                                fontWeight = FontWeight.Medium,
+                                fontSize = 13.sp,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis,
                             )
                         }
                         GlassButton(
                             onClick = onCancelSession,
                             variant = GlassButtonVariant.DANGER,
-                            modifier = Modifier.weight(0.9f),
+                            modifier = Modifier.weight(0.85f),
                         ) {
-                            Text("Сброс", fontFamily = GlassFontFamily, fontWeight = FontWeight.Bold)
+                            Text("Сброс", fontFamily = GlassFontFamily, fontWeight = FontWeight.Medium, maxLines = 1)
                         }
                     }
                 }

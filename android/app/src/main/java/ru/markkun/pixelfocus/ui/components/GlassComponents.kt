@@ -29,13 +29,8 @@ import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.draw.drawWithCache
-import androidx.compose.ui.geometry.CornerRadius
-import androidx.compose.ui.geometry.Offset
-import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.SolidColor
-import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.VisualTransformation
@@ -62,47 +57,14 @@ enum class GlassBadgeTone {
 
 @Composable
 fun GlassAmbientBackdrop(
-    isSessionActive: Boolean,
+    @Suppress("UNUSED_PARAMETER") isSessionActive: Boolean,
     modifier: Modifier = Modifier,
 ) {
     val g = LocalGlassColors.current
     Spacer(
         modifier = modifier
             .fillMaxSize()
-            .drawWithCache {
-                val bgBrush = Brush.verticalGradient(listOf(g.bgTop, g.bgBottom))
-                val c1 = Offset(size.width * 0.22f, size.height * 0.24f)
-                val r1 = size.maxDimension * 0.52f
-                val orb1Brush = Brush.radialGradient(
-                    colors = listOf(g.orb1, Color.Transparent),
-                    center = c1,
-                    radius = r1,
-                )
-                val c2 = Offset(size.width * 0.82f, size.height * 0.18f)
-                val r2 = size.maxDimension * 0.48f
-                val orb2Brush = Brush.radialGradient(
-                    colors = listOf(g.orb2, Color.Transparent),
-                    center = c2,
-                    radius = r2,
-                )
-                val c3 = Offset(size.width * 0.5f, size.height * 0.52f)
-                val r3 = size.maxDimension * 0.48f
-                val warmAlpha = if (isSessionActive) 1.45f else 1f
-                val orb3Brush = Brush.radialGradient(
-                    colors = listOf(
-                        g.orb3.copy(alpha = (g.orb3.alpha * warmAlpha).coerceAtMost(0.45f)),
-                        Color.Transparent,
-                    ),
-                    center = c3,
-                    radius = r3,
-                )
-                onDrawBehind {
-                    drawRect(brush = bgBrush)
-                    drawCircle(brush = orb1Brush, radius = r1, center = c1)
-                    drawCircle(brush = orb2Brush, radius = r2, center = c2)
-                    drawCircle(brush = orb3Brush, radius = r3, center = c3)
-                }
-            },
+            .background(g.bg),
     )
 }
 
@@ -114,36 +76,14 @@ fun GlassCard(
     content: @Composable ColumnScope.() -> Unit,
 ) {
     val g = LocalGlassColors.current
-    val shape = remember { RoundedCornerShape(20.dp) }
+    val shape = remember { RoundedCornerShape(14.dp) }
+    val borderColor = if (active) g.activeBorder else g.hairline
 
     Column(
         modifier = modifier
             .clip(shape)
-            .drawWithCache {
-                val corner = CornerRadius(20.dp.toPx(), 20.dp.toPx())
-                val strokePx = 1.dp.toPx()
-                val fillBrush = Brush.linearGradient(
-                    colors = if (active) {
-                        listOf(g.panelActiveTop, g.panelActiveBottom)
-                    } else {
-                        listOf(g.panelTop, g.panelBottom)
-                    },
-                )
-                val borderBrush = Brush.verticalGradient(
-                    colors = listOf(
-                        if (active) g.activeBorder else g.borderTop,
-                        if (active) g.activeBorder.copy(alpha = 0.4f) else g.borderBottom,
-                    ),
-                )
-                onDrawBehind {
-                    drawRoundRect(brush = fillBrush, cornerRadius = corner)
-                    drawRoundRect(
-                        brush = borderBrush,
-                        cornerRadius = corner,
-                        style = Stroke(width = strokePx),
-                    )
-                }
-            }
+            .background(g.surface, shape)
+            .border(1.dp, borderColor, shape)
             .padding(contentPadding),
         content = content,
     )
@@ -155,44 +95,42 @@ fun GlassButton(
     modifier: Modifier = Modifier,
     variant: GlassButtonVariant = GlassButtonVariant.NEUTRAL,
     enabled: Boolean = true,
-    minHeight: Dp = 46.dp,
+    minHeight: Dp = 44.dp,
     content: @Composable RowScope.() -> Unit,
 ) {
     val g = LocalGlassColors.current
-    val shape = remember { RoundedCornerShape(14.dp) }
-    val alpha = if (enabled) 1f else 0.48f
+    val shape = remember { RoundedCornerShape(10.dp) }
+    val alpha = if (enabled) 1f else 0.45f
 
-    val bgBrush = when (variant) {
-        GlassButtonVariant.PRIMARY -> Brush.linearGradient(
-            listOf(g.accent.copy(alpha = alpha), g.accentStrong.copy(alpha = alpha)),
-        )
-        GlassButtonVariant.SECONDARY -> SolidColor(g.secondary.copy(alpha = (if (g.isDark) 0.22f else 0.14f) * alpha))
-        GlassButtonVariant.NEUTRAL -> SolidColor(g.insetBg.copy(alpha = g.insetBg.alpha * alpha))
-        GlassButtonVariant.DANGER -> SolidColor(g.danger.copy(alpha = (if (g.isDark) 0.22f else 0.14f) * alpha))
+    val bgColor = when (variant) {
+        GlassButtonVariant.PRIMARY -> g.accent.copy(alpha = alpha)
+        GlassButtonVariant.SECONDARY -> g.surfaceRaised.copy(alpha = alpha)
+        GlassButtonVariant.NEUTRAL -> g.surface.copy(alpha = alpha)
+        GlassButtonVariant.DANGER -> g.danger.copy(alpha = (if (g.isDark) 0.14f else 0.08f) * alpha)
     }
 
     val fg = when (variant) {
         GlassButtonVariant.PRIMARY -> g.accentText
         GlassButtonVariant.SECONDARY -> g.text
-        GlassButtonVariant.NEUTRAL -> g.text
-        GlassButtonVariant.DANGER -> if (g.isDark) Color(0xFFFFD6DE) else Color(0xFF9F1239)
+        GlassButtonVariant.NEUTRAL -> g.textSecondary
+        GlassButtonVariant.DANGER -> if (g.isDark) Color(0xFFFDA4AF) else g.danger
     }
 
     val borderColor = when (variant) {
-        GlassButtonVariant.PRIMARY -> g.borderTop.copy(alpha = 0.55f * alpha)
-        GlassButtonVariant.SECONDARY -> g.secondary.copy(alpha = 0.40f * alpha)
-        GlassButtonVariant.NEUTRAL -> g.borderBottom
-        GlassButtonVariant.DANGER -> g.danger.copy(alpha = 0.42f * alpha)
+        GlassButtonVariant.PRIMARY -> g.accent.copy(alpha = alpha)
+        GlassButtonVariant.SECONDARY -> g.hairlineStrong.copy(alpha = g.hairlineStrong.alpha * alpha)
+        GlassButtonVariant.NEUTRAL -> g.hairline.copy(alpha = g.hairline.alpha * alpha)
+        GlassButtonVariant.DANGER -> g.danger.copy(alpha = 0.28f * alpha)
     }
 
     Box(
         modifier = modifier
             .clip(shape)
-            .background(bgBrush, shape)
+            .background(bgColor, shape)
             .border(1.dp, borderColor, shape)
             .clickable(enabled = enabled, onClick = onClick)
             .defaultMinSize(minHeight = minHeight)
-            .padding(horizontal = 14.dp, vertical = 9.dp),
+            .padding(horizontal = 12.dp, vertical = 8.dp),
         contentAlignment = Alignment.Center,
     ) {
         Row(
@@ -213,31 +151,31 @@ fun GlassBadge(
     tone: GlassBadgeTone = GlassBadgeTone.NEUTRAL,
 ) {
     val g = LocalGlassColors.current
-    val shape = remember { RoundedCornerShape(999.dp) }
+    val shape = remember { RoundedCornerShape(6.dp) }
     val (bg, border, fg) = when (tone) {
         GlassBadgeTone.ACCENT -> Triple(
-            g.accentContainer,
-            g.accent.copy(alpha = 0.45f),
-            if (g.isDark) g.text else g.accent,
+            g.chipActiveBg,
+            g.chipActiveBorder,
+            g.chipActiveText,
         )
         GlassBadgeTone.SECONDARY -> Triple(
-            g.secondary.copy(alpha = if (g.isDark) 0.20f else 0.12f),
-            g.secondary.copy(alpha = 0.40f),
-            if (g.isDark) g.text else g.secondary,
+            g.surfaceRaised,
+            g.hairline,
+            g.textSecondary,
         )
         GlassBadgeTone.SUCCESS -> Triple(
-            g.success.copy(alpha = if (g.isDark) 0.18f else 0.14f),
-            g.success.copy(alpha = 0.42f),
+            g.success.copy(alpha = if (g.isDark) 0.14f else 0.09f),
+            g.success.copy(alpha = 0.28f),
             g.success,
         )
         GlassBadgeTone.WARNING -> Triple(
-            g.warning.copy(alpha = if (g.isDark) 0.20f else 0.14f),
-            g.warning.copy(alpha = 0.42f),
+            g.warning.copy(alpha = if (g.isDark) 0.14f else 0.10f),
+            g.warning.copy(alpha = 0.28f),
             g.warning,
         )
         GlassBadgeTone.NEUTRAL -> Triple(
-            g.insetBg,
-            g.borderBottom,
+            g.surfaceRaised,
+            g.hairline,
             g.textMuted,
         )
     }
@@ -247,14 +185,15 @@ fun GlassBadge(
             .clip(shape)
             .background(bg, shape)
             .border(1.dp, border, shape)
-            .padding(horizontal = 10.dp, vertical = 4.dp),
+            .padding(horizontal = 8.dp, vertical = 2.dp),
     ) {
         Text(
             text = text,
             color = fg,
             fontFamily = GlassFontFamily,
-            fontWeight = FontWeight.SemiBold,
-            fontSize = 12.sp,
+            fontWeight = FontWeight.Medium,
+            fontSize = 11.sp,
+            maxLines = 1,
         )
     }
 }
@@ -287,8 +226,8 @@ fun GlassToggle(
                 text = label,
                 color = g.text,
                 fontFamily = GlassFontFamily,
-                fontWeight = FontWeight.SemiBold,
-                fontSize = 15.sp,
+                fontWeight = FontWeight.Medium,
+                fontSize = 14.sp,
             )
             if (!description.isNullOrBlank()) {
                 Text(
@@ -302,19 +241,19 @@ fun GlassToggle(
 
         Box(
             modifier = Modifier
-                .size(width = 50.dp, height = 28.dp)
+                .size(width = 44.dp, height = 24.dp)
                 .clip(trackShape)
-                .background(if (checked) g.accent else g.insetBg, trackShape)
-                .border(1.dp, if (checked) g.accent else g.borderBottom, trackShape)
-                .padding(3.dp),
+                .background(if (checked) g.accent else g.surfaceRaised, trackShape)
+                .border(1.dp, if (checked) g.accent else g.hairlineStrong, trackShape)
+                .padding(2.dp),
             contentAlignment = Alignment.CenterStart,
         ) {
             Box(
                 modifier = Modifier
-                    .offset(x = if (checked) 22.dp else 0.dp)
-                    .size(20.dp)
+                    .offset(x = if (checked) 20.dp else 0.dp)
+                    .size(18.dp)
                     .clip(CircleShape)
-                    .background(Color.White, CircleShape),
+                    .background(if (checked) g.accentText else Color.White, CircleShape),
             )
         }
     }
@@ -331,21 +270,21 @@ fun GlassTextField(
     visualTransformation: VisualTransformation = VisualTransformation.None,
 ) {
     val g = LocalGlassColors.current
-    val shape = remember { RoundedCornerShape(14.dp) }
+    val shape = remember { RoundedCornerShape(10.dp) }
     Box(
         modifier = modifier
             .fillMaxWidth()
-            .defaultMinSize(minHeight = 46.dp)
+            .defaultMinSize(minHeight = 44.dp)
             .clip(shape)
-            .background(g.insetBg, shape)
-            .border(1.dp, g.borderBottom, shape)
-            .padding(horizontal = 13.dp, vertical = 10.dp),
+            .background(g.surfaceRaised, shape)
+            .border(1.dp, g.hairline, shape)
+            .padding(horizontal = 12.dp, vertical = 10.dp),
         contentAlignment = Alignment.CenterStart,
     ) {
         if (value.isEmpty()) {
             Text(
                 text = placeholder,
-                color = g.textMuted.copy(alpha = 0.72f),
+                color = g.textMuted,
                 fontFamily = GlassFontFamily,
                 fontSize = 14.sp,
             )
@@ -360,7 +299,7 @@ fun GlassTextField(
             textStyle = TextStyle(
                 color = g.text,
                 fontFamily = GlassFontFamily,
-                fontWeight = FontWeight.Medium,
+                fontWeight = FontWeight.Normal,
                 fontSize = 14.sp,
             ),
             modifier = Modifier.fillMaxWidth(),

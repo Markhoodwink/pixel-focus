@@ -22,8 +22,6 @@ import androidx.compose.runtime.withFrameMillis
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.drawWithCache
-import androidx.compose.ui.graphics.Brush
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.text.font.FontWeight
@@ -127,8 +125,8 @@ fun PhysiologicalSighDialog(
                     text = "Физиологический вздох",
                     color = g.text,
                     fontFamily = GlassFontFamily,
-                    fontWeight = FontWeight.Bold,
-                    fontSize = 18.sp,
+                    fontWeight = FontWeight.SemiBold,
+                    fontSize = 16.sp,
                 )
 
                 Row(
@@ -150,7 +148,7 @@ fun PhysiologicalSighDialog(
                             Text(
                                 text = "$count циклов",
                                 fontFamily = GlassFontFamily,
-                                fontWeight = FontWeight.SemiBold,
+                                fontWeight = FontWeight.Medium,
                                 fontSize = 12.sp,
                             )
                         }
@@ -158,7 +156,7 @@ fun PhysiologicalSighDialog(
                 }
 
                 Box(
-                    modifier = Modifier.size(182.dp),
+                    modifier = Modifier.size(180.dp),
                     contentAlignment = Alignment.Center,
                 ) {
                     Spacer(
@@ -170,18 +168,11 @@ fun PhysiologicalSighDialog(
                             }
                             .drawWithCache {
                                 val r = size.minDimension / 2f
-                                val fillBrush = Brush.radialGradient(
-                                    colors = listOf(
-                                        g.accent.copy(alpha = 0.28f),
-                                        g.secondary.copy(alpha = 0.14f),
-                                        Color.Transparent,
-                                    ),
-                                )
-                                val stroke = Stroke(width = 2.dp.toPx())
+                                val stroke = Stroke(width = 1.5.dp.toPx())
                                 onDrawBehind {
-                                    drawCircle(brush = fillBrush, radius = r)
+                                    drawCircle(color = g.accentContainer, radius = r)
                                     drawCircle(
-                                        color = g.accent.copy(alpha = 0.52f),
+                                        color = g.activeBorder,
                                         radius = r - 1.dp.toPx(),
                                         style = stroke,
                                     )
@@ -196,7 +187,7 @@ fun PhysiologicalSighDialog(
                             text = "Цикл $currentCycle из $totalCycles",
                             color = g.textMuted,
                             fontFamily = GlassFontFamily,
-                            fontWeight = FontWeight.SemiBold,
+                            fontWeight = FontWeight.Medium,
                             fontSize = 11.sp,
                         )
                         Spacer(Modifier.height(4.dp))
@@ -204,7 +195,7 @@ fun PhysiologicalSighDialog(
                             text = phase.label,
                             color = g.text,
                             fontFamily = GlassFontFamily,
-                            fontWeight = FontWeight.Bold,
+                            fontWeight = FontWeight.Medium,
                             fontSize = 15.sp,
                             textAlign = TextAlign.Center,
                         )
@@ -233,7 +224,7 @@ fun PhysiologicalSighDialog(
                             variant = GlassButtonVariant.PRIMARY,
                             modifier = Modifier.weight(1f),
                         ) {
-                            Text("Повторить", fontFamily = GlassFontFamily, fontWeight = FontWeight.Bold, fontSize = 13.sp)
+                            Text("Повторить", fontFamily = GlassFontFamily, fontWeight = FontWeight.SemiBold, fontSize = 13.sp)
                         }
                     } else {
                         GlassButton(
@@ -244,7 +235,7 @@ fun PhysiologicalSighDialog(
                             Text(
                                 text = if (running) "Пауза" else "Продолжить",
                                 fontFamily = GlassFontFamily,
-                                fontWeight = FontWeight.Bold,
+                                fontWeight = FontWeight.Medium,
                                 fontSize = 13.sp,
                             )
                         }
@@ -257,7 +248,7 @@ fun PhysiologicalSighDialog(
                         Text(
                             text = if (soundCue) "Сигнал: вкл" else "Сигнал: выкл",
                             fontFamily = GlassFontFamily,
-                            fontWeight = FontWeight.SemiBold,
+                            fontWeight = FontWeight.Medium,
                             fontSize = 12.sp,
                         )
                     }
@@ -269,7 +260,7 @@ fun PhysiologicalSighDialog(
                     modifier = Modifier.fillMaxWidth(),
                     minHeight = 38.dp,
                 ) {
-                    Text("Закрыть", fontFamily = GlassFontFamily, fontWeight = FontWeight.Bold, fontSize = 13.sp)
+                    Text("Закрыть", fontFamily = GlassFontFamily, fontWeight = FontWeight.Medium, fontSize = 13.sp)
                 }
             }
         }

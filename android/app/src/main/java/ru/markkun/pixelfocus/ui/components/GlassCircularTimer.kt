@@ -1,7 +1,6 @@
 package ru.markkun.pixelfocus.ui.components
 
 import androidx.compose.foundation.background
-import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -9,7 +8,7 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
@@ -18,12 +17,11 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.drawWithCache
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
-import androidx.compose.ui.graphics.Brush
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -55,32 +53,21 @@ fun GlassCircularTimer(
 ) {
     val g = LocalGlassColors.current
     val clamped = progress.coerceIn(0f, 1f)
-    val isBreakPhase = phase == "break"
-    val isAwaitingPhase = phase == "awaiting_break" || phase == "awaiting_next_focus"
+    val isBreakPhase = phase == "break" || phase == "awaiting_next_focus"
+    val isAwaitingBreak = phase == "awaiting_break"
     val isFocusOvertime = isOvertime && phase == "focus"
 
-    val phasePrimaryColor = when {
-        isAwaitingPhase -> g.success
-        isBreakPhase -> g.secondary
-        isFocusOvertime -> g.secondary
+    val strokeColor = when {
+        isAwaitingBreak || isBreakPhase -> g.success
+        isFocusOvertime -> g.warning
         else -> g.accent
-    }
-    val ringStartColor = when {
-        isAwaitingPhase -> g.success
-        isBreakPhase -> g.secondary
-        else -> g.ringStart
-    }
-    val ringEndColor = when {
-        isAwaitingPhase -> g.secondary
-        isBreakPhase -> g.success
-        else -> g.ringEnd
     }
 
     val statusText = when {
         phase == "awaiting_break" -> "Раунд завершён"
         phase == "break" && isRunning -> "Перерыв"
-        phase == "break" && isPaused -> "Перерыв (пауза)"
-        phase == "awaiting_next_focus" -> "Перерыв завершён"
+        phase == "break" && isPaused -> "Пауза перерыва"
+        phase == "awaiting_next_focus" -> "Отдых завершён"
         isFocusOvertime && isRunning -> "Доп. время"
         isFocusOvertime && isPaused -> "Пауза · Доп. время"
         isRunning -> "В потоке"
@@ -88,40 +75,32 @@ fun GlassCircularTimer(
         else -> "Готов к фокусу"
     }
 
+    val centerMeta = roundBadge ?: modeLabel
+
     Column(
         modifier = modifier,
         horizontalAlignment = Alignment.CenterHorizontally,
-        verticalArrangement = Arrangement.spacedBy(10.dp),
+        verticalArrangement = Arrangement.spacedBy(8.dp),
     ) {
         Box(
-            modifier = Modifier.size(220.dp),
+            modifier = Modifier.size(228.dp),
             contentAlignment = Alignment.Center,
         ) {
             Spacer(
                 modifier = Modifier
-                    .size(220.dp)
+                    .size(228.dp)
                     .drawWithCache {
                         val cx = size.width / 2f
                         val cy = size.height / 2f
                         val center = Offset(cx, cy)
-                        val outerHaloR = size.minDimension * 0.49f
-                        val haloBrush = Brush.radialGradient(
-                            colors = listOf(
-                                phasePrimaryColor.copy(alpha = if (isRunning || isAwaitingPhase) 0.24f else 0.10f),
-                                Color.Transparent,
-                            ),
-                            center = center,
-                            radius = outerHaloR,
-                        )
 
-                        val innerR = size.minDimension * 0.365f
-                        val innerBrush = Brush.verticalGradient(listOf(g.ringInnerTop, g.ringInnerBottom))
-                        val innerStroke = Stroke(width = 1.dp.toPx())
-                        val innerBorderColor = g.borderTop.copy(alpha = if (g.isDark) 0.20f else 0.75f)
+                        val outerRingR = size.minDimension * 0.483f
+                        val innerDialR = size.minDimension * 0.368f
+                        val hairlineStroke = Stroke(width = 1.dp.toPx())
 
-                        val rOuter = size.minDimension * 0.47f
-                        val rMajor = size.minDimension * 0.436f
-                        val rMinor = size.minDimension * 0.450f
+                        val rOuter = size.minDimension * 0.475f
+                        val rMajor = size.minDimension * 0.440f
+                        val rMinor = size.minDimension * 0.456f
                         val ticks = List(60) { i ->
                             val isMajor = i % 5 == 0
                             val angle = ((i * 6.0) - 90.0) * (PI / 180.0)
@@ -134,36 +113,36 @@ fun GlassCircularTimer(
                                 isMajor = isMajor,
                             )
                         }
-                        val majorColor = g.textMuted.copy(alpha = 0.35f)
-                        val minorColor = g.textMuted.copy(alpha = 0.14f)
-                        val majorW = 1.8.dp.toPx()
-                        val minorW = 1.1.dp.toPx()
+                        val majorW = 1.5.dp.toPx()
+                        val minorW = 1.dp.toPx()
 
                         val ringRadius = size.minDimension * 0.408f
-                        val strokeW = 9.dp.toPx()
+                        val strokeW = 5.dp.toPx()
                         val arcStroke = Stroke(width = strokeW, cap = StrokeCap.Round)
                         val arcTopLeft = Offset(cx - ringRadius, cy - ringRadius)
                         val arcSize = Size(ringRadius * 2f, ringRadius * 2f)
-                        val arcBrush = Brush.sweepGradient(
-                            colors = listOf(ringStartColor, ringEndColor, ringStartColor),
-                            center = center,
-                        )
-                        val tipGlowRadius = 10.dp.toPx()
-                        val tipCoreRadius = 5.dp.toPx()
+
+                        val tipRadius = 3.5.dp.toPx()
+                        val tipBorderStroke = Stroke(width = 2.2.dp.toPx())
 
                         onDrawBehind {
-                            drawCircle(brush = haloBrush, radius = outerHaloR, center = center)
-                            drawCircle(brush = innerBrush, radius = innerR, center = center)
+                            drawCircle(color = g.bg, radius = innerDialR, center = center)
                             drawCircle(
-                                color = innerBorderColor,
-                                radius = innerR,
+                                color = g.hairline,
+                                radius = innerDialR,
                                 center = center,
-                                style = innerStroke,
+                                style = hairlineStroke,
+                            )
+                            drawCircle(
+                                color = g.hairline,
+                                radius = outerRingR,
+                                center = center,
+                                style = hairlineStroke,
                             )
 
                             for (t in ticks) {
                                 drawLine(
-                                    color = if (t.isMajor) majorColor else minorColor,
+                                    color = if (t.isMajor) g.tickMajor else g.tickMinor,
                                     start = t.start,
                                     end = t.end,
                                     strokeWidth = if (t.isMajor) majorW else minorW,
@@ -184,13 +163,13 @@ fun GlassCircularTimer(
                             val sweep = clamped * 360f
                             if (sweep > 1f) {
                                 drawArc(
-                                    brush = arcBrush,
+                                    color = strokeColor,
                                     startAngle = -90f,
                                     sweepAngle = sweep,
                                     useCenter = false,
                                     topLeft = arcTopLeft,
                                     size = arcSize,
-                                    alpha = if (isPaused && !isAwaitingPhase) 0.65f else 1f,
+                                    alpha = if (isPaused && !isAwaitingBreak) 0.55f else if (isRunning || isAwaitingBreak || isBreakPhase) 1f else 0.72f,
                                     style = arcStroke,
                                 )
                             }
@@ -202,14 +181,15 @@ fun GlassCircularTimer(
                                     cy + sin(tipRad).toFloat() * ringRadius,
                                 )
                                 drawCircle(
-                                    color = phasePrimaryColor.copy(alpha = 0.45f),
-                                    radius = tipGlowRadius,
+                                    color = g.bg,
+                                    radius = tipRadius,
                                     center = tipCenter,
                                 )
                                 drawCircle(
-                                    color = Color.White,
-                                    radius = tipCoreRadius,
+                                    color = strokeColor,
+                                    radius = tipRadius,
                                     center = tipCenter,
+                                    style = tipBorderStroke,
                                 )
                             }
                         }
@@ -221,49 +201,16 @@ fun GlassCircularTimer(
                 horizontalAlignment = Alignment.CenterHorizontally,
                 verticalArrangement = Arrangement.spacedBy(4.dp),
             ) {
-                if (!modeLabel.isNullOrBlank() || !roundBadge.isNullOrBlank()) {
-                    Row(
-                        horizontalArrangement = Arrangement.spacedBy(4.dp),
-                        verticalAlignment = Alignment.CenterVertically,
-                    ) {
-                        if (!modeLabel.isNullOrBlank()) {
-                            Box(
-                                modifier = Modifier
-                                    .clip(RoundedCornerShape(999.dp))
-                                    .background(g.insetBg)
-                                    .border(1.dp, g.borderBottom, RoundedCornerShape(999.dp))
-                                    .padding(horizontal = 8.dp, vertical = 2.dp),
-                            ) {
-                                Text(
-                                    text = modeLabel,
-                                    color = g.textMuted,
-                                    fontFamily = GlassFontFamily,
-                                    fontWeight = FontWeight.SemiBold,
-                                    fontSize = 10.sp,
-                                    maxLines = 1,
-                                    overflow = TextOverflow.Ellipsis,
-                                )
-                            }
-                        }
-                        if (!roundBadge.isNullOrBlank()) {
-                            Box(
-                                modifier = Modifier
-                                    .clip(RoundedCornerShape(999.dp))
-                                    .background(phasePrimaryColor.copy(alpha = if (g.isDark) 0.22f else 0.14f))
-                                    .border(1.dp, phasePrimaryColor.copy(alpha = 0.42f), RoundedCornerShape(999.dp))
-                                    .padding(horizontal = 7.dp, vertical = 2.dp),
-                            ) {
-                                Text(
-                                    text = roundBadge,
-                                    color = if (g.isDark) g.text else phasePrimaryColor,
-                                    fontFamily = GlassFontFamily,
-                                    fontWeight = FontWeight.Bold,
-                                    fontSize = 10.sp,
-                                    maxLines = 1,
-                                )
-                            }
-                        }
-                    }
+                if (!centerMeta.isNullOrBlank()) {
+                    Text(
+                        text = centerMeta,
+                        color = if (isFocusOvertime) g.warning else g.textMuted,
+                        fontFamily = GlassFontFamily,
+                        fontWeight = FontWeight.Medium,
+                        fontSize = 11.sp,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                    )
                 }
 
                 Text(
@@ -271,19 +218,45 @@ fun GlassCircularTimer(
                     color = g.text,
                     style = TextStyle(
                         fontFamily = GlassFontFamily,
-                        fontWeight = FontWeight.Bold,
-                        fontSize = 38.sp,
+                        fontWeight = FontWeight.Medium,
+                        fontSize = 42.sp,
                         fontFeatureSettings = "tnum",
-                        letterSpacing = (-0.8).sp,
+                        letterSpacing = (-1.0).sp,
                     ),
+                    maxLines = 1,
                 )
 
                 Text(
                     text = statusText,
-                    color = if (isRunning || isAwaitingPhase) phasePrimaryColor else g.textMuted,
+                    color = if (isRunning || isAwaitingBreak || isBreakPhase || isFocusOvertime) strokeColor else g.textMuted,
                     fontFamily = GlassFontFamily,
-                    fontWeight = FontWeight.SemiBold,
+                    fontWeight = FontWeight.Medium,
                     fontSize = 12.sp,
+                    maxLines = 1,
+                )
+            }
+        }
+
+        if (!cycleGoal.isNullOrBlank()) {
+            Row(
+                modifier = Modifier.padding(horizontal = 12.dp),
+                horizontalArrangement = Arrangement.spacedBy(6.dp),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Box(
+                    modifier = Modifier
+                        .size(6.dp)
+                        .clip(CircleShape)
+                        .background(g.accent),
+                )
+                Text(
+                    text = "Цель: $cycleGoal",
+                    color = g.textSecondary,
+                    fontFamily = GlassFontFamily,
+                    fontWeight = FontWeight.Medium,
+                    fontSize = 13.sp,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
                 )
             }
         }
@@ -293,20 +266,9 @@ fun GlassCircularTimer(
                 text = subtitle,
                 color = g.textMuted,
                 fontFamily = GlassFontFamily,
-                fontWeight = FontWeight.Medium,
-                fontSize = 13.sp,
-            )
-        }
-
-        if (!cycleGoal.isNullOrBlank()) {
-            Text(
-                text = "Цель: $cycleGoal",
-                color = g.text,
-                fontFamily = GlassFontFamily,
-                fontWeight = FontWeight.SemiBold,
+                fontWeight = FontWeight.Normal,
                 fontSize = 12.sp,
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis,
+                textAlign = TextAlign.Center,
             )
         }
     }

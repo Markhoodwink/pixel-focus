@@ -12,6 +12,7 @@ import android.os.Build
 import android.os.Handler
 import android.os.Looper
 import android.provider.Settings
+import android.text.TextUtils
 import android.util.TypedValue
 import android.view.Gravity
 import android.view.View
@@ -27,13 +28,14 @@ import ru.markkun.pixelfocus.data.SyncedSettings
 import ru.markkun.pixelfocus.ui.theme.resolveGlassColors
 
 /**
- * Полноэкранный системный оверлей блокировки отвлекающих приложений (Glassmorphism).
+ * Полноэкранный системный оверлей блокировки отвлекающих приложений.
  */
 class DistractionOverlayController(private val context: Context) {
 
     private val mainHandler = Handler(Looper.getMainLooper())
     private val windowManager = context.getSystemService(Context.WINDOW_SERVICE) as WindowManager
     private var overlayView: View? = null
+    private var targetAppView: TextView? = null
     private var titleView: TextView? = null
     private var subtitleView: TextView? = null
     private var timerLabelView: TextView? = null
@@ -84,6 +86,7 @@ class DistractionOverlayController(private val context: Context) {
         activePkg = packageName
         actionCallback = onAction
 
+        setTextIfChanged(targetAppView, appLabel)
         setTextIfChanged(titleView, formatTitle(session))
         setTextIfChanged(subtitleView, formatSubtitle(appLabel))
         setTextIfChanged(timerLabelView, formatTimerLabel(session))
@@ -107,15 +110,18 @@ class DistractionOverlayController(private val context: Context) {
         val isDark = settings.colorScheme != "light"
 
         val scrimColor = glass.overlayScrim.toArgb()
-        val panelBgColor = glass.panelActiveTop.toArgb()
-        val insetBgColor = glass.insetBg.toArgb()
-        val borderColor = glass.activeBorder.toArgb()
+        val bgColor = glass.bg.toArgb()
+        val surfaceColor = glass.surface.toArgb()
+        val surfaceRaisedColor = glass.surfaceRaised.toArgb()
+        val hairlineColor = glass.hairline.toArgb()
+        val hairlineStrongColor = glass.hairlineStrong.toArgb()
         val textColor = glass.text.toArgb()
+        val secondaryTextColor = glass.textSecondary.toArgb()
         val mutedColor = glass.textMuted.toArgb()
         val accentColor = glass.accent.toArgb()
         val accentTextColor = glass.accentText.toArgb()
-        val warningColor = glass.warning.toArgb()
         val dangerColor = glass.danger.toArgb()
+        val dangerFgColor = if (isDark) Color.parseColor("#FDA4AF") else dangerColor
 
         val root = FrameLayout(context).apply {
             setBackgroundColor(scrimColor)
@@ -125,125 +131,103 @@ class DistractionOverlayController(private val context: Context) {
 
         val card = LinearLayout(context).apply {
             orientation = LinearLayout.VERTICAL
-            gravity = Gravity.CENTER_HORIZONTAL
-            val padH = dp(24)
-            val padV = dp(26)
-            setPadding(padH, padV, padH, padV)
+            val pad = dp(20)
+            setPadding(pad, pad, pad, pad)
             background = GradientDrawable().apply {
                 shape = GradientDrawable.RECTANGLE
-                cornerRadius = dpF(24f)
-                setColor(panelBgColor)
-                setStroke(dp(1), borderColor)
+                cornerRadius = dpF(14f)
+                setColor(surfaceColor)
+                setStroke(dp(1), hairlineStrongColor)
             }
         }
 
-        val badgeRow = LinearLayout(context).apply {
+        val headerRow = LinearLayout(context).apply {
             orientation = LinearLayout.HORIZONTAL
-            gravity = Gravity.CENTER
-            setPadding(dp(12), dp(6), dp(12), dp(6))
-            background = GradientDrawable().apply {
-                shape = GradientDrawable.RECTANGLE
-                cornerRadius = dpF(999f)
-                setColor(withAlpha(accentColor, if (isDark) 0x2E else 0x1E))
-                setStroke(dp(1), withAlpha(accentColor, 0x66))
-            }
+            gravity = Gravity.CENTER_VERTICAL
         }
 
-        val shield = ShieldIconView(context, accentColor)
-        badgeRow.addView(
-            shield,
-            LinearLayout.LayoutParams(dp(16), dp(16)).apply {
+        val shieldBox = FrameLayout(context).apply {
+            background = GradientDrawable().apply {
+                shape = GradientDrawable.RECTANGLE
+                cornerRadius = dpF(8f)
+                setColor(surfaceRaisedColor)
+                setStroke(dp(1), hairlineColor)
+            }
+        }
+        shieldBox.addView(
+            ShieldIconView(context, accentColor),
+            FrameLayout.LayoutParams(dp(16), dp(16), Gravity.CENTER),
+        )
+        headerRow.addView(
+            shieldBox,
+            LinearLayout.LayoutParams(dp(28), dp(28)).apply {
                 marginEnd = dp(8)
             },
         )
-        badgeRow.addView(
+        headerRow.addView(
             TextView(context).apply {
-                text = "ЩИТ АНТИ-ОТВЛЕЧЕНИЯ"
-                setTextColor(accentColor)
-                setTextSize(TypedValue.COMPLEX_UNIT_SP, 11f)
-                typeface = Typeface.create(Typeface.SANS_SERIF, Typeface.BOLD)
-                letterSpacing = 0.08f
+                text = "Анти-отвлечение"
+                setTextColor(secondaryTextColor)
+                setTextSize(TypedValue.COMPLEX_UNIT_SP, 13f)
+                typeface = Typeface.create("sans-serif-medium", Typeface.NORMAL)
             },
-        )
-        card.addView(
-            badgeRow,
             LinearLayout.LayoutParams(
                 LinearLayout.LayoutParams.WRAP_CONTENT,
+                LinearLayout.LayoutParams.WRAP_CONTENT,
+            ).apply {
+                marginEnd = dp(12)
+            },
+        )
+
+        val tTargetView = TextView(context).apply {
+            text = appLabel
+            setTextColor(mutedColor)
+            setTextSize(TypedValue.COMPLEX_UNIT_SP, 12f)
+            typeface = Typeface.SANS_SERIF
+            gravity = Gravity.END
+            maxLines = 1
+            ellipsize = TextUtils.TruncateAt.END
+        }
+        targetAppView = tTargetView
+        headerRow.addView(
+            tTargetView,
+            LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f),
+        )
+
+        card.addView(
+            headerRow,
+            LinearLayout.LayoutParams(
+                LinearLayout.LayoutParams.MATCH_PARENT,
                 LinearLayout.LayoutParams.WRAP_CONTENT,
             ),
         )
 
-        val shieldHeroBox = FrameLayout(context).apply {
-            background = GradientDrawable().apply {
-                shape = GradientDrawable.OVAL
-                setColor(withAlpha(accentColor, if (isDark) 0x29 else 0x1A))
-                setStroke(dp(1), withAlpha(accentColor, 0x55))
-            }
+        val headerDivider = View(context).apply {
+            setBackgroundColor(hairlineColor)
         }
-        shieldHeroBox.addView(
-            ShieldIconView(context, accentColor),
-            FrameLayout.LayoutParams(dp(34), dp(34), Gravity.CENTER),
-        )
         card.addView(
-            shieldHeroBox,
-            LinearLayout.LayoutParams(dp(68), dp(68)).apply {
-                topMargin = dp(18)
-            },
-        )
-
-        val tTitleView = TextView(context).apply {
-            text = formatTitle(session)
-            setTextColor(textColor)
-            setTextSize(TypedValue.COMPLEX_UNIT_SP, 20f)
-            typeface = Typeface.create(Typeface.SANS_SERIF, Typeface.BOLD)
-            gravity = Gravity.CENTER
-        }
-        titleView = tTitleView
-        card.addView(
-            tTitleView,
-            LinearLayout.LayoutParams(
-                LinearLayout.LayoutParams.MATCH_PARENT,
-                LinearLayout.LayoutParams.WRAP_CONTENT,
-            ).apply {
-                topMargin = dp(16)
-            },
-        )
-
-        val tSubtitleView = TextView(context).apply {
-            text = formatSubtitle(appLabel)
-            setTextColor(mutedColor)
-            setTextSize(TypedValue.COMPLEX_UNIT_SP, 14f)
-            typeface = Typeface.SANS_SERIF
-            gravity = Gravity.CENTER
-        }
-        subtitleView = tSubtitleView
-        card.addView(
-            tSubtitleView,
-            LinearLayout.LayoutParams(
-                LinearLayout.LayoutParams.MATCH_PARENT,
-                LinearLayout.LayoutParams.WRAP_CONTENT,
-            ).apply {
-                topMargin = dp(8)
+            headerDivider,
+            LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, dp(1)).apply {
+                topMargin = dp(12)
             },
         )
 
         val timerBox = LinearLayout(context).apply {
             orientation = LinearLayout.VERTICAL
             gravity = Gravity.CENTER
-            setPadding(dp(20), dp(14), dp(20), dp(14))
+            setPadding(dp(16), dp(14), dp(16), dp(14))
             background = GradientDrawable().apply {
                 shape = GradientDrawable.RECTANGLE
-                cornerRadius = dpF(16f)
-                setColor(insetBgColor)
-                setStroke(dp(1), glass.borderBottom.toArgb())
+                cornerRadius = dpF(10f)
+                setColor(bgColor)
+                setStroke(dp(1), hairlineColor)
             }
         }
         val tLabelView = TextView(context).apply {
             text = formatTimerLabel(session)
             setTextColor(mutedColor)
-            setTextSize(TypedValue.COMPLEX_UNIT_SP, 10f)
-            typeface = Typeface.create(Typeface.SANS_SERIF, Typeface.BOLD)
-            letterSpacing = 0.08f
+            setTextSize(TypedValue.COMPLEX_UNIT_SP, 11f)
+            typeface = Typeface.create("sans-serif-medium", Typeface.NORMAL)
         }
         timerLabelView = tLabelView
         timerBox.addView(tLabelView)
@@ -251,7 +235,7 @@ class DistractionOverlayController(private val context: Context) {
             text = formatSessionTime(session)
             setTextColor(textColor)
             setTextSize(TypedValue.COMPLEX_UNIT_SP, 34f)
-            typeface = Typeface.create(Typeface.SANS_SERIF, Typeface.BOLD)
+            typeface = Typeface.create("sans-serif-medium", Typeface.NORMAL)
             fontFeatureSettings = "tnum"
             gravity = Gravity.CENTER
         }
@@ -271,15 +255,50 @@ class DistractionOverlayController(private val context: Context) {
                 LinearLayout.LayoutParams.MATCH_PARENT,
                 LinearLayout.LayoutParams.WRAP_CONTENT,
             ).apply {
-                topMargin = dp(18)
+                topMargin = dp(16)
             },
         )
 
-        val returnBtn = createGlassButton(
+        val tTitleView = TextView(context).apply {
+            text = formatTitle(session)
+            setTextColor(textColor)
+            setTextSize(TypedValue.COMPLEX_UNIT_SP, 18f)
+            typeface = Typeface.create("sans-serif-medium", Typeface.NORMAL)
+        }
+        titleView = tTitleView
+        card.addView(
+            tTitleView,
+            LinearLayout.LayoutParams(
+                LinearLayout.LayoutParams.MATCH_PARENT,
+                LinearLayout.LayoutParams.WRAP_CONTENT,
+            ).apply {
+                topMargin = dp(16)
+            },
+        )
+
+        val tSubtitleView = TextView(context).apply {
+            text = formatSubtitle(appLabel)
+            setTextColor(secondaryTextColor)
+            setTextSize(TypedValue.COMPLEX_UNIT_SP, 14f)
+            typeface = Typeface.SANS_SERIF
+        }
+        subtitleView = tSubtitleView
+        card.addView(
+            tSubtitleView,
+            LinearLayout.LayoutParams(
+                LinearLayout.LayoutParams.MATCH_PARENT,
+                LinearLayout.LayoutParams.WRAP_CONTENT,
+            ).apply {
+                topMargin = dp(6)
+            },
+        )
+
+        val returnBtn = createActionButton(
             label = "Вернуться к делу",
             bgColor = accentColor,
             fgColor = accentTextColor,
             borderColor = accentColor,
+            isBold = true,
         ) {
             dispatchAction("resisted")
         }
@@ -293,11 +312,12 @@ class DistractionOverlayController(private val context: Context) {
             },
         )
 
-        val snoozeBtn = createGlassButton(
+        val snoozeBtn = createActionButton(
             label = formatSnoozeLabel(settings),
-            bgColor = withAlpha(warningColor, if (isDark) 0x24 else 0x18),
-            fgColor = warningColor,
-            borderColor = withAlpha(warningColor, 0x66),
+            bgColor = surfaceRaisedColor,
+            fgColor = textColor,
+            borderColor = hairlineStrongColor,
+            isBold = false,
         ) {
             dispatchAction("snoozed")
         }
@@ -308,15 +328,16 @@ class DistractionOverlayController(private val context: Context) {
                 LinearLayout.LayoutParams.MATCH_PARENT,
                 LinearLayout.LayoutParams.WRAP_CONTENT,
             ).apply {
-                topMargin = dp(10)
+                topMargin = dp(8)
             },
         )
 
-        val breakBtn = createGlassButton(
+        val breakBtn = createActionButton(
             label = "Завершить фокус",
-            bgColor = withAlpha(dangerColor, if (isDark) 0x24 else 0x16),
-            fgColor = dangerColor,
-            borderColor = withAlpha(dangerColor, 0x66),
+            bgColor = withAlpha(dangerColor, if (isDark) 0x24 else 0x14),
+            fgColor = dangerFgColor,
+            borderColor = withAlpha(dangerColor, 0x48),
+            isBold = false,
         ) {
             dispatchAction("broken")
         }
@@ -326,7 +347,7 @@ class DistractionOverlayController(private val context: Context) {
                 LinearLayout.LayoutParams.MATCH_PARENT,
                 LinearLayout.LayoutParams.WRAP_CONTENT,
             ).apply {
-                topMargin = dp(10)
+                topMargin = dp(8)
             },
         )
 
@@ -411,6 +432,7 @@ class DistractionOverlayController(private val context: Context) {
 
     private fun clearState() {
         overlayView = null
+        targetAppView = null
         titleView = null
         subtitleView = null
         timerLabelView = null
@@ -437,36 +459,40 @@ class DistractionOverlayController(private val context: Context) {
     }
 
     private fun formatTitle(session: ActiveSession): String =
-        "Идёт режим фокуса «${session.modeName}»"
+        "Идёт фокус: «${session.modeName}»"
 
     private fun formatSubtitle(appLabel: String): String =
-        "Обнаружено отвлечение: $appLabel — вернитесь к задаче"
+        "Обнаружено отвлечение: $appLabel — вернитесь к задаче."
 
     private fun formatTimerLabel(session: ActiveSession): String {
         val remaining = StateReducer.computePhaseRemainingSec(session)
-        return if (remaining == null) "СЕКУНДОМЕР" else "ОСТАЛОСЬ ВРЕМЕНИ"
+        return if (remaining == null) "Секундомер" else "Осталось времени"
     }
 
     private fun formatSnoozeLabel(settings: SyncedSettings): String =
         "Ещё ${settings.snoozeMinutes} мин"
 
-    private fun createGlassButton(
+    private fun createActionButton(
         label: String,
         bgColor: Int,
         fgColor: Int,
         borderColor: Int,
+        isBold: Boolean,
         onClick: () -> Unit,
     ): TextView {
         return TextView(context).apply {
             text = label
             setTextColor(fgColor)
-            setTextSize(TypedValue.COMPLEX_UNIT_SP, 15f)
-            typeface = Typeface.create(Typeface.SANS_SERIF, Typeface.BOLD)
+            setTextSize(TypedValue.COMPLEX_UNIT_SP, 14f)
+            typeface = Typeface.create(
+                if (isBold) "sans-serif-medium" else "sans-serif",
+                if (isBold) Typeface.BOLD else Typeface.NORMAL,
+            )
             gravity = Gravity.CENTER
-            setPadding(dp(18), dp(14), dp(18), dp(14))
+            setPadding(dp(16), dp(12), dp(16), dp(12))
             background = GradientDrawable().apply {
                 shape = GradientDrawable.RECTANGLE
-                cornerRadius = dpF(16f)
+                cornerRadius = dpF(10f)
                 setColor(bgColor)
                 setStroke(dp(1), borderColor)
             }

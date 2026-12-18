@@ -23,7 +23,6 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
@@ -77,8 +76,8 @@ fun EyeReset2020Dialog(
                     text = "Перезагрузка зрения (20-20-20)",
                     color = g.text,
                     fontFamily = GlassFontFamily,
-                    fontWeight = FontWeight.Bold,
-                    fontSize = 17.sp,
+                    fontWeight = FontWeight.SemiBold,
+                    fontSize = 16.sp,
                     textAlign = TextAlign.Center,
                 )
 
@@ -86,9 +85,9 @@ fun EyeReset2020Dialog(
                     modifier = Modifier
                         .size(132.dp)
                         .clip(CircleShape)
-                        .background(g.insetBg, CircleShape)
+                        .background(g.bg, CircleShape)
                         .border(
-                            width = 2.dp,
+                            width = 1.5.dp,
                             color = if (remainingSec == 0) g.success else g.accent,
                             shape = CircleShape,
                         ),
@@ -100,7 +99,7 @@ fun EyeReset2020Dialog(
                             color = g.text,
                             style = TextStyle(
                                 fontFamily = GlassFontFamily,
-                                fontWeight = FontWeight.Bold,
+                                fontWeight = FontWeight.Medium,
                                 fontSize = 36.sp,
                                 fontFeatureSettings = "tnum",
                             ),
@@ -109,7 +108,7 @@ fun EyeReset2020Dialog(
                             text = if (remainingSec == 0) "Глаза отдохнули" else "20-20-20",
                             color = g.textMuted,
                             fontFamily = GlassFontFamily,
-                            fontWeight = FontWeight.SemiBold,
+                            fontWeight = FontWeight.Medium,
                             fontSize = 11.sp,
                         )
                     }
@@ -117,11 +116,11 @@ fun EyeReset2020Dialog(
 
                 Text(
                     text = if (remainingSec == 0) {
-                        "Готово! Можно вернуться к экрану или закрыть глаза ещё на минуту."
+                        "Готово. Можно вернуться к экрану или закрыть глаза ещё на минуту."
                     } else {
                         "Переведите взгляд на предмет вдали (6+ м) — по окончании прозвучит мягкий сигнал."
                     },
-                    color = g.textMuted,
+                    color = g.textSecondary,
                     fontFamily = GlassFontFamily,
                     fontSize = 13.sp,
                     textAlign = TextAlign.Center,
@@ -130,17 +129,16 @@ fun EyeReset2020Dialog(
                 Box(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .height(8.dp)
+                        .height(6.dp)
                         .clip(barShape)
-                        .background(g.ringTrack, barShape)
-                        .border(1.dp, g.borderBottom, barShape),
+                        .background(g.ringTrack, barShape),
                 ) {
                     if (progress > 0f) {
                         Box(
                             modifier = Modifier
                                 .fillMaxWidth(progress)
                                 .fillMaxHeight()
-                                .background(Brush.horizontalGradient(listOf(g.ringStart, g.success))),
+                                .background(if (remainingSec == 0) g.success else g.accent),
                         )
                     }
                 }
@@ -158,14 +156,14 @@ fun EyeReset2020Dialog(
                         variant = GlassButtonVariant.SECONDARY,
                         modifier = Modifier.weight(1f),
                     ) {
-                        Text("Повторить", fontFamily = GlassFontFamily, fontWeight = FontWeight.Bold, fontSize = 13.sp)
+                        Text("Повторить", fontFamily = GlassFontFamily, fontWeight = FontWeight.Medium, fontSize = 13.sp)
                     }
                     GlassButton(
                         onClick = onDismiss,
                         variant = GlassButtonVariant.PRIMARY,
                         modifier = Modifier.weight(1f),
                     ) {
-                        Text("Закрыть", fontFamily = GlassFontFamily, fontWeight = FontWeight.Bold, fontSize = 13.sp)
+                        Text("Закрыть", fontFamily = GlassFontFamily, fontWeight = FontWeight.SemiBold, fontSize = 13.sp)
                     }
                 }
             }

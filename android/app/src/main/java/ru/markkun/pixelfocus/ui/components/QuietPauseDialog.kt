@@ -22,7 +22,6 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
@@ -57,12 +56,7 @@ fun QuietPauseDialog(
         }
     }
 
-    val scrimBrush = remember {
-        Brush.radialGradient(
-            colors = listOf(Color(0xF2151E30), Color(0xFA060A13)),
-        )
-    }
-    val btnShape = remember { RoundedCornerShape(999.dp) }
+    val btnShape = remember { RoundedCornerShape(8.dp) }
 
     Dialog(
         onDismissRequest = onDismiss,
@@ -71,7 +65,7 @@ fun QuietPauseDialog(
         Box(
             modifier = Modifier
                 .fillMaxSize()
-                .background(scrimBrush)
+                .background(Color(0xF50B0D11))
                 .clickable(
                     interactionSource = remember { MutableInteractionSource() },
                     indication = null,
@@ -85,21 +79,20 @@ fun QuietPauseDialog(
                 verticalArrangement = Arrangement.spacedBy(14.dp),
             ) {
                 Text(
-                    text = "ТИХАЯ ПАУЗА",
-                    color = Color(0x90E2E8F0),
+                    text = "Тихая пауза",
+                    color = Color(0x8FEDF0F5),
                     fontFamily = GlassFontFamily,
-                    fontWeight = FontWeight.SemiBold,
+                    fontWeight = FontWeight.Medium,
                     fontSize = 12.sp,
-                    letterSpacing = 2.sp,
                 )
 
                 Text(
                     text = Formatters.formatClock(remainingSec),
-                    color = Color(0xDBF1FAEE),
+                    color = Color(0xEBEDF0F5),
                     style = TextStyle(
                         fontFamily = GlassFontFamily,
-                        fontWeight = FontWeight.Bold,
-                        fontSize = 58.sp,
+                        fontWeight = FontWeight.Medium,
+                        fontSize = 56.sp,
                         fontFeatureSettings = "tnum",
                         letterSpacing = (-1.2).sp,
                     ),
@@ -107,9 +100,9 @@ fun QuietPauseDialog(
 
                 Text(
                     text = "Закрой глаза и посиди в тишине — мозг сейчас закрепляет выученное без новых раздражителей.",
-                    color = Color(0xADE2E8F0),
+                    color = Color(0xADEDF0F5),
                     fontFamily = GlassFontFamily,
-                    fontSize = 15.sp,
+                    fontSize = 14.sp,
                     textAlign = TextAlign.Center,
                 )
 
@@ -118,16 +111,16 @@ fun QuietPauseDialog(
                 Box(
                     modifier = Modifier
                         .clip(btnShape)
-                        .background(Color(0x14FFFFFF), btnShape)
-                        .border(1.dp, Color(0x28FFFFFF), btnShape)
+                        .background(Color(0x0FFFFFFF), btnShape)
+                        .border(1.dp, Color(0x24FFFFFF), btnShape)
                         .clickable(onClick = onDismiss)
-                        .padding(horizontal = 22.dp, vertical = 10.dp),
+                        .padding(horizontal = 20.dp, vertical = 9.dp),
                 ) {
                     Text(
                         text = "Закрыть",
-                        color = Color(0xCCF1FAEE),
+                        color = Color(0xD6EDF0F5),
                         fontFamily = GlassFontFamily,
-                        fontWeight = FontWeight.SemiBold,
+                        fontWeight = FontWeight.Medium,
                         fontSize = 13.sp,
                     )
                 }

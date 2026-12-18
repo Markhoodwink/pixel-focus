@@ -28,9 +28,9 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
@@ -43,8 +43,6 @@ import ru.markkun.pixelfocus.data.StudyCycles
 import ru.markkun.pixelfocus.data.SyncConnectionStatus
 import ru.markkun.pixelfocus.ui.components.FocusIcon
 import ru.markkun.pixelfocus.ui.components.GlassAmbientBackdrop
-import ru.markkun.pixelfocus.ui.components.GlassBadge
-import ru.markkun.pixelfocus.ui.components.GlassBadgeTone
 import ru.markkun.pixelfocus.ui.components.GlassButton
 import ru.markkun.pixelfocus.ui.components.GlassButtonVariant
 import ru.markkun.pixelfocus.ui.components.SunMoonIcon
@@ -96,117 +94,158 @@ fun PixelFocusApp(viewModel: MainViewModel = viewModel()) {
                 topBar = {
                     val shortLabel = when (uiState.syncStatus.status) {
                         SyncConnectionStatus.CONNECTED -> "Live"
-                        SyncConnectionStatus.CONNECTING -> "Связь..."
-                        SyncConnectionStatus.AUTH_ERROR -> "Токен!"
+                        SyncConnectionStatus.CONNECTING -> "Связь"
+                        SyncConnectionStatus.AUTH_ERROR -> "Токен"
                         SyncConnectionStatus.ERROR -> "Офлайн"
                         SyncConnectionStatus.DISCONNECTED -> "Офлайн"
                     }
-                    val badgeTone = when (uiState.syncStatus.status) {
-                        SyncConnectionStatus.CONNECTED -> GlassBadgeTone.SUCCESS
-                        SyncConnectionStatus.CONNECTING -> GlassBadgeTone.WARNING
-                        SyncConnectionStatus.AUTH_ERROR -> GlassBadgeTone.ACCENT
-                        SyncConnectionStatus.ERROR -> GlassBadgeTone.WARNING
-                        SyncConnectionStatus.DISCONNECTED -> GlassBadgeTone.NEUTRAL
+                    val dotColor = when (uiState.syncStatus.status) {
+                        SyncConnectionStatus.CONNECTED -> g.success
+                        SyncConnectionStatus.CONNECTING -> g.warning
+                        SyncConnectionStatus.AUTH_ERROR -> g.danger
+                        SyncConnectionStatus.ERROR -> g.warning
+                        SyncConnectionStatus.DISCONNECTED -> g.textMuted
                     }
-                    val barShape = RoundedCornerShape(20.dp)
-                    Row(
+                    Column(
                         modifier = Modifier
                             .fillMaxWidth()
-                            .statusBarsPadding()
-                            .padding(horizontal = 12.dp, vertical = 6.dp)
-                            .clip(barShape)
-                            .background(Brush.linearGradient(listOf(g.panelTop, g.panelBottom)), barShape)
-                            .border(1.dp, Brush.verticalGradient(listOf(g.borderTop, g.borderBottom)), barShape)
-                            .padding(horizontal = 14.dp, vertical = 10.dp),
-                        horizontalArrangement = Arrangement.SpaceBetween,
-                        verticalAlignment = Alignment.CenterVertically,
+                            .background(g.bgBar)
+                            .statusBarsPadding(),
                     ) {
                         Row(
-                            verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.spacedBy(8.dp),
-                        ) {
-                            Box(
-                                modifier = Modifier
-                                    .size(10.dp)
-                                    .clip(CircleShape)
-                                    .background(Brush.linearGradient(listOf(g.ringStart, g.ringEnd))),
-                            )
-                            Text(
-                                text = "PixelFocus",
-                                color = g.text,
-                                fontFamily = GlassFontFamily,
-                                fontWeight = FontWeight.Bold,
-                                fontSize = 16.sp,
-                            )
-                        }
-                        Row(
-                            horizontalArrangement = Arrangement.spacedBy(8.dp),
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .padding(horizontal = 16.dp, vertical = 10.dp),
+                            horizontalArrangement = Arrangement.SpaceBetween,
                             verticalAlignment = Alignment.CenterVertically,
                         ) {
-                            GlassBadge(text = shortLabel, tone = badgeTone)
-                            GlassButton(
-                                onClick = { viewModel.toggleColorScheme() },
-                                variant = GlassButtonVariant.NEUTRAL,
-                                minHeight = 36.dp,
+                            Row(
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(8.dp),
                             ) {
-                                SunMoonIcon(isDark = g.isDark, sizeDp = 16.dp)
+                                Box(
+                                    modifier = Modifier
+                                        .size(8.dp)
+                                        .clip(CircleShape)
+                                        .background(g.accent),
+                                )
+                                Text(
+                                    text = "PixelFocus",
+                                    color = g.text,
+                                    fontFamily = GlassFontFamily,
+                                    fontWeight = FontWeight.SemiBold,
+                                    fontSize = 15.sp,
+                                )
+                            }
+                            Row(
+                                horizontalArrangement = Arrangement.spacedBy(10.dp),
+                                verticalAlignment = Alignment.CenterVertically,
+                            ) {
+                                Row(
+                                    horizontalArrangement = Arrangement.spacedBy(6.dp),
+                                    verticalAlignment = Alignment.CenterVertically,
+                                ) {
+                                    Box(
+                                        modifier = Modifier
+                                            .size(6.dp)
+                                            .clip(CircleShape)
+                                            .background(dotColor),
+                                    )
+                                    Text(
+                                        text = shortLabel,
+                                        color = if (uiState.syncStatus.status == SyncConnectionStatus.CONNECTED) g.textSecondary else dotColor,
+                                        fontFamily = GlassFontFamily,
+                                        fontWeight = FontWeight.Medium,
+                                        fontSize = 12.sp,
+                                        maxLines = 1,
+                                    )
+                                }
+                                GlassButton(
+                                    onClick = { viewModel.toggleColorScheme() },
+                                    variant = GlassButtonVariant.NEUTRAL,
+                                    minHeight = 36.dp,
+                                ) {
+                                    SunMoonIcon(isDark = g.isDark, sizeDp = 16.dp)
+                                }
                             }
                         }
+                        Box(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .height(1.dp)
+                                .background(g.hairline),
+                        )
                     }
                 },
                 bottomBar = {
-                    val navShape = RoundedCornerShape(22.dp)
-                    Row(
+                    val itemShape = remember { RoundedCornerShape(10.dp) }
+                    Column(
                         modifier = Modifier
                             .fillMaxWidth()
-                            .navigationBarsPadding()
-                            .padding(horizontal = 12.dp, vertical = 8.dp)
-                            .clip(navShape)
-                            .background(Brush.linearGradient(listOf(g.panelTop, g.panelBottom)), navShape)
-                            .border(1.dp, Brush.verticalGradient(listOf(g.borderTop, g.borderBottom)), navShape)
-                            .padding(horizontal = 6.dp, vertical = 4.dp),
-                        horizontalArrangement = Arrangement.spacedBy(4.dp),
+                            .background(g.bgBar)
+                            .navigationBarsPadding(),
                     ) {
-                        for (tab in NAV_TABS) {
-                            val selected = currentRoute == tab.route
-                            val itemShape = RoundedCornerShape(16.dp)
-                            Column(
-                                modifier = Modifier
-                                    .weight(1f)
-                                    .defaultMinSize(minHeight = 52.dp)
-                                    .clip(itemShape)
-                                    .background(
-                                        if (selected) g.accentContainer else Color.Transparent,
-                                        itemShape,
-                                    )
-                                    .clickable {
-                                        if (currentRoute != tab.route) {
-                                            navController.navigate(tab.route) {
-                                                popUpTo(navController.graph.startDestinationId) {
-                                                    saveState = true
+                        Box(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .height(1.dp)
+                                .background(g.hairline),
+                        )
+                        Row(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .padding(horizontal = 8.dp, vertical = 6.dp),
+                            horizontalArrangement = Arrangement.spacedBy(4.dp),
+                        ) {
+                            for (tab in NAV_TABS) {
+                                val selected = currentRoute == tab.route
+                                Column(
+                                    modifier = Modifier
+                                        .weight(1f)
+                                        .defaultMinSize(minHeight = 48.dp)
+                                        .clip(itemShape)
+                                        .background(
+                                            if (selected) g.surfaceRaised else Color.Transparent,
+                                            itemShape,
+                                        )
+                                        .then(
+                                            if (selected) {
+                                                Modifier.border(1.dp, g.hairline, itemShape)
+                                            } else {
+                                                Modifier
+                                            },
+                                        )
+                                        .clickable {
+                                            if (currentRoute != tab.route) {
+                                                navController.navigate(tab.route) {
+                                                    popUpTo(navController.graph.startDestinationId) {
+                                                        saveState = true
+                                                    }
+                                                    launchSingleTop = true
+                                                    restoreState = true
                                                 }
-                                                launchSingleTop = true
-                                                restoreState = true
                                             }
                                         }
-                                    }
-                                    .padding(vertical = 6.dp),
-                                horizontalAlignment = Alignment.CenterHorizontally,
-                                verticalArrangement = Arrangement.Center,
-                            ) {
-                                FocusIcon(
-                                    id = tab.iconId,
-                                    sizeDp = 18.dp,
-                                    tint = if (selected) g.accent else g.textMuted,
-                                )
-                                Spacer(Modifier.height(3.dp))
-                                Text(
-                                    text = tab.label,
-                                    color = if (selected) g.accent else g.textMuted,
-                                    fontFamily = GlassFontFamily,
-                                    fontWeight = FontWeight.SemiBold,
-                                    fontSize = 11.sp,
-                                )
+                                        .padding(vertical = 6.dp),
+                                    horizontalAlignment = Alignment.CenterHorizontally,
+                                    verticalArrangement = Arrangement.Center,
+                                ) {
+                                    FocusIcon(
+                                        id = tab.iconId,
+                                        sizeDp = 18.dp,
+                                        tint = if (selected) g.accent else g.textMuted,
+                                    )
+                                    Spacer(Modifier.height(3.dp))
+                                    Text(
+                                        text = tab.label,
+                                        color = if (selected) g.text else g.textMuted,
+                                        fontFamily = GlassFontFamily,
+                                        fontWeight = FontWeight.Medium,
+                                        fontSize = 11.sp,
+                                        maxLines = 1,
+                                        overflow = TextOverflow.Ellipsis,
+                                    )
+                                }
                             }
                         }
                     }

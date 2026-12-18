@@ -22,6 +22,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.window.Dialog
@@ -43,7 +44,7 @@ fun SessionNoteDialog(
     val g = LocalGlassColors.current
     var noteDraft by remember { mutableStateOf("") }
     var selectedQuality by remember { mutableStateOf<Int?>(null) }
-    val pillShape = remember { RoundedCornerShape(12.dp) }
+    val pillShape = remember { RoundedCornerShape(8.dp) }
 
     Dialog(onDismissRequest = onDismiss) {
         GlassCard(modifier = Modifier.fillMaxWidth()) {
@@ -51,8 +52,8 @@ fun SessionNoteDialog(
                 text = "Итоги и заметка к сессии",
                 color = g.text,
                 fontFamily = GlassFontFamily,
-                fontWeight = FontWeight.Bold,
-                fontSize = 18.sp,
+                fontWeight = FontWeight.SemiBold,
+                fontSize = 17.sp,
             )
             Spacer(Modifier.height(4.dp))
             Text(
@@ -62,12 +63,12 @@ fun SessionNoteDialog(
                 fontSize = 13.sp,
             )
 
-            Spacer(Modifier.height(10.dp))
+            Spacer(Modifier.height(12.dp))
             Text(
                 text = "Качество фокуса",
                 color = g.text,
                 fontFamily = GlassFontFamily,
-                fontWeight = FontWeight.SemiBold,
+                fontWeight = FontWeight.Medium,
                 fontSize = 13.sp,
             )
             Spacer(Modifier.height(6.dp))
@@ -79,7 +80,7 @@ fun SessionNoteDialog(
                     val selected = selectedQuality == value
                     val toneColor = when (value) {
                         1 -> g.warning
-                        2 -> g.secondary
+                        2 -> g.accent
                         else -> g.success
                     }
                     Box(
@@ -87,12 +88,12 @@ fun SessionNoteDialog(
                             .weight(1f)
                             .clip(pillShape)
                             .background(
-                                color = if (selected) toneColor.copy(alpha = if (g.isDark) 0.26f else 0.16f) else g.insetBg,
+                                color = if (selected) toneColor.copy(alpha = if (g.isDark) 0.18f else 0.12f) else g.surfaceRaised,
                                 shape = pillShape,
                             )
                             .border(
                                 width = 1.dp,
-                                color = if (selected) toneColor else g.borderBottom,
+                                color = if (selected) toneColor.copy(alpha = 0.55f) else g.hairline,
                                 shape = pillShape,
                             )
                             .clickable {
@@ -103,11 +104,13 @@ fun SessionNoteDialog(
                     ) {
                         Text(
                             text = label,
-                            color = if (selected) (if (g.isDark) g.text else toneColor) else g.textMuted,
+                            color = if (selected) (if (g.isDark) g.text else toneColor) else g.textSecondary,
                             fontFamily = GlassFontFamily,
-                            fontWeight = if (selected) FontWeight.Bold else FontWeight.SemiBold,
+                            fontWeight = FontWeight.Medium,
                             fontSize = 11.sp,
                             textAlign = TextAlign.Center,
+                            maxLines = 2,
+                            overflow = TextOverflow.Ellipsis,
                         )
                     }
                 }
@@ -129,14 +132,14 @@ fun SessionNoteDialog(
                     variant = GlassButtonVariant.NEUTRAL,
                     modifier = Modifier.weight(1f),
                 ) {
-                    Text("Пропустить", fontFamily = GlassFontFamily, fontWeight = FontWeight.Bold, fontSize = 14.sp)
+                    Text("Пропустить", fontFamily = GlassFontFamily, fontWeight = FontWeight.Medium, fontSize = 13.sp)
                 }
                 GlassButton(
                     onClick = { onConfirm(noteDraft.trim().ifEmpty { null }, selectedQuality) },
                     variant = GlassButtonVariant.PRIMARY,
                     modifier = Modifier.weight(1f),
                 ) {
-                    Text("Сохранить", fontFamily = GlassFontFamily, fontWeight = FontWeight.Bold, fontSize = 14.sp)
+                    Text("Сохранить", fontFamily = GlassFontFamily, fontWeight = FontWeight.SemiBold, fontSize = 13.sp)
                 }
             }
         }

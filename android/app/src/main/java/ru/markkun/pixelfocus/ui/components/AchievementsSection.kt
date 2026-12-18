@@ -44,12 +44,15 @@ fun AchievementsSection(
                 text = "Достижения",
                 color = g.text,
                 fontFamily = GlassFontFamily,
-                fontWeight = FontWeight.Bold,
-                fontSize = 18.sp,
+                fontWeight = FontWeight.SemiBold,
+                fontSize = 16.sp,
             )
-            GlassBadge(
-                text = "$unlockedCount из ${achievements.size}",
-                tone = if (unlockedCount > 0) GlassBadgeTone.ACCENT else GlassBadgeTone.NEUTRAL,
+            Text(
+                text = "$unlockedCount / ${achievements.size}",
+                color = g.textMuted,
+                fontFamily = GlassFontFamily,
+                fontWeight = FontWeight.Medium,
+                fontSize = 13.sp,
             )
         }
 
@@ -103,33 +106,34 @@ fun AchievementTile(
     modifier: Modifier = Modifier,
 ) {
     val g = LocalGlassColors.current
-    val shape = RoundedCornerShape(14.dp)
+    val shape = RoundedCornerShape(12.dp)
     val frac = (badge.progressCurrent.toFloat() / maxOf(1, badge.progressTarget).toFloat()).coerceIn(0f, 1f)
 
     Column(
         modifier = modifier
             .clip(shape)
             .background(
-                color = if (badge.unlocked) g.accent.copy(alpha = 0.16f) else g.insetBg,
+                color = if (badge.unlocked) g.surface else g.surfaceRaised,
                 shape = shape,
             )
             .border(
                 width = 1.dp,
-                color = if (badge.unlocked) g.accent.copy(alpha = 0.55f) else g.borderBottom,
+                color = if (badge.unlocked) g.activeBorder else g.hairline,
                 shape = shape,
             )
-            .padding(10.dp),
+            .padding(12.dp),
         verticalArrangement = Arrangement.spacedBy(6.dp),
     ) {
         Row(
-            horizontalArrangement = Arrangement.spacedBy(6.dp),
+            horizontalArrangement = Arrangement.spacedBy(8.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
             Box(
                 modifier = Modifier
                     .size(26.dp)
                     .clip(RoundedCornerShape(8.dp))
-                    .background(g.insetBg),
+                    .background(g.surfaceRaised)
+                    .border(1.dp, g.hairline, RoundedCornerShape(8.dp)),
                 contentAlignment = Alignment.Center,
             ) {
                 FocusIcon(
@@ -142,7 +146,7 @@ fun AchievementTile(
                 text = badge.title,
                 color = g.text,
                 fontFamily = GlassFontFamily,
-                fontWeight = FontWeight.Bold,
+                fontWeight = FontWeight.SemiBold,
                 fontSize = 13.sp,
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis,
@@ -162,7 +166,7 @@ fun AchievementTile(
         Box(
             modifier = Modifier
                 .fillMaxWidth()
-                .height(6.dp)
+                .height(4.dp)
                 .clip(RoundedCornerShape(999.dp))
                 .background(g.ringTrack),
         ) {
@@ -184,15 +188,15 @@ fun AchievementTile(
                 text = if (badge.unlocked) "Открыто" else "Прогресс",
                 color = if (badge.unlocked) g.success else g.textMuted,
                 fontFamily = GlassFontFamily,
-                fontWeight = FontWeight.SemiBold,
-                fontSize = 10.sp,
+                fontWeight = FontWeight.Medium,
+                fontSize = 11.sp,
             )
             Text(
                 text = "${badge.progressCurrent}/${badge.progressTarget}",
                 color = g.textMuted,
                 fontFamily = GlassFontFamily,
-                fontWeight = FontWeight.Bold,
-                fontSize = 10.sp,
+                fontWeight = FontWeight.Medium,
+                fontSize = 11.sp,
             )
         }
     }
