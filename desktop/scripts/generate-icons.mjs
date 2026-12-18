@@ -69,20 +69,6 @@ function clamp01(v) {
   return v < 0 ? 0 : v > 1 ? 1 : v;
 }
 
-function smoothstep(edge0, edge1, x) {
-  const t = clamp01((x - edge0) / (edge1 - edge0));
-  return t * t * (3 - 2 * t);
-}
-
-function mixRgb(a, b, t) {
-  const k = clamp01(t);
-  return [
-    a[0] + (b[0] - a[0]) * k,
-    a[1] + (b[1] - a[1]) * k,
-    a[2] + (b[2] - a[2]) * k,
-  ];
-}
-
 function compositeOver(dstRgb, dstA, srcRgb, srcA) {
   const a = clamp01(srcA);
   if (a <= 0) return [dstRgb, dstA];
@@ -107,7 +93,7 @@ function signedDistRoundedBox(px, py, halfSize, radius) {
 }
 
 /**
- * Renders a crisp 4x4 supersampled PixelFocus brand icon at `size x size`.
+ * Renders a crisp 4x4 supersampled minimalist instrument-style PixelFocus icon at `size x size`.
  */
 function renderIconRgba(size) {
   const rgba = new Uint8Array(size * size * 4);
@@ -117,19 +103,22 @@ function renderIconRgba(size) {
   const half = size * 0.5;
   const pad = size <= 24 ? size * 0.04 : size * 0.06;
   const boxHalf = half - pad;
-  const cornerRadius = boxHalf * 0.44;
+  const cornerRadius = boxHalf * 0.42;
   const aaWidth = Math.max(0.7, size * 0.018);
 
-  const ringRadius = size * (size <= 24 ? 0.255 : 0.25);
-  const ringHalfWidth = size * (size <= 24 ? 0.062 : size <= 32 ? 0.056 : 0.048);
-  const dotRadius = size * (size <= 24 ? 0.105 : 0.095);
+  const borderWidth = Math.max(1.0, size * 0.016);
+  const ringRadius = size * (size <= 24 ? 0.28 : 0.275);
+  const ringHalfWidth = size * (size <= 24 ? 0.068 : size <= 32 ? 0.058 : 0.048);
+  const dotRadius = size * (size <= 24 ? 0.095 : 0.088);
+  const tickHalfWidth = Math.max(0.65, size * 0.022);
+  const tickTopY = -(ringRadius - ringHalfWidth * 0.2);
+  const tickBottomY = -(ringRadius * 0.54);
 
-  const bgTopLeft = [11, 17, 38];
-  const bgBottomRight = [22, 32, 68];
-  const violet = [167, 139, 250];
-  const deepViolet = [124, 58, 237];
-  const teal = [45, 212, 191];
-  const iceWhite = [248, 250, 252];
+  const bgTile = [22, 25, 31]; // #16191f
+  const borderColor = [42, 47, 58]; // #2a2f3a
+  const trackColor = [203, 213, 225]; // #cbd5e1
+  const carmine = [230, 57, 70]; // #e63946
+  const tickColor = [243, 244, 246]; // #f3f4f6
 
   for (let py = 0; py < size; py += 1) {
     for (let px = 0; px < size; px += 1) {
@@ -149,47 +138,42 @@ function renderIconRgba(size) {
             continue;
           }
 
-          const nx = sampleX / boxHalf;
-          const ny = sampleY / boxHalf;
-          const diagT = clamp01((nx + ny + 2) * 0.25);
-          let rgb = mixRgb(bgTopLeft, bgBottomRight, diagT);
+          let rgb = bgTile;
           let alpha = tileAlpha;
 
-          // Soft ambient nebula glow inside the dark obsidian glass tile
-          const glowViolet = Math.exp(-((nx + 0.28) ** 2 + (ny + 0.28) ** 2) * 2.1);
-          const glowTeal = Math.exp(-((nx - 0.30) ** 2 + (ny - 0.30) ** 2) * 2.3);
-          rgb = mixRgb(rgb, deepViolet, glowViolet * 0.30);
-          rgb = mixRgb(rgb, teal, glowTeal * 0.22);
+          // Subtle crisp 1px inner border (#2a2f3a)
+          const borderDist = Math.abs(sdf + borderWidth * 0.5);
+          const borderBand = clamp01(0.5 + (borderWidth * 0.5 - borderDist) / aaWidth);
+          [rgb, alpha] = compositeOver(rgb, alpha, borderColor, borderBand * tileAlpha);
 
-          // Top specular sheen for glassmorphism depth
-          const topSheen = Math.exp(-((ny + 0.72) ** 2) * 14) * (1 - Math.abs(nx) * 0.45);
-          rgb = mixRgb(rgb, [255, 255, 255], clamp01(topSheen) * 0.14);
-
-          // Crisp glass border around inner tile edge
-          const borderDist = Math.abs(sdf + aaWidth * 0.85);
-          const borderBand = 1 - smoothstep(0, Math.max(0.9, size * 0.025), borderDist);
-          const borderTint = mixRgb([167, 139, 250], [226, 232, 240], clamp01(0.5 - ny * 0.5));
-          [rgb, alpha] = compositeOver(rgb, alpha, borderTint, borderBand * 0.42 * tileAlpha);
-
-          // Concentric focus ring + subtle halo
+          // Minimalist outer chronometer track ring
           const rDist = Math.hypot(sampleX, sampleY);
           const ringDelta = Math.abs(rDist - ringRadius);
-          const ringGradT = clamp01((sampleX / (ringRadius * 2) + sampleY / (ringRadius * 2) + 1) * 0.5);
-          const ringColor = mixRgb(violet, teal, ringGradT);
+          const trackAlpha = clamp01(0.5 + (ringHalfWidth - ringDelta) / aaWidth);
+          [rgb, alpha] = compositeOver(rgb, alpha, trackColor, trackAlpha * 0.24 * tileAlpha);
 
-          const haloStrength = Math.exp(-(ringDelta ** 2) / Math.max(1.5, (size * 0.075) ** 2));
-          [rgb, alpha] = compositeOver(rgb, alpha, ringColor, haloStrength * 0.32 * tileAlpha);
+          // Carmine/red progress arc (75% clockwise from 12 o'clock to 9 o'clock)
+          const theta = Math.atan2(sampleX, -sampleY);
+          const angle = theta < 0 ? theta + 2 * Math.PI : theta;
+          const arcDist =
+            angle <= 1.5 * Math.PI
+              ? ringDelta
+              : Math.min(
+                  Math.hypot(sampleX, sampleY + ringRadius),
+                  Math.hypot(sampleX + ringRadius, sampleY),
+                );
+          const arcAlpha = clamp01(0.5 + (ringHalfWidth - arcDist) / aaWidth);
+          [rgb, alpha] = compositeOver(rgb, alpha, carmine, arcAlpha * tileAlpha);
 
-          const ringAlpha = clamp01(0.5 + (ringHalfWidth - ringDelta) / aaWidth);
-          [rgb, alpha] = compositeOver(rgb, alpha, ringColor, ringAlpha * tileAlpha);
+          // Crisp 12-o'clock inward tick mark
+          const clampedTickY = Math.max(tickTopY, Math.min(tickBottomY, sampleY));
+          const tickDist = Math.hypot(sampleX, sampleY - clampedTickY);
+          const tickAlpha = clamp01(0.5 + (tickHalfWidth - tickDist) / aaWidth);
+          [rgb, alpha] = compositeOver(rgb, alpha, tickColor, tickAlpha * 0.88 * tileAlpha);
 
-          // Luminous center focus dot with teal-white core
-          const dotHalo = Math.exp(-(rDist ** 2) / Math.max(1.5, (dotRadius * 2.1) ** 2));
-          [rgb, alpha] = compositeOver(rgb, alpha, teal, dotHalo * 0.45 * tileAlpha);
-
+          // Clean flat center dot (zero glow halo)
           const dotAlpha = clamp01(0.5 + (dotRadius - rDist) / aaWidth);
-          const dotTint = mixRgb(iceWhite, teal, clamp01(rDist / Math.max(1, dotRadius)) * 0.55);
-          [rgb, alpha] = compositeOver(rgb, alpha, dotTint, dotAlpha * tileAlpha);
+          [rgb, alpha] = compositeOver(rgb, alpha, carmine, dotAlpha * tileAlpha);
 
           accR += rgb[0] * alpha;
           accG += rgb[1] * alpha;

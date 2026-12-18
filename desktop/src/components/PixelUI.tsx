@@ -188,7 +188,7 @@ export const PixelModal: React.FC<PixelModalProps> = ({
       >
         <div className="glass-card-header flex items-center justify-between gap-2 px-5 py-3.5">
           <h3 className="text-[16px] font-medium leading-snug">{title}</h3>
-          <PixelButton size="xs" variant="neutral" onClick={onClose} aria-label="Закрыть" className="w-7 px-0">
+          <PixelButton size="xs" variant="neutral" onClick={onClose} aria-label="Закрыть" className="w-7 shrink-0 !p-0">
             <CloseIcon size={15} />
           </PixelButton>
         </div>

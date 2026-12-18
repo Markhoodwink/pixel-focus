@@ -207,7 +207,7 @@ export const PopoverView: React.FC<PopoverViewProps> = ({ controller }) => {
             <PixelButton
               size="xs"
               variant={isSoundOn ? 'secondary' : 'neutral'}
-              className="h-7 w-7 shrink-0 rounded-[8px] p-0"
+              className="flex h-7 w-7 shrink-0 items-center justify-center rounded-[8px] !p-0"
               onClick={() =>
                 void controller.updateSettings({
                   ambientSound: isSoundOn ? 'off' : 'fireplace',
@@ -216,13 +216,13 @@ export const PopoverView: React.FC<PopoverViewProps> = ({ controller }) => {
               title={isSoundOn ? 'Выключить фоновый звук' : 'Включить фоновый звук (Костёр)'}
               aria-label={isSoundOn ? 'Выключить фоновый звук' : 'Включить фоновый звук'}
             >
-              <SoundIcon active={isSoundOn} size={14} />
+              <SoundIcon active={isSoundOn} size={15} />
             </PixelButton>
 
             <PixelButton
               size="xs"
               variant={snapshot.localConfig.popoverPinned ? 'secondary' : 'neutral'}
-              className="h-7 w-7 shrink-0 rounded-[8px] p-0"
+              className="flex h-7 w-7 shrink-0 items-center justify-center rounded-[8px] !p-0"
               onClick={() => void controller.windowAction('toggle-popover-pin')}
               title={
                 snapshot.localConfig.popoverPinned
@@ -235,18 +235,18 @@ export const PopoverView: React.FC<PopoverViewProps> = ({ controller }) => {
                   : 'Закрепить мини-окно поверх окон'
               }
             >
-              <PinIcon pinned={snapshot.localConfig.popoverPinned} size={14} />
+              <PinIcon pinned={snapshot.localConfig.popoverPinned} size={15} />
             </PixelButton>
 
             <PixelButton
               size="xs"
               variant="neutral"
-              className="h-7 w-7 shrink-0 rounded-[8px] p-0"
+              className="flex h-7 w-7 shrink-0 items-center justify-center rounded-[8px] !p-0"
               onClick={() => void controller.toggleColorScheme()}
               title={isDark ? 'Включить светлую тему' : 'Включить тёмную тему'}
               aria-label={isDark ? 'Включить светлую тему' : 'Включить тёмную тему'}
             >
-              <SunMoonIcon isDark={isDark} size={14} />
+              <SunMoonIcon isDark={isDark} size={15} />
             </PixelButton>
           </div>
         </div>
@@ -293,12 +293,12 @@ export const PopoverView: React.FC<PopoverViewProps> = ({ controller }) => {
                       </option>
                     ))}
                   </select>
-                  <PixelButton size="xs" className="h-8 w-8 px-0" onClick={() => setModalOpen(true)} title="Новый режим">
+                  <PixelButton size="xs" className="h-8 w-8 shrink-0 !p-0" onClick={() => setModalOpen(true)} title="Новый режим">
                     +
                   </PixelButton>
                 </div>
 
-                <div className="flex flex-wrap gap-1" role="group" aria-label="Быстрый выбор протокола">
+                <div className="grid grid-cols-3 gap-1.5" role="group" aria-label="Быстрый выбор протокола">
                   {STUDY_PROTOCOL_PRESETS.map((preset) => {
                     const selected = preset.id === protocol;
                     return (
@@ -306,7 +306,7 @@ export const PopoverView: React.FC<PopoverViewProps> = ({ controller }) => {
                         key={preset.id}
                         type="button"
                         onClick={() => setProtocol(preset.id)}
-                        className="pf-glass-btn h-6 rounded-[6px] px-2 text-[11px] font-medium"
+                        className="pf-glass-btn flex h-6 items-center justify-center whitespace-nowrap rounded-[6px] px-1.5 text-[11px] font-medium"
                         style={{
                           backgroundColor: selected ? 'var(--pf-surface-raised)' : 'transparent',
                           borderColor: selected ? 'var(--pf-accent)' : 'var(--pf-hairline)',

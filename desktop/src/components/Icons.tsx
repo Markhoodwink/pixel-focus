@@ -130,6 +130,7 @@ export const SunMoonIcon: React.FC<{ isDark: boolean; size?: number }> = ({
     strokeWidth="1.5"
     strokeLinecap="round"
     strokeLinejoin="round"
+    className="shrink-0"
     aria-hidden="true"
   >
     {isDark ? (
@@ -184,6 +185,7 @@ export const SoundIcon: React.FC<{ active: boolean; size?: number }> = ({
     strokeWidth="1.5"
     strokeLinecap="round"
     strokeLinejoin="round"
+    className="shrink-0"
     aria-hidden="true"
   >
     <polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5" />
@@ -215,6 +217,7 @@ export const PinIcon: React.FC<{ pinned: boolean; size?: number }> = ({
     strokeWidth="1.5"
     strokeLinecap="round"
     strokeLinejoin="round"
+    className="shrink-0"
     aria-hidden="true"
   >
     <path d="M12 17v5" />
@@ -232,6 +235,7 @@ export const CloseIcon: React.FC<{ size?: number }> = ({ size = 16 }) => (
     strokeWidth="1.5"
     strokeLinecap="round"
     strokeLinejoin="round"
+    className="shrink-0"
     aria-hidden="true"
   >
     <line x1="18" y1="6" x2="6" y2="18" />

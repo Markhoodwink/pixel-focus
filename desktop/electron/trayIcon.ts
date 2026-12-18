@@ -87,9 +87,9 @@ function parseHexRgb(hex: string): [number, number, number] {
 }
 
 const RUNNING_THEME_COLORS: Record<ThemeId, { ring: string; dot: string }> = {
-  'new-year': { ring: '#e63946', dot: '#a8dadc' },
-  'tropical-forest': { ring: '#dda15e', dot: '#606c38' },
-  'midnight-aurora': { ring: '#a78bfa', dot: '#2dd4bf' },
+  'new-year': { ring: '#e63946', dot: '#f3f4f6' },
+  'tropical-forest': { ring: '#dda15e', dot: '#f3f4f6' },
+  'midnight-aurora': { ring: '#818cf8', dot: '#f3f4f6' },
 };
 
 const iconCache = new Map<string, NativeImage>();

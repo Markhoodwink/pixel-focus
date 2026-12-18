@@ -101,12 +101,6 @@ body {
   overflow-x: hidden;
 }
 
-.pf-ambient-mesh,
-.pf-ambient-mesh-active,
-.pf-frost-noise {
-  display: none;
-}
-
 .font-digits {
   font-family: 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
   font-weight: 500;
@@ -337,14 +331,6 @@ body {
 
 .glass-card-header {
   border-bottom: 1px solid var(--pf-hairline);
-}
-
-.pf-sound-scroll {
-  scrollbar-width: none;
-}
-
-.pf-sound-scroll::-webkit-scrollbar {
-  display: none;
 }
 
 ::-webkit-scrollbar {
