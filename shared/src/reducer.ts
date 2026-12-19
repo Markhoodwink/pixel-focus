@@ -9,202 +9,38 @@ import {
   normalizeSyncedSettings,
 } from './defaults.js';
 import {
-  computeBreakDurationSec,
+  buildRoundSessionRecord,
+  getRoundRecordId,
+  MAX_CUSTOM_SOUNDS,
+  MAX_STORED_EVENTS,
+  MAX_STORED_SESSIONS,
+  recordMutationId,
+  resolveBreakDurationSec,
+  resolveRoundRecordId,
+  upsertSessionRecord,
+  withStatePatch,
+} from './reducerHelpers.js';
+import {
+  clampStandaloneBreakSec,
   normalizeCustomCycleConfig,
   resolveCycleConfig,
   resolveSessionPhase,
   resolveSessionProtocol,
 } from './studyCycles.js';
 import {
-  ActiveSession,
   CustomSoundTrack,
   FocusSession,
-  PublicSyncState,
   SyncMutation,
   SyncState,
 } from './types.js';
 
-const MAX_APPLIED_MUTATION_IDS = 2000;
-const MAX_STORED_SESSIONS = 5000;
-const MAX_STORED_EVENTS = 5000;
-const MAX_CUSTOM_SOUNDS = 50;
-
-export function toPublicSyncState(state: SyncState): PublicSyncState {
-  return {
-    activeSession: state.activeSession,
-    modes: state.modes,
-    sessions: state.sessions,
-    distractionEvents: state.distractionEvents,
-    customSounds: normalizeCustomSounds(state.customSounds),
-    settings: normalizeSyncedSettings(state.settings, state.updatedAt),
-    updatedAt: state.updatedAt,
-  };
-}
-
-export function computeActiveElapsedSec(
-  session: ActiveSession,
-  nowMs = Date.now(),
-): number {
-  if (session.status !== 'running' || !session.lastResumedAt) {
-    return Math.max(0, Math.floor(session.accumulatedElapsedSec));
-  }
-  const resumedMs = Date.parse(session.lastResumedAt);
-  if (Number.isNaN(resumedMs)) {
-    return Math.max(0, Math.floor(session.accumulatedElapsedSec));
-  }
-  const deltaSec = Math.max(0, Math.floor((nowMs - resumedMs) / 1000));
-  return Math.max(0, Math.floor(session.accumulatedElapsedSec) + deltaSec);
-}
-
-export function computeRemainingSec(
-  session: ActiveSession,
-  nowMs = Date.now(),
-): number | null {
-  if (session.timerKind !== 'timer' || session.targetDurationSec === null) {
-    return null;
-  }
-  const elapsed = computeActiveElapsedSec(session, nowMs);
-  return Math.max(0, session.targetDurationSec - elapsed);
-}
-
-export function computePhaseElapsedSec(
-  session: ActiveSession,
-  nowMs = Date.now(),
-): number {
-  const phase = resolveSessionPhase(session);
-  if (phase === 'focus') {
-    return computeActiveElapsedSec(session, nowMs);
-  }
-  const baseAcc = Math.max(0, Math.floor(session.phaseAccumulatedSec ?? 0));
-  if (phase !== 'break') {
-    return Math.max(0, Math.floor(session.phaseAccumulatedSec ?? session.accumulatedElapsedSec));
-  }
-  const startedIso = session.phaseStartedAt ?? session.lastResumedAt;
-  if (session.status !== 'running' || !startedIso) {
-    return baseAcc;
-  }
-  const startedMs = Date.parse(startedIso);
-  if (Number.isNaN(startedMs)) {
-    return baseAcc;
-  }
-  const deltaSec = Math.max(0, Math.floor((nowMs - startedMs) / 1000));
-  return baseAcc + deltaSec;
-}
-
-export function computePhaseRemainingSec(
-  session: ActiveSession,
-  nowMs = Date.now(),
-): number | null {
-  const phase = resolveSessionPhase(session);
-  const protocol = resolveSessionProtocol(session);
-  if (phase === 'focus') {
-    if (protocol === 'flowmodoro' || protocol === 'stopwatch' || session.timerKind === 'stopwatch') {
-      return null;
-    }
-    const target = session.phaseTargetSec ?? session.targetDurationSec;
-    if (target === null || target === undefined) {
-      return null;
-    }
-    return Math.max(0, target - computeActiveElapsedSec(session, nowMs));
-  }
-  if (phase === 'break') {
-    const target = session.phaseTargetSec ?? 300;
-    return Math.max(0, target - computePhaseElapsedSec(session, nowMs));
-  }
-  if (phase === 'awaiting_break') {
-    return session.phaseTargetSec ?? 300;
-  }
-  return 0;
-}
-
-function getRoundRecordId(active: ActiveSession): string {
-  const round = Math.max(1, Math.floor(active.roundIndex ?? 1));
-  return round === 1 ? active.id : `${active.id}-r${round}`;
-}
-
-function resolveRoundRecordId(active: ActiveSession): string {
-  return active.lastSavedRoundSessionId ?? getRoundRecordId(active);
-}
-
-function buildRoundSessionRecord(params: {
-  active: ActiveSession;
-  recordId: string;
-  existing: FocusSession | undefined;
-  elapsedSec: number;
-  endedAt: string;
-  status: FocusSession['status'];
-  hadBrokenDistraction: boolean;
-  note?: string;
-  focusQuality?: FocusSession['focusQuality'];
-}): FocusSession {
-  const { active, recordId, existing, elapsedSec, endedAt, status, hadBrokenDistraction } = params;
-  const protocol = resolveSessionProtocol(active);
-  const cycleGoal = normalizeCycleGoal(active.cycleGoal);
-  const note = normalizeSessionNote(params.note) ?? existing?.note;
-  const focusQuality = normalizeFocusQuality(params.focusQuality) ?? existing?.focusQuality;
-  return {
-    id: recordId,
-    modeId: active.modeId,
-    modeName: active.modeName,
-    modeIcon: active.modeIcon,
-    timerKind: active.timerKind,
-    targetDurationSec: active.targetDurationSec,
-    elapsedSec,
-    status,
-    startedAt: existing?.startedAt ?? active.startedAt,
-    endedAt,
-    resistedDistractions: active.resistedDistractions,
-    snoozedDistractions: active.snoozedDistractions,
-    hadBrokenDistraction,
-    protocol,
-    ...(cycleGoal ? { cycleGoal } : {}),
-    ...(note ? { note } : {}),
-    ...(focusQuality ? { focusQuality } : {}),
-  };
-}
-
-function resolveBreakDurationSec(
-  active: ActiveSession,
-  roundIndex: number,
-  focusedSec: number,
-  requestedSec?: number,
-): number {
-  if (typeof requestedSec === 'number' && Number.isFinite(requestedSec) && requestedSec >= 60) {
-    return Math.min(90 * 60, Math.round(requestedSec));
-  }
-  const protocol = resolveSessionProtocol(active);
-  return computeBreakDurationSec(protocol, roundIndex, focusedSec, active.customCycle).durationSec;
-}
-
-function upsertSessionRecord(sessions: FocusSession[], record: FocusSession): FocusSession[] {
-  const existingIdx = sessions.findIndex((s) => s.id === record.id);
-  if (existingIdx >= 0) {
-    const next = sessions.slice();
-    next[existingIdx] = record;
-    return next;
-  }
-  return [record, ...sessions].slice(0, MAX_STORED_SESSIONS);
-}
-
-function recordMutationId(ids: string[], id: string): string[] {
-  const next = [...ids, id];
-  if (next.length > MAX_APPLIED_MUTATION_IDS) {
-    return next.slice(next.length - MAX_APPLIED_MUTATION_IDS);
-  }
-  return next;
-}
-
-function withStatePatch(
-  state: SyncState,
-  nextUpdatedAt: string,
-  nextIds: string[],
-  patch: Partial<SyncState> = {},
-): { state: SyncState; applied: boolean } {
-  return {
-    applied: true,
-    state: { ...state, ...patch, updatedAt: nextUpdatedAt, appliedMutationIds: nextIds },
-  };
-}
+export {
+  computeActiveElapsedSec,
+  computePhaseElapsedSec,
+  computePhaseRemainingSec,
+  computeRemainingSec,
+  toPublicSyncState,
+} from './reducerHelpers.js';
 
 export function applyMutation(
   state: SyncState,
@@ -294,6 +130,45 @@ export function applyMutation(
       };
     }
 
+    case 'session:startStandaloneBreak': {
+      const clampedDurationSec = clampStandaloneBreakSec(mutation.payload.durationSec);
+      const startedAt = mutation.payload.startedAt || mutation.timestamp;
+      const sessionId =
+        typeof mutation.payload.sessionId === 'string' && mutation.payload.sessionId.trim()
+          ? mutation.payload.sessionId.trim()
+          : `break-${mutation.id}`;
+      const matchedMode = mutation.payload.modeId
+        ? state.modes.find((m) => m.id === mutation.payload.modeId) ?? null
+        : null;
+      return withStatePatch(state, nextUpdatedAt, nextIds, {
+        activeSession: {
+          id: sessionId,
+          modeId: matchedMode?.id ?? 'standalone-break',
+          modeName: 'Свободный отдых',
+          modeIcon: matchedMode?.icon ?? 'clock',
+          timerKind: 'timer',
+          targetDurationSec: clampedDurationSec,
+          status: 'running',
+          startedAt,
+          lastResumedAt: startedAt,
+          accumulatedElapsedSec: 0,
+          resistedDistractions: 0,
+          snoozedDistractions: 0,
+          protocol: 'stopwatch',
+          phase: 'break',
+          roundIndex: 0,
+          totalRounds: 0,
+          phaseTargetSec: clampedDurationSec,
+          phaseStartedAt: startedAt,
+          phaseAccumulatedSec: 0,
+          completedFocusRounds: 0,
+          overtimeAddedSec: 0,
+          lastSavedRoundSessionId: null,
+          isStandaloneBreak: true,
+        },
+      });
+    }
+
     case 'session:pause': {
       const active = state.activeSession;
       if (!active || active.id !== mutation.payload.sessionId) {
@@ -352,6 +227,9 @@ export function applyMutation(
       const active = state.activeSession;
       if (!active || active.id !== mutation.payload.sessionId) {
         return withStatePatch(state, nextUpdatedAt, nextIds);
+      }
+      if (active.isStandaloneBreak) {
+        return withStatePatch(state, nextUpdatedAt, nextIds, { activeSession: null });
       }
       const phase = resolveSessionPhase(active);
       const recordId = resolveRoundRecordId(active);
@@ -661,6 +539,9 @@ export function applyMutation(
       ) {
         return withStatePatch(state, nextUpdatedAt, nextIds);
       }
+      if (active.isStandaloneBreak) {
+        return withStatePatch(state, nextUpdatedAt, nextIds, { activeSession: null });
+      }
       return {
         applied: true,
         state: {
@@ -677,6 +558,51 @@ export function applyMutation(
           appliedMutationIds: nextIds,
         },
       };
+    }
+
+    case 'session:skipBreak': {
+      const active = state.activeSession;
+      if (!active || active.id !== mutation.payload.sessionId) {
+        return withStatePatch(state, nextUpdatedAt, nextIds);
+      }
+      if (active.isStandaloneBreak) {
+        return withStatePatch(state, nextUpdatedAt, nextIds, { activeSession: null });
+      }
+      if (resolveSessionPhase(active) !== 'break') {
+        return withStatePatch(state, nextUpdatedAt, nextIds);
+      }
+      return withStatePatch(state, nextUpdatedAt, nextIds, {
+        activeSession: {
+          ...active,
+          phase: 'awaiting_next_focus',
+          status: 'paused',
+          phaseAccumulatedSec: active.phaseTargetSec ?? active.phaseAccumulatedSec ?? 0,
+          phaseStartedAt: null,
+          lastResumedAt: null,
+        },
+      });
+    }
+
+    case 'session:updateNote': {
+      const targetId = mutation.payload.sessionId;
+      const existingIdx = state.sessions.findIndex((s) => s.id === targetId);
+      if (existingIdx < 0) {
+        return withStatePatch(state, nextUpdatedAt, nextIds);
+      }
+      const existing = state.sessions[existingIdx];
+      const nextNote = normalizeSessionNote(mutation.payload.note);
+      const nextQuality = normalizeFocusQuality(mutation.payload.focusQuality);
+      const updatedRecord: FocusSession = {
+        ...existing,
+        ...(nextNote ? { note: nextNote } : {}),
+        ...(nextQuality ? { focusQuality: nextQuality } : {}),
+      };
+      if (!nextNote) {
+        delete updatedRecord.note;
+      }
+      const sessions = state.sessions.slice();
+      sessions[existingIdx] = updatedRecord;
+      return withStatePatch(state, nextUpdatedAt, nextIds, { sessions });
     }
 
     case 'session:extendBreak': {
@@ -777,6 +703,9 @@ export function applyMutation(
       const active = state.activeSession;
       if (!active || active.id !== mutation.payload.sessionId) {
         return withStatePatch(state, nextUpdatedAt, nextIds);
+      }
+      if (active.isStandaloneBreak) {
+        return withStatePatch(state, nextUpdatedAt, nextIds, { activeSession: null });
       }
       if (resolveSessionPhase(active) !== 'focus') {
         return {

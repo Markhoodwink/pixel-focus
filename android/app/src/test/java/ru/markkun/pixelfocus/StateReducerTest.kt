@@ -626,4 +626,102 @@ class StateReducerTest {
         assertEquals("completed", full.sessions[0].status)
         assertEquals(3, full.sessions[0].focusQuality)
     }
+
+    @Test
+    fun `handles standalone break timer clamping, pause resume, zero focus sessions on end, and session updateNote`() {
+        var state = createInitialSyncState("2026-12-19T10:00:00Z")
+
+        // Valid 10-min standalone break
+        state = StateReducer.applyMutation(
+            state,
+            SyncMutationFactory.sessionStartStandaloneBreak(
+                id = "sb-1",
+                timestamp = "2026-12-19T10:00:00Z",
+                clientId = "a1",
+                durationSec = 600,
+                sessionId = "sb-sess-1",
+            ),
+        ).first
+        assertEquals(true, state.activeSession?.isStandaloneBreak)
+        assertEquals("break", state.activeSession?.phase)
+        assertEquals("running", state.activeSession?.status)
+        assertEquals(600, state.activeSession?.phaseTargetSec)
+        assertEquals(0, state.activeSession?.roundIndex)
+        assertEquals(0, state.activeSession?.totalRounds)
+        assertFalse(StudyCycles.isFocusShieldActive(state.activeSession))
+
+        // Pause & resume
+        state = StateReducer.applyMutation(
+            state,
+            SyncMutationFactory.sessionPause("sb-p", "2026-12-19T10:02:00Z", "a1", "sb-sess-1", 120, "2026-12-19T10:02:00Z"),
+        ).first
+        assertEquals("paused", state.activeSession?.status)
+        assertEquals(120, state.activeSession?.phaseAccumulatedSec)
+
+        state = StateReducer.applyMutation(
+            state,
+            SyncMutationFactory.sessionResume("sb-r", "2026-12-19T10:03:00Z", "a1", "sb-sess-1", "2026-12-19T10:03:00Z"),
+        ).first
+        assertEquals("running", state.activeSession?.status)
+
+        // Natural breakComplete -> idle with 0 sessions
+        state = StateReducer.applyMutation(
+            state,
+            SyncMutationFactory.sessionBreakComplete("sb-done", "2026-12-19T10:11:00Z", "a1", "sb-sess-1", "2026-12-19T10:11:00Z"),
+        ).first
+        assertNull(state.activeSession)
+        assertEquals(0, state.sessions.size)
+
+        // Clamp min (15s -> 60s) and early finish -> 0 sessions
+        state = StateReducer.applyMutation(
+            state,
+            SyncMutationFactory.sessionStartStandaloneBreak("sb-min", "2026-12-19T10:20:00Z", "a1", 15, sessionId = "sb-min-id"),
+        ).first
+        assertEquals(60, state.activeSession?.phaseTargetSec)
+        state = StateReducer.applyMutation(
+            state,
+            SyncMutationFactory.sessionFinish("sb-min-fin", "2026-12-19T10:20:20Z", "a1", "sb-min-id", "2026-12-19T10:20:20Z", 20, "completed"),
+        ).first
+        assertNull(state.activeSession)
+        assertEquals(0, state.sessions.size)
+
+        // Clamp max (99999s -> 7200s) and skipBreak -> 0 sessions
+        state = StateReducer.applyMutation(
+            state,
+            SyncMutationFactory.sessionStartStandaloneBreak("sb-max", "2026-12-19T10:30:00Z", "a1", 99999, sessionId = "sb-max-id"),
+        ).first
+        assertEquals(7200, state.activeSession?.phaseTargetSec)
+        state = StateReducer.applyMutation(
+            state,
+            SyncMutationFactory.sessionSkipBreak("sb-max-skip", "2026-12-19T10:35:00Z", "a1", "sb-max-id"),
+        ).first
+        assertNull(state.activeSession)
+        assertEquals(0, state.sessions.size)
+
+        // session:updateNote updates completed session in place
+        val focusSess = ActiveSession(
+            id = "note-1",
+            modeId = "m1",
+            modeName = "Матан",
+            modeIcon = "book",
+            timerKind = "timer",
+            targetDurationSec = 1500,
+            status = "running",
+            startedAt = "2026-12-19T11:00:00Z",
+            lastResumedAt = "2026-12-19T11:00:00Z",
+            accumulatedElapsedSec = 0,
+            resistedDistractions = 0,
+            snoozedDistractions = 0,
+        )
+        state = StateReducer.applyMutations(
+            state,
+            listOf(
+                SyncMutationFactory.sessionStart("un-1", "2026-12-19T11:00:00Z", "a1", focusSess),
+                SyncMutationFactory.sessionFinish("un-2", "2026-12-19T11:25:00Z", "a1", "note-1", "2026-12-19T11:25:00Z", 1500, "completed"),
+                SyncMutationFactory.sessionUpdateNote("un-3", "2026-12-19T11:25:10Z", "a1", "note-1", "  Разобрал ряды  "),
+            ),
+        ).first
+        assertEquals(1, state.sessions.size)
+        assertEquals("Разобрал ряды", state.sessions[0].note)
+    }
 }

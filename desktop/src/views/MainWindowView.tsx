@@ -10,6 +10,11 @@ import { GlassSidebarRail, MainTab } from '../components/GlassSidebarRail';
 import { CloseIcon } from '../components/Icons';
 import { PixelButton } from '../components/PixelUI';
 import { WindowTitleBar } from '../components/WindowTitleBar';
+import {
+  WinterBottomDrift,
+  WinterSnowfallOverlay,
+} from '../components/winter/WinterAtmosphere';
+import { isWinterDecorActive } from '../components/winter/winterDecor';
 import { useAmbientAudio } from '../hooks/useAmbientAudio';
 import { usePixelFocus } from '../hooks/usePixelFocus';
 import { FocusView } from './FocusView';
@@ -46,9 +51,16 @@ export const MainWindowView: React.FC<MainWindowViewProps> = ({ controller }) =>
     isSessionRunning: activeSession?.status === 'running',
     phase,
     sessionId: activeSession?.id ?? null,
+    isStandaloneBreak: Boolean(activeSession?.isStandaloneBreak),
+    phaseRemainingSec: liveSeconds,
     previewActive: soundPreview,
     customLoader: controller.readCustomSound,
   });
+
+  const winterActive = isWinterDecorActive(
+    settings.themeId,
+    snapshot.localConfig.winterDecorEnabled,
+  );
 
   const currentThemeIdx = THEME_ORDER.indexOf(settings.themeId);
   const nextThemeId = THEME_ORDER[(currentThemeIdx + 1) % THEME_ORDER.length];
@@ -58,7 +70,9 @@ export const MainWindowView: React.FC<MainWindowViewProps> = ({ controller }) =>
     updateState.status === 'downloaded' && dismissedUpdateVersion !== downloadedVersionKey;
 
   return (
-    <div className="flex h-screen flex-col overflow-hidden" style={{ backgroundColor: 'var(--pf-bg)' }}>
+    <div className="relative flex h-screen flex-col overflow-hidden" style={{ backgroundColor: 'var(--pf-bg)' }}>
+      <WinterSnowfallOverlay enabled={winterActive} variant="main" />
+      <WinterBottomDrift enabled={winterActive} />
       <WindowTitleBar
         activeSession={activeSession}
         phase={phase}
@@ -66,11 +80,12 @@ export const MainWindowView: React.FC<MainWindowViewProps> = ({ controller }) =>
         isShieldFocusing={isShieldFocusing}
         syncStatus={snapshot.syncStatus}
         themeId={settings.themeId}
+        winterDecorActive={winterActive}
         onSelectFocusTab={() => setActiveTab('focus')}
         onCycleTheme={() => void controller.updateSettings({ themeId: nextThemeId })}
       />
 
-      <div className="flex min-h-0 flex-1 flex-col min-[760px]:flex-row">
+      <div className="relative z-10 flex min-h-0 flex-1 flex-col min-[760px]:flex-row">
         <GlassSidebarRail
           activeTab={activeTab}
           onSelectTab={setActiveTab}
@@ -137,6 +152,7 @@ export const MainWindowView: React.FC<MainWindowViewProps> = ({ controller }) =>
                   soundPreview={soundPreview}
                   onToggleSoundPreview={() => setSoundPreview((prev) => !prev)}
                   onOpenStats={() => setActiveTab('stats')}
+                  winterDecorActive={winterActive}
                 />
               ) : null}
               {activeTab === 'stats' ? <StatsView controller={controller} /> : null}

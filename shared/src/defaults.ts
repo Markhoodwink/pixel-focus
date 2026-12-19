@@ -310,5 +310,6 @@ export function createDefaultLocalConfig(): LocalDesktopConfig {
     syncToken: '',
     autostart: false,
     popoverPinned: false,
+    winterDecorEnabled: true,
   };
 }

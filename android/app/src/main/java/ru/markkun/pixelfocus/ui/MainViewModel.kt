@@ -222,6 +222,11 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
 
     fun startBreak(breakDurationSec: Int? = null) = repository.startBreak(breakDurationSec)
 
+    fun startStandaloneBreak(durationSec: Int, modeId: String? = null) =
+        repository.startStandaloneBreak(durationSec, modeId)
+
+    fun finishStandaloneBreak() = repository.finishActiveSession("completed", System.currentTimeMillis())
+
     fun extendBreak(extraSec: Int = 300) = repository.extendBreak(extraSec)
 
     fun startNextRound(cycleGoal: String? = null) = repository.startNextRound(cycleGoal)

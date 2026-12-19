@@ -14,7 +14,7 @@ import kotlinx.serialization.json.buildJsonObject
 import kotlinx.serialization.json.encodeToJsonElement
 import kotlinx.serialization.json.put
 
-const val APP_VERSION = "1.2.0"
+const val APP_VERSION = "1.3.0"
 const val DEFAULT_SERVER_URL = "https://focus.mark-kun.ru"
 const val DEFAULT_DAILY_GOAL_MINUTES = 120
 const val MIN_DAILY_GOAL_MINUTES = 15
@@ -101,6 +101,7 @@ data class ActiveSession(
     val completedFocusRounds: Int? = null,
     val overtimeAddedSec: Int? = null,
     val lastSavedRoundSessionId: String? = null,
+    val isStandaloneBreak: Boolean? = null,
 )
 
 @Immutable
@@ -696,6 +697,72 @@ object SyncMutationFactory {
             }
         },
     )
+
+    fun sessionStartStandaloneBreak(
+        id: String,
+        timestamp: String,
+        clientId: String,
+        durationSec: Int,
+        modeId: String? = null,
+        sessionId: String? = null,
+        startedAt: String = timestamp,
+    ): SyncMutation = SyncMutation(
+        id = id,
+        timestamp = timestamp,
+        clientId = clientId,
+        type = "session:startStandaloneBreak",
+        payload = buildJsonObject {
+            put("durationSec", durationSec)
+            put("startedAt", startedAt)
+            if (modeId != null) {
+                put("modeId", modeId)
+            }
+            if (sessionId != null) {
+                put("sessionId", sessionId)
+            }
+        },
+    )
+
+    fun sessionSkipBreak(
+        id: String,
+        timestamp: String,
+        clientId: String,
+        sessionId: String,
+        endedAt: String = timestamp,
+    ): SyncMutation = SyncMutation(
+        id = id,
+        timestamp = timestamp,
+        clientId = clientId,
+        type = "session:skipBreak",
+        payload = buildJsonObject {
+            put("sessionId", sessionId)
+            put("endedAt", endedAt)
+        },
+    )
+
+    fun sessionUpdateNote(
+        id: String,
+        timestamp: String,
+        clientId: String,
+        sessionId: String,
+        note: String,
+        focusQuality: Int? = null,
+    ): SyncMutation {
+        val cleanQuality = normalizeFocusQuality(focusQuality)
+        return SyncMutation(
+            id = id,
+            timestamp = timestamp,
+            clientId = clientId,
+            type = "session:updateNote",
+            payload = buildJsonObject {
+                put("sessionId", sessionId)
+                put("note", note.trim().take(MAX_SESSION_NOTE_LENGTH))
+                if (cleanQuality != null) {
+                    put("focusQuality", cleanQuality)
+                }
+            },
+        )
+    }
 
     fun sessionBreakComplete(
         id: String,

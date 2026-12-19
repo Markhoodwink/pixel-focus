@@ -25,6 +25,20 @@ export const DEFAULT_CUSTOM_CYCLE: CustomCycleConfig = {
   roundsBeforeLongBreak: 3,
 };
 
+export const MIN_STANDALONE_BREAK_SEC = 60;
+export const MAX_STANDALONE_BREAK_SEC = 7200;
+
+export function clampStandaloneBreakSec(durationSec: number): number {
+  if (typeof durationSec !== 'number' || !Number.isFinite(durationSec)) {
+    return 600;
+  }
+  return Math.max(MIN_STANDALONE_BREAK_SEC, Math.min(MAX_STANDALONE_BREAK_SEC, Math.round(durationSec)));
+}
+
+export function isStandaloneBreakSession(session?: ActiveSession | null): boolean {
+  return Boolean(session?.isStandaloneBreak) && resolveSessionPhase(session) === 'break';
+}
+
 export const STUDY_PROTOCOL_PRESETS: ReadonlyArray<StudyProtocolPreset> = [
   {
     id: 'pomodoro_25_5',

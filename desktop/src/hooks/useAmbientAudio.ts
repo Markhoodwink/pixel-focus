@@ -12,6 +12,8 @@ interface UseAmbientAudioParams {
   isSessionRunning: boolean;
   phase?: SessionPhase;
   sessionId?: string | null;
+  isStandaloneBreak?: boolean;
+  phaseRemainingSec?: number | null;
   previewActive?: boolean;
   customLoader?: CustomSoundLoader;
 }
@@ -22,14 +24,25 @@ export function useAmbientAudio({
   isSessionRunning,
   phase = 'focus',
   sessionId = null,
+  isStandaloneBreak = false,
+  phaseRemainingSec = null,
   previewActive = false,
   customLoader,
 }: UseAmbientAudioParams): void {
   const engineRef = useRef<AmbientAudioEngine | null>(null);
   const loaderRef = useRef<CustomSoundLoader | undefined>(customLoader);
-  const prevStateRef = useRef<{ sessionId: string | null; phase: SessionPhase }>({
+  const prevStateRef = useRef<{
+    sessionId: string | null;
+    phase: SessionPhase;
+    isStandaloneBreak: boolean;
+    wasRunning: boolean;
+    lastRemainingSec: number | null;
+  }>({
     sessionId: null,
     phase: 'focus',
+    isStandaloneBreak: false,
+    wasRunning: false,
+    lastRemainingSec: null,
   });
   loaderRef.current = customLoader;
 
@@ -47,9 +60,24 @@ export function useAmbientAudio({
       } else if (prev.phase === 'break' && phase === 'awaiting_next_focus') {
         playPhaseCompleteChime('break', Math.max(0.35, volume));
       }
+    } else if (
+      !sessionId &&
+      prev.sessionId &&
+      prev.isStandaloneBreak &&
+      prev.wasRunning &&
+      prev.lastRemainingSec !== null &&
+      prev.lastRemainingSec <= 2
+    ) {
+      playPhaseCompleteChime('break', Math.max(0.35, volume));
     }
-    prevStateRef.current = { sessionId, phase };
-  }, [sessionId, phase, volume]);
+    prevStateRef.current = {
+      sessionId,
+      phase,
+      isStandaloneBreak,
+      wasRunning: isSessionRunning,
+      lastRemainingSec: phaseRemainingSec,
+    };
+  }, [sessionId, phase, isStandaloneBreak, isSessionRunning, phaseRemainingSec, volume]);
 
   useEffect(() => {
     const engine = engineRef.current;

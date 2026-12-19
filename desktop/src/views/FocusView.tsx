@@ -31,6 +31,7 @@ import { FocusKpiStrip } from '../components/bento/FocusKpiStrip';
 import { QuickModesCard } from '../components/bento/QuickModesCard';
 import { RecentSessionsCard } from '../components/bento/RecentSessionsCard';
 import { SessionNotePrompt } from '../components/bento/SessionNotePrompt';
+import { BreakQuickStart } from '../components/BreakQuickStart';
 import { GlassCircularTimer } from '../components/GlassCircularTimer';
 import { FocusIcon } from '../components/Icons';
 import { InsightBanner } from '../components/insights/InsightBanner';
@@ -38,6 +39,7 @@ import { ModeFormModal } from '../components/ModeFormModal';
 import { PixelButton, PixelCard } from '../components/PixelUI';
 import { BreakRecoveryPanel } from '../components/recovery/BreakRecoveryPanel';
 import { StudyProtocolPicker } from '../components/StudyProtocolPicker';
+import { WinterCardSnowRim } from '../components/winter/WinterAtmosphere';
 import { usePixelFocus } from '../hooks/usePixelFocus';
 import { formatClock, formatDurationRu } from '../utils/formatters';
 import {
@@ -50,6 +52,7 @@ interface FocusViewProps {
   soundPreview?: boolean;
   onToggleSoundPreview?: () => void;
   onOpenStats?: () => void;
+  winterDecorActive?: boolean;
 }
 
 export const FocusView: React.FC<FocusViewProps> = ({
@@ -57,6 +60,7 @@ export const FocusView: React.FC<FocusViewProps> = ({
   soundPreview = false,
   onToggleSoundPreview,
   onOpenStats,
+  winterDecorActive = false,
 }) => {
   const { snapshot, nowMs } = controller;
   const { activeSession, modes, sessions, distractionEvents, customSounds, settings } = snapshot.state;
@@ -152,6 +156,7 @@ export const FocusView: React.FC<FocusViewProps> = ({
   }, [activeSession]);
 
   const phase = resolveSessionPhase(activeSession);
+  const isStandaloneBreak = Boolean(activeSession?.isStandaloneBreak) && phase === 'break';
   const activeProtocol = activeSession ? resolveSessionProtocol(activeSession) : protocol;
   const activeElapsed = activeSession ? computeActiveElapsedSec(activeSession, nowMs) : 0;
   const phaseElapsed = activeSession ? computePhaseElapsedSec(activeSession, nowMs) : 0;
@@ -203,17 +208,19 @@ export const FocusView: React.FC<FocusViewProps> = ({
   const isOvertime = isFocusOvertime(activeSession);
   const isTimedCycle = isTimedStudyCycle(activeProtocol);
   const roundBadge = activeSession
-    ? isOvertime
-      ? totalRounds
-        ? `Раунд ${roundIndex}/${totalRounds} · Доп. время`
-        : `Раунд ${roundIndex} · Доп. время`
-      : activeProtocol === 'flowmodoro'
-        ? `Раунд ${roundIndex} · Поток ÷5`
-        : activeProtocol === 'stopwatch'
-          ? 'Секундомер'
-          : totalRounds
-            ? `Раунд ${roundIndex}/${totalRounds} · ${formatProtocolShortLabel(activeProtocol)}`
-            : `Раунд ${roundIndex} · ${formatProtocolShortLabel(activeProtocol)}`
+    ? isStandaloneBreak
+      ? 'Отдых'
+      : isOvertime
+        ? totalRounds
+          ? `Раунд ${roundIndex}/${totalRounds} · Доп. время`
+          : `Раунд ${roundIndex} · Доп. время`
+        : activeProtocol === 'flowmodoro'
+          ? `Раунд ${roundIndex} · Поток ÷5`
+          : activeProtocol === 'stopwatch'
+            ? 'Секундомер'
+            : totalRounds
+              ? `Раунд ${roundIndex}/${totalRounds} · ${formatProtocolShortLabel(activeProtocol)}`
+              : `Раунд ${roundIndex} · ${formatProtocolShortLabel(activeProtocol)}`
     : undefined;
 
   const nextBreakInfo = activeSession
@@ -231,8 +238,10 @@ export const FocusView: React.FC<FocusViewProps> = ({
   const timerSubtitle = activeSession
     ? phase === 'awaiting_break'
       ? `Раунд ${roundIndex} выполнен (${formatDurationRu(activeElapsed)}) · Перерыв ${awaitingBreakMins} мин готов`
-      : phase === 'break'
-        ? 'Свободный перерыв · щит анти-отвлечения на паузе'
+      : isStandaloneBreak
+        ? 'Свободный отдых'
+        : phase === 'break'
+          ? 'Свободный перерыв · щит анти-отвлечения на паузе'
         : phase === 'awaiting_next_focus'
           ? `Перерыв окончен · ждём старта раунда ${roundIndex + 1}`
           : isOvertime
@@ -252,7 +261,13 @@ export const FocusView: React.FC<FocusViewProps> = ({
     ? { label: 'Готов к старту', color: 'var(--pf-text-muted)', live: false }
     : phase === 'awaiting_break'
       ? { label: 'Раунд завершён', color: 'var(--pf-success)', live: false }
-      : phase === 'break'
+      : isStandaloneBreak
+        ? {
+            label: activeSession.status === 'running' ? 'Идёт отдых' : 'Пауза отдыха',
+            color: 'var(--pf-success)',
+            live: activeSession.status === 'running',
+          }
+        : phase === 'break'
         ? {
             label: activeSession.status === 'running' ? 'Свободный перерыв' : 'Пауза перерыва',
             color: 'var(--pf-success)',
@@ -288,8 +303,9 @@ export const FocusView: React.FC<FocusViewProps> = ({
       <div className="grid grid-cols-1 items-start gap-4 min-[880px]:grid-cols-12">
         <PixelCard
           active={isShieldRunning}
-          className="flex flex-col overflow-hidden min-[880px]:col-span-7"
+          className="relative flex flex-col overflow-hidden min-[880px]:col-span-7"
         >
+          <WinterCardSnowRim enabled={winterDecorActive} />
           <div className="glass-card-header flex flex-wrap items-center justify-between gap-2 px-5 py-3">
             {activeSession ? (
               <div className="flex min-w-0 items-center gap-2">
@@ -297,7 +313,7 @@ export const FocusView: React.FC<FocusViewProps> = ({
                   <FocusIcon id={activeSession.modeIcon} size={16} />
                 </span>
                 <span className="truncate text-[15px] font-medium leading-snug">
-                  {activeSession.modeName}
+                  {isStandaloneBreak ? 'Свободный отдых' : activeSession.modeName}
                 </span>
               </div>
             ) : selectedMode ? (
@@ -336,6 +352,8 @@ export const FocusView: React.FC<FocusViewProps> = ({
               isPaused={Boolean(isPaused) && phase !== 'awaiting_break' && phase !== 'awaiting_next_focus'}
               isCompleted={phase === 'awaiting_break'}
               isOvertime={isOvertime}
+              isStandaloneBreak={isStandaloneBreak}
+              winterDecorActive={winterDecorActive}
               phase={phase}
               roundBadge={roundBadge}
               cycleGoal={activeSession?.cycleGoal}
@@ -367,6 +385,12 @@ export const FocusView: React.FC<FocusViewProps> = ({
                 >
                   Начать фокус
                 </PixelButton>
+
+                <BreakQuickStart
+                  onStartBreak={(durationSec) =>
+                    void controller.startStandaloneBreak(durationSec, selectedMode?.id ?? null)
+                  }
+                />
               </div>
             ) : finishNoteOpen ? (
               <SessionNotePrompt
@@ -414,6 +438,39 @@ export const FocusView: React.FC<FocusViewProps> = ({
                     Завершить цикл
                   </PixelButton>
                 </div>
+              </div>
+            ) : isStandaloneBreak ? (
+              <div className="space-y-3">
+                <div className="grid grid-cols-2 gap-2">
+                  {activeSession.status === 'running' ? (
+                    <PixelButton
+                      variant="secondary"
+                      onClick={() => void controller.pauseSession(activeSession.id, phaseElapsed)}
+                    >
+                      Пауза
+                    </PixelButton>
+                  ) : (
+                    <PixelButton
+                      variant="primary"
+                      onClick={() => void controller.resumeSession(activeSession.id)}
+                    >
+                      Продолжить
+                    </PixelButton>
+                  )}
+                  <PixelButton
+                    variant="neutral"
+                    onClick={() =>
+                      void controller.finishSession(activeSession.id, phaseElapsed, 'completed')
+                    }
+                  >
+                    Завершить отдых
+                  </PixelButton>
+                </div>
+                <BreakRecoveryPanel
+                  remainingSec={phaseRemaining ?? 0}
+                  customBreakIdeas={settings.customBreakIdeas}
+                  soundVolume={settings.ambientVolume}
+                />
               </div>
             ) : phase === 'break' ? (
               <div className="space-y-3">

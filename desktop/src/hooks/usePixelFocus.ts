@@ -389,6 +389,40 @@ export function usePixelFocus() {
     [dispatchMutation],
   );
 
+  const startStandaloneBreak = useCallback(
+    async (durationSec: number, modeId?: string | null) => {
+      await dispatchMutation('session:startStandaloneBreak', {
+        sessionId: makeUuid(),
+        durationSec,
+        modeId: modeId ?? null,
+        startedAt: new Date().toISOString(),
+      });
+    },
+    [dispatchMutation],
+  );
+
+  const skipBreak = useCallback(
+    async (sessionId: string) => {
+      await dispatchMutation('session:skipBreak', {
+        sessionId,
+        endedAt: new Date().toISOString(),
+      });
+    },
+    [dispatchMutation],
+  );
+
+  const updateSessionNote = useCallback(
+    async (sessionId: string, note: string, focusQuality?: FocusQuality) => {
+      const trimmedNote = typeof note === 'string' ? note.trim().slice(0, 200) : '';
+      await dispatchMutation('session:updateNote', {
+        sessionId,
+        note: trimmedNote,
+        ...(focusQuality ? { focusQuality } : {}),
+      });
+    },
+    [dispatchMutation],
+  );
+
   const completeBreakPhase = useCallback(
     async (sessionId: string) => {
       await dispatchMutation('session:breakComplete', {
@@ -630,6 +664,9 @@ export function usePixelFocus() {
     extendFocus,
     finishFocusToBreak,
     startBreak,
+    startStandaloneBreak,
+    skipBreak,
+    updateSessionNote,
     completeBreakPhase,
     extendBreak,
     startNextRound,

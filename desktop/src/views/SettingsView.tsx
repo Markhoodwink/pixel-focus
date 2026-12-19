@@ -267,7 +267,16 @@ export const SettingsView: React.FC<SettingsViewProps> = ({ controller }) => {
         </div>
 
         <div className="mt-4 space-y-4 border-t pt-4" style={{ borderColor: 'var(--pf-hairline)' }}>
-          <div className="space-y-2">
+          <PixelToggle
+            checked={localConfig.winterDecorEnabled !== false}
+            onChange={(checked) =>
+              void controller.updateLocalConfig({ winterDecorEnabled: checked })
+            }
+            label="Зимний декор (снег и снежные кромки)"
+            description="Применяется только в палитре «Зимняя»: мягкий снегопад, снежные кромки и акцент в заголовке"
+          />
+
+          <div className="space-y-2 border-t pt-4" style={{ borderColor: 'var(--pf-hairline)' }}>
             <div className="flex flex-wrap items-center justify-between gap-2">
               <div>
                 <div className="text-[14px] font-medium leading-snug">Цель дня (минут)</div>

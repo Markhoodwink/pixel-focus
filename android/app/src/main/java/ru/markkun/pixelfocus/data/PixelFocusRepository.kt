@@ -436,6 +436,35 @@ class PixelFocusRepository(private val appContext: Context) {
         )
     }
 
+    fun startStandaloneBreak(durationSec: Int, modeId: String? = null) {
+        val now = Instant.now().toString()
+        dispatchMutation(
+            SyncMutationFactory.sessionStartStandaloneBreak(
+                id = UUID.randomUUID().toString(),
+                timestamp = now,
+                clientId = _localConfig.value.clientId,
+                durationSec = durationSec.coerceIn(60, 7200),
+                modeId = modeId,
+                sessionId = UUID.randomUUID().toString(),
+                startedAt = now,
+            ),
+        )
+    }
+
+    fun skipBreak() {
+        val active = _state.value.activeSession ?: return
+        val now = Instant.now().toString()
+        dispatchMutation(
+            SyncMutationFactory.sessionSkipBreak(
+                id = UUID.randomUUID().toString(),
+                timestamp = now,
+                clientId = _localConfig.value.clientId,
+                sessionId = active.id,
+                endedAt = now,
+            ),
+        )
+    }
+
     fun completeBreakPhase(nowMs: Long = System.currentTimeMillis()) {
         val active = _state.value.activeSession ?: return
         if (StudyCycles.resolveSessionPhase(active) != "break") return

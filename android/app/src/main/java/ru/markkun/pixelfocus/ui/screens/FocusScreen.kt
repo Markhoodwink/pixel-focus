@@ -79,6 +79,8 @@ fun FocusScreen(
     onExtendFocus: (Int) -> Unit,
     onFinishFocusToBreak: () -> Unit,
     onStartBreak: (Int?) -> Unit,
+    onStartStandaloneBreak: (Int, String?) -> Unit,
+    onFinishStandaloneBreak: () -> Unit,
     onExtendBreak: (Int) -> Unit,
     onStartNextRound: (String?) -> Unit,
     onFinishEarly: (note: String?, focusQuality: Int?) -> Unit,
@@ -139,6 +141,7 @@ fun FocusScreen(
     }
 
     val phase = StudyCycles.resolveSessionPhase(active)
+    val isStandaloneBreak = active?.isStandaloneBreak == true && phase == "break"
     val isShieldActive = StudyCycles.isFocusShieldActive(active)
     val isOvertime = StudyCycles.isFocusOvertime(active)
     val topInsight = uiState.insights.firstOrNull()
@@ -187,7 +190,11 @@ fun FocusScreen(
                             FocusIcon(id = headerIcon, sizeDp = 16.dp, tint = g.textMuted)
                         }
                         Text(
-                            text = active?.modeName ?: selectedMode?.let { "Режим: ${it.name}" } ?: "Таймер фокуса",
+                            text = if (isStandaloneBreak) {
+                                "Свободный отдых"
+                            } else {
+                                active?.modeName ?: selectedMode?.let { "Режим: ${it.name}" } ?: "Таймер фокуса"
+                            },
                             color = g.text,
                             fontFamily = GlassFontFamily,
                             fontWeight = FontWeight.SemiBold,
@@ -199,6 +206,8 @@ fun FocusScreen(
                     val (statusLabel, statusDotColor) = when {
                         active == null -> "Готов" to g.textMuted
                         phase == "awaiting_break" -> "Раунд завершён" to g.success
+                        isStandaloneBreak && active.status == "running" -> "Отдых" to g.success
+                        isStandaloneBreak -> "Пауза отдыха" to g.warning
                         phase == "break" && active.status == "running" -> "Перерыв" to g.success
                         phase == "break" -> "Пауза перерыва" to g.warning
                         phase == "awaiting_next_focus" -> "Перерыв окончен" to g.success
@@ -263,6 +272,8 @@ fun FocusScreen(
                     onExtendFocus = onExtendFocus,
                     onFinishFocusToBreak = onFinishFocusToBreak,
                     onStartBreak = onStartBreak,
+                    onStartStandaloneBreak = onStartStandaloneBreak,
+                    onFinishStandaloneBreak = onFinishStandaloneBreak,
                     onExtendBreak = onExtendBreak,
                     onStartNextRound = onStartNextRound,
                     onOpenFinishDialog = { showFinishNoteDialog = true },
@@ -584,6 +595,8 @@ private fun LiveSessionTimerDisplay(
     onExtendFocus: (Int) -> Unit,
     onFinishFocusToBreak: () -> Unit,
     onStartBreak: (Int?) -> Unit,
+    onStartStandaloneBreak: (Int, String?) -> Unit,
+    onFinishStandaloneBreak: () -> Unit,
     onExtendBreak: (Int) -> Unit,
     onStartNextRound: (String?) -> Unit,
     onOpenFinishDialog: () -> Unit,
@@ -625,6 +638,7 @@ private fun LiveSessionTimerDisplay(
     }
 
     val phase = StudyCycles.resolveSessionPhase(active)
+    val isStandaloneBreak = active?.isStandaloneBreak == true && phase == "break"
     val activeProtocol = active?.let { StudyCycles.resolveSessionProtocol(it) } ?: draftProtocol
     val isRunning = active?.status == "running"
     val isOvertime = StudyCycles.isFocusOvertime(active)
@@ -665,6 +679,8 @@ private fun LiveSessionTimerDisplay(
         }
         phase == "awaiting_break" ->
             "Раунд завершён (${Formatters.formatDurationRu(active.accumulatedElapsedSec)}) · можно начать перерыв"
+        isStandaloneBreak ->
+            "Свободный отдых"
         phase == "break" ->
             "Перерыв · щит и звук временно на паузе"
         phase == "awaiting_next_focus" ->
@@ -677,7 +693,9 @@ private fun LiveSessionTimerDisplay(
 
     val roundBadge = active?.let { sess ->
         val r = maxOf(1, sess.roundIndex ?: 1)
-        if (isOvertime) {
+        if (isStandaloneBreak) {
+            "Отдых"
+        } else if (isOvertime) {
             val total = sess.totalRounds?.let { "/$it" } ?: ""
             "Раунд $r$total · Доп. время"
         } else if (activeProtocol == "stopwatch" && r == 1) {
@@ -697,6 +715,7 @@ private fun LiveSessionTimerDisplay(
         modeLabel = active?.modeName ?: selectedMode?.name,
         phase = phase,
         isOvertime = isOvertime,
+        isStandaloneBreak = isStandaloneBreak,
         roundBadge = roundBadge,
         cycleGoal = active?.cycleGoal,
         modifier = Modifier.fillMaxWidth(),
@@ -714,6 +733,7 @@ private fun LiveSessionTimerDisplay(
             onExtendFocus = onExtendFocus,
             onFinishFocusToBreak = onFinishFocusToBreak,
             onStartBreak = onStartBreak,
+            onFinishStandaloneBreak = onFinishStandaloneBreak,
             onExtendBreak = onExtendBreak,
             onStartNextRound = onStartNextRound,
             onOpenFinishDialog = onOpenFinishDialog,
@@ -756,6 +776,46 @@ private fun LiveSessionTimerDisplay(
                 fontWeight = FontWeight.SemiBold,
                 fontSize = 15.sp,
             )
+        }
+
+        Spacer(Modifier.height(8.dp))
+
+        val g = LocalGlassColors.current
+        val breakChipShape = remember { RoundedCornerShape(8.dp) }
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.spacedBy(6.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Text(
+                text = "Отдых",
+                color = g.textMuted,
+                fontFamily = GlassFontFamily,
+                fontWeight = FontWeight.Medium,
+                fontSize = 12.sp,
+                modifier = Modifier.padding(end = 2.dp),
+            )
+            for (mins in listOf(5, 10, 15, 20)) {
+                Box(
+                    modifier = Modifier
+                        .weight(1f)
+                        .clip(breakChipShape)
+                        .background(g.surfaceRaised, breakChipShape)
+                        .border(1.dp, g.hairline, breakChipShape)
+                        .clickable { onStartStandaloneBreak(mins * 60, selectedMode?.id) }
+                        .padding(vertical = 7.dp),
+                    contentAlignment = Alignment.Center,
+                ) {
+                    Text(
+                        text = "${mins}м",
+                        color = g.textSecondary,
+                        fontFamily = GlassFontFamily,
+                        fontWeight = FontWeight.Medium,
+                        fontSize = 12.sp,
+                        maxLines = 1,
+                    )
+                }
+            }
         }
     }
 }

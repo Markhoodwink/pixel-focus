@@ -229,6 +229,45 @@ object StateReducer {
                 state.copy(activeSession = session, updatedAt = nextUpdatedAt, appliedMutationIds = nextIds) to true
             }
 
+            "session:startStandaloneBreak" -> {
+                val rawDur = p["durationSec"]?.jsonPrimitive?.intOrNull ?: 600
+                val clampedDurationSec = rawDur.coerceIn(60, 7200)
+                val startedAt = p["startedAt"]?.jsonPrimitive?.contentOrNull?.ifBlank { null } ?: mutation.timestamp
+                val sessionId = p["sessionId"]?.jsonPrimitive?.contentOrNull?.trim()?.ifEmpty { null }
+                    ?: "break-${mutation.id}"
+                val requestedModeId = p["modeId"]?.jsonPrimitive?.contentOrNull?.ifBlank { null }
+                val matchedMode = requestedModeId?.let { id -> state.modes.find { it.id == id } }
+                state.copy(
+                    activeSession = ActiveSession(
+                        id = sessionId,
+                        modeId = matchedMode?.id ?: "standalone-break",
+                        modeName = "Свободный отдых",
+                        modeIcon = matchedMode?.icon ?: "clock",
+                        timerKind = "timer",
+                        targetDurationSec = clampedDurationSec,
+                        status = "running",
+                        startedAt = startedAt,
+                        lastResumedAt = startedAt,
+                        accumulatedElapsedSec = 0,
+                        resistedDistractions = 0,
+                        snoozedDistractions = 0,
+                        protocol = "stopwatch",
+                        phase = "break",
+                        roundIndex = 0,
+                        totalRounds = 0,
+                        phaseTargetSec = clampedDurationSec,
+                        phaseStartedAt = startedAt,
+                        phaseAccumulatedSec = 0,
+                        completedFocusRounds = 0,
+                        overtimeAddedSec = 0,
+                        lastSavedRoundSessionId = null,
+                        isStandaloneBreak = true,
+                    ),
+                    updatedAt = nextUpdatedAt,
+                    appliedMutationIds = nextIds,
+                ) to true
+            }
+
             "session:pause" -> {
                 val sessionId = p["sessionId"]?.jsonPrimitive?.contentOrNull
                 val elapsedSec = maxOf(0, p["elapsedSec"]?.jsonPrimitive?.intOrNull ?: 0)
@@ -285,6 +324,12 @@ object StateReducer {
                 val active = state.activeSession
                 if (active == null || active.id != sessionId) {
                     state.copy(updatedAt = nextUpdatedAt, appliedMutationIds = nextIds) to true
+                } else if (active.isStandaloneBreak == true) {
+                    state.copy(
+                        activeSession = null,
+                        updatedAt = nextUpdatedAt,
+                        appliedMutationIds = nextIds,
+                    ) to true
                 } else {
                     val phase = StudyCycles.resolveSessionPhase(active)
                     val recordId = resolveRoundRecordId(active)
@@ -555,6 +600,12 @@ object StateReducer {
                 val active = state.activeSession
                 if (active == null || active.id != sessionId || StudyCycles.resolveSessionPhase(active) != "break") {
                     state.copy(updatedAt = nextUpdatedAt, appliedMutationIds = nextIds) to true
+                } else if (active.isStandaloneBreak == true) {
+                    state.copy(
+                        activeSession = null,
+                        updatedAt = nextUpdatedAt,
+                        appliedMutationIds = nextIds,
+                    ) to true
                 } else {
                     state.copy(
                         activeSession = active.copy(
@@ -564,6 +615,56 @@ object StateReducer {
                             phaseStartedAt = null,
                             lastResumedAt = null,
                         ),
+                        updatedAt = nextUpdatedAt,
+                        appliedMutationIds = nextIds,
+                    ) to true
+                }
+            }
+
+            "session:skipBreak" -> {
+                val sessionId = p["sessionId"]?.jsonPrimitive?.contentOrNull
+                val active = state.activeSession
+                if (active == null || active.id != sessionId) {
+                    state.copy(updatedAt = nextUpdatedAt, appliedMutationIds = nextIds) to true
+                } else if (active.isStandaloneBreak == true) {
+                    state.copy(
+                        activeSession = null,
+                        updatedAt = nextUpdatedAt,
+                        appliedMutationIds = nextIds,
+                    ) to true
+                } else if (StudyCycles.resolveSessionPhase(active) != "break") {
+                    state.copy(updatedAt = nextUpdatedAt, appliedMutationIds = nextIds) to true
+                } else {
+                    state.copy(
+                        activeSession = active.copy(
+                            phase = "awaiting_next_focus",
+                            status = "paused",
+                            phaseAccumulatedSec = active.phaseTargetSec ?: active.phaseAccumulatedSec ?: 0,
+                            phaseStartedAt = null,
+                            lastResumedAt = null,
+                        ),
+                        updatedAt = nextUpdatedAt,
+                        appliedMutationIds = nextIds,
+                    ) to true
+                }
+            }
+
+            "session:updateNote" -> {
+                val sessionId = p["sessionId"]?.jsonPrimitive?.contentOrNull ?: ""
+                val existingIdx = state.sessions.indexOfFirst { it.id == sessionId }
+                if (existingIdx < 0) {
+                    state.copy(updatedAt = nextUpdatedAt, appliedMutationIds = nextIds) to true
+                } else {
+                    val existing = state.sessions[existingIdx]
+                    val nextNote = normalizeSessionNote(p["note"]?.jsonPrimitive?.contentOrNull)
+                    val nextQuality = normalizeFocusQuality(p["focusQuality"]?.jsonPrimitive?.intOrNull)
+                    val nextSessions = state.sessions.toMutableList()
+                    nextSessions[existingIdx] = existing.copy(
+                        note = nextNote,
+                        focusQuality = nextQuality ?: existing.focusQuality,
+                    )
+                    state.copy(
+                        sessions = nextSessions,
                         updatedAt = nextUpdatedAt,
                         appliedMutationIds = nextIds,
                     ) to true
@@ -651,6 +752,12 @@ object StateReducer {
                 val active = state.activeSession
                 if (active == null || active.id != sessionId) {
                     state.copy(updatedAt = nextUpdatedAt, appliedMutationIds = nextIds) to true
+                } else if (active.isStandaloneBreak == true) {
+                    state.copy(
+                        activeSession = null,
+                        updatedAt = nextUpdatedAt,
+                        appliedMutationIds = nextIds,
+                    ) to true
                 } else if (StudyCycles.resolveSessionPhase(active) != "focus") {
                     state.copy(
                         activeSession = null,

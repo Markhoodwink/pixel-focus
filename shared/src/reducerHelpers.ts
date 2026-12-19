@@ -1,0 +1,200 @@
+import {
+  normalizeCustomSounds,
+  normalizeFocusQuality,
+  normalizeCycleGoal,
+  normalizeSessionNote,
+  normalizeSyncedSettings,
+} from './defaults.js';
+import {
+  computeBreakDurationSec,
+  resolveSessionPhase,
+  resolveSessionProtocol,
+} from './studyCycles.js';
+import {
+  ActiveSession,
+  FocusSession,
+  PublicSyncState,
+  SyncState,
+} from './types.js';
+
+export const MAX_APPLIED_MUTATION_IDS = 2000;
+export const MAX_STORED_SESSIONS = 5000;
+export const MAX_STORED_EVENTS = 5000;
+export const MAX_CUSTOM_SOUNDS = 50;
+
+export function toPublicSyncState(state: SyncState): PublicSyncState {
+  return {
+    activeSession: state.activeSession,
+    modes: state.modes,
+    sessions: state.sessions,
+    distractionEvents: state.distractionEvents,
+    customSounds: normalizeCustomSounds(state.customSounds),
+    settings: normalizeSyncedSettings(state.settings, state.updatedAt),
+    updatedAt: state.updatedAt,
+  };
+}
+
+export function computeActiveElapsedSec(
+  session: ActiveSession,
+  nowMs = Date.now(),
+): number {
+  if (session.status !== 'running' || !session.lastResumedAt) {
+    return Math.max(0, Math.floor(session.accumulatedElapsedSec));
+  }
+  const resumedMs = Date.parse(session.lastResumedAt);
+  if (Number.isNaN(resumedMs)) {
+    return Math.max(0, Math.floor(session.accumulatedElapsedSec));
+  }
+  const deltaSec = Math.max(0, Math.floor((nowMs - resumedMs) / 1000));
+  return Math.max(0, Math.floor(session.accumulatedElapsedSec) + deltaSec);
+}
+
+export function computeRemainingSec(
+  session: ActiveSession,
+  nowMs = Date.now(),
+): number | null {
+  if (session.timerKind !== 'timer' || session.targetDurationSec === null) {
+    return null;
+  }
+  const elapsed = computeActiveElapsedSec(session, nowMs);
+  return Math.max(0, session.targetDurationSec - elapsed);
+}
+
+export function computePhaseElapsedSec(
+  session: ActiveSession,
+  nowMs = Date.now(),
+): number {
+  const phase = resolveSessionPhase(session);
+  if (phase === 'focus') {
+    return computeActiveElapsedSec(session, nowMs);
+  }
+  const baseAcc = Math.max(0, Math.floor(session.phaseAccumulatedSec ?? 0));
+  if (phase !== 'break') {
+    return Math.max(0, Math.floor(session.phaseAccumulatedSec ?? session.accumulatedElapsedSec));
+  }
+  const startedIso = session.phaseStartedAt ?? session.lastResumedAt;
+  if (session.status !== 'running' || !startedIso) {
+    return baseAcc;
+  }
+  const startedMs = Date.parse(startedIso);
+  if (Number.isNaN(startedMs)) {
+    return baseAcc;
+  }
+  const deltaSec = Math.max(0, Math.floor((nowMs - startedMs) / 1000));
+  return baseAcc + deltaSec;
+}
+
+export function computePhaseRemainingSec(
+  session: ActiveSession,
+  nowMs = Date.now(),
+): number | null {
+  const phase = resolveSessionPhase(session);
+  const protocol = resolveSessionProtocol(session);
+  if (phase === 'focus') {
+    if (protocol === 'flowmodoro' || protocol === 'stopwatch' || session.timerKind === 'stopwatch') {
+      return null;
+    }
+    const target = session.phaseTargetSec ?? session.targetDurationSec;
+    if (target === null || target === undefined) {
+      return null;
+    }
+    return Math.max(0, target - computeActiveElapsedSec(session, nowMs));
+  }
+  if (phase === 'break') {
+    const target = session.phaseTargetSec ?? 300;
+    return Math.max(0, target - computePhaseElapsedSec(session, nowMs));
+  }
+  if (phase === 'awaiting_break') {
+    return session.phaseTargetSec ?? 300;
+  }
+  return 0;
+}
+
+export function getRoundRecordId(active: ActiveSession): string {
+  const round = Math.max(1, Math.floor(active.roundIndex ?? 1));
+  return round === 1 ? active.id : `${active.id}-r${round}`;
+}
+
+export function resolveRoundRecordId(active: ActiveSession): string {
+  return active.lastSavedRoundSessionId ?? getRoundRecordId(active);
+}
+
+export function buildRoundSessionRecord(params: {
+  active: ActiveSession;
+  recordId: string;
+  existing: FocusSession | undefined;
+  elapsedSec: number;
+  endedAt: string;
+  status: FocusSession['status'];
+  hadBrokenDistraction: boolean;
+  note?: string;
+  focusQuality?: FocusSession['focusQuality'];
+}): FocusSession {
+  const { active, recordId, existing, elapsedSec, endedAt, status, hadBrokenDistraction } = params;
+  const protocol = resolveSessionProtocol(active);
+  const cycleGoal = normalizeCycleGoal(active.cycleGoal);
+  const note = normalizeSessionNote(params.note) ?? existing?.note;
+  const focusQuality = normalizeFocusQuality(params.focusQuality) ?? existing?.focusQuality;
+  return {
+    id: recordId,
+    modeId: active.modeId,
+    modeName: active.modeName,
+    modeIcon: active.modeIcon,
+    timerKind: active.timerKind,
+    targetDurationSec: active.targetDurationSec,
+    elapsedSec,
+    status,
+    startedAt: existing?.startedAt ?? active.startedAt,
+    endedAt,
+    resistedDistractions: active.resistedDistractions,
+    snoozedDistractions: active.snoozedDistractions,
+    hadBrokenDistraction,
+    protocol,
+    ...(cycleGoal ? { cycleGoal } : {}),
+    ...(note ? { note } : {}),
+    ...(focusQuality ? { focusQuality } : {}),
+  };
+}
+
+export function resolveBreakDurationSec(
+  active: ActiveSession,
+  roundIndex: number,
+  focusedSec: number,
+  requestedSec?: number,
+): number {
+  if (typeof requestedSec === 'number' && Number.isFinite(requestedSec) && requestedSec >= 60) {
+    return Math.min(90 * 60, Math.round(requestedSec));
+  }
+  const protocol = resolveSessionProtocol(active);
+  return computeBreakDurationSec(protocol, roundIndex, focusedSec, active.customCycle).durationSec;
+}
+
+export function upsertSessionRecord(sessions: FocusSession[], record: FocusSession): FocusSession[] {
+  const existingIdx = sessions.findIndex((s) => s.id === record.id);
+  if (existingIdx >= 0) {
+    const next = sessions.slice();
+    next[existingIdx] = record;
+    return next;
+  }
+  return [record, ...sessions].slice(0, MAX_STORED_SESSIONS);
+}
+
+export function recordMutationId(ids: string[], id: string): string[] {
+  const next = [...ids, id];
+  if (next.length > MAX_APPLIED_MUTATION_IDS) {
+    return next.slice(next.length - MAX_APPLIED_MUTATION_IDS);
+  }
+  return next;
+}
+
+export function withStatePatch(
+  state: SyncState,
+  nextUpdatedAt: string,
+  nextIds: string[],
+  patch: Partial<SyncState> = {},
+): { state: SyncState; applied: boolean } {
+  return {
+    applied: true,
+    state: { ...state, ...patch, updatedAt: nextUpdatedAt, appliedMutationIds: nextIds },
+  };
+}

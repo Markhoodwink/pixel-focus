@@ -1,4 +1,4 @@
-export const APP_VERSION = '1.2.0';
+export const APP_VERSION = '1.3.0';
 
 export type ThemeId = 'new-year' | 'tropical-forest' | 'midnight-aurora';
 export type ColorScheme = 'light' | 'dark';
@@ -94,6 +94,7 @@ export interface ActiveSession {
   completedFocusRounds?: number;
   overtimeAddedSec?: number;
   lastSavedRoundSessionId?: string | null;
+  isStandaloneBreak?: boolean;
 }
 
 export type CompletedSessionStatus =
@@ -167,6 +168,7 @@ export interface LocalDesktopConfig {
   syncToken: string;
   autostart: boolean;
   popoverPinned: boolean;
+  winterDecorEnabled?: boolean;
 }
 
 export interface PublicSyncState {
@@ -337,6 +339,39 @@ export type SyncMutation =
         sessionId: string;
         startedAt: string;
         cycleGoal?: string;
+      };
+    }
+  | {
+      id: string;
+      timestamp: string;
+      clientId: string;
+      type: 'session:startStandaloneBreak';
+      payload: {
+        sessionId?: string;
+        durationSec: number;
+        modeId?: string | null;
+        startedAt?: string;
+      };
+    }
+  | {
+      id: string;
+      timestamp: string;
+      clientId: string;
+      type: 'session:skipBreak';
+      payload: {
+        sessionId: string;
+        endedAt?: string;
+      };
+    }
+  | {
+      id: string;
+      timestamp: string;
+      clientId: string;
+      type: 'session:updateNote';
+      payload: {
+        sessionId: string;
+        note: string;
+        focusQuality?: FocusQuality;
       };
     }
   | {

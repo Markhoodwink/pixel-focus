@@ -22,6 +22,7 @@ export interface SyncServerHandle {
 
 const SESSION_MUTATION_TYPES = new Set([
   'session:start',
+  'session:startStandaloneBreak',
   'session:pause',
   'session:resume',
   'session:finish',
@@ -30,6 +31,7 @@ const SESSION_MUTATION_TYPES = new Set([
   'session:extendFocus',
   'session:finishFocusToBreak',
   'session:startBreak',
+  'session:skipBreak',
   'session:breakComplete',
   'session:extendBreak',
   'session:startNextRound',

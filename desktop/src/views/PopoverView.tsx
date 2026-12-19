@@ -1,5 +1,6 @@
-import React, { useEffect, useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
 import {
+  ActiveSession,
   computeActiveElapsedSec,
   computeBreakDurationSec,
   computeDailyGoalProgress,
@@ -11,6 +12,7 @@ import {
   DEFAULT_CUSTOM_CYCLE,
   formatProtocolShortLabel,
   getAllBreakIdeas,
+  isCountableSession,
   isFocusOvertime,
   isFocusShieldActive,
   isTimedStudyCycle,
@@ -21,6 +23,8 @@ import {
   STUDY_PROTOCOL_PRESETS,
   StudyProtocolId,
 } from '@pixel-focus/shared';
+import { PopoverSessionNoteCard } from '../components/bento/PopoverSessionNoteCard';
+import { BreakQuickStart } from '../components/BreakQuickStart';
 import { GlassCircularTimer } from '../components/GlassCircularTimer';
 import {
   FocusIcon,
@@ -33,8 +37,16 @@ import {
 import { ModeFormModal } from '../components/ModeFormModal';
 import { PixelBadge, PixelButton, PixelCard } from '../components/PixelUI';
 import { PhysiologicalSighWidget } from '../components/recovery/PhysiologicalSighWidget';
+import {
+  WinterBottomDrift,
+  WinterCardSnowRim,
+  WinterSnowfallOverlay,
+} from '../components/winter/WinterAtmosphere';
+import { isWinterDecorActive } from '../components/winter/winterDecor';
 import { usePixelFocus } from '../hooks/usePixelFocus';
 import { formatClock, formatDurationRu } from '../utils/formatters';
+
+const handledPopoverNoteSessionIds = new Set<string>();
 
 interface PopoverViewProps {
   controller: ReturnType<typeof usePixelFocus>;
@@ -50,6 +62,73 @@ export const PopoverView: React.FC<PopoverViewProps> = ({ controller }) => {
   const [modalOpen, setModalOpen] = useState(false);
   const [popoverRecoveryMode, setPopoverRecoveryMode] = useState<'none' | 'quiet' | 'breath'>('none');
   const [breakIdeaIndex, setBreakIdeaIndex] = useState(0);
+  const [pendingNoteSessionId, setPendingNoteSessionId] = useState<string | null>(null);
+
+  const armedNotePromptRef = useRef(false);
+  const prevActiveRef = useRef<ActiveSession | null>(activeSession);
+  const seenSessionIdsRef = useRef<Set<string>>(new Set(sessions.map((s) => s.id)));
+  const initializedRef = useRef(false);
+
+  useEffect(() => {
+    const prevActive = prevActiveRef.current;
+    prevActiveRef.current = activeSession;
+
+    if (!initializedRef.current) {
+      initializedRef.current = true;
+      for (const s of sessions) {
+        seenSessionIdsRef.current.add(s.id);
+      }
+      return;
+    }
+
+    const prevPhase = resolveSessionPhase(prevActive);
+    const nextPhase = resolveSessionPhase(activeSession);
+    const transitionedFromFocus =
+      Boolean(prevActive) &&
+      !prevActive?.isStandaloneBreak &&
+      prevPhase === 'focus' &&
+      (!activeSession || nextPhase !== 'focus');
+
+    if (armedNotePromptRef.current || transitionedFromFocus) {
+      const latestCountable = sessions.find((s) => isCountableSession(s));
+      if (
+        latestCountable &&
+        !latestCountable.note &&
+        !handledPopoverNoteSessionIds.has(latestCountable.id) &&
+        (!seenSessionIdsRef.current.has(latestCountable.id) || armedNotePromptRef.current)
+      ) {
+        setPendingNoteSessionId(latestCountable.id);
+        armedNotePromptRef.current = false;
+      }
+    }
+
+    for (const s of sessions) {
+      seenSessionIdsRef.current.add(s.id);
+    }
+  }, [activeSession, sessions]);
+
+  const pendingNoteSession = useMemo(() => {
+    if (!pendingNoteSessionId) return null;
+    if (handledPopoverNoteSessionIds.has(pendingNoteSessionId)) return null;
+    const found = sessions.find((s) => s.id === pendingNoteSessionId);
+    if (!found || found.note) return null;
+    return found;
+  }, [pendingNoteSessionId, sessions]);
+
+  const handleSavePopoverNote = (note: string) => {
+    if (!pendingNoteSession) return;
+    handledPopoverNoteSessionIds.add(pendingNoteSession.id);
+    setPendingNoteSessionId(null);
+    if (note.trim()) {
+      void controller.updateSessionNote(pendingNoteSession.id, note.trim());
+    }
+  };
+
+  const handleSkipPopoverNote = () => {
+    if (!pendingNoteSession) return;
+    handledPopoverNoteSessionIds.add(pendingNoteSession.id);
+    setPendingNoteSessionId(null);
+  };
 
   useEffect(() => {
     if (modes.length === 0) {
@@ -80,6 +159,11 @@ export const PopoverView: React.FC<PopoverViewProps> = ({ controller }) => {
   );
 
   const phase = resolveSessionPhase(activeSession);
+  const isStandaloneBreak = Boolean(activeSession?.isStandaloneBreak) && phase === 'break';
+  const winterActive = isWinterDecorActive(
+    settings.themeId,
+    snapshot.localConfig.winterDecorEnabled,
+  );
   const breakIdeas = useMemo(
     () => getAllBreakIdeas(settings.customBreakIdeas),
     [settings.customBreakIdeas],
@@ -133,6 +217,8 @@ export const PopoverView: React.FC<PopoverViewProps> = ({ controller }) => {
     <PixelBadge tone="neutral" className="px-1.5 py-0 text-[11px]">Ожидание</PixelBadge>
   ) : phase === 'awaiting_break' ? (
     <PixelBadge tone="success" className="px-1.5 py-0 text-[11px]">Готово</PixelBadge>
+  ) : isStandaloneBreak ? (
+    <PixelBadge tone="success" className="px-1.5 py-0 text-[11px]">Отдых</PixelBadge>
   ) : phase === 'break' ? (
     <PixelBadge tone="success" className="px-1.5 py-0 text-[11px]">Перерыв</PixelBadge>
   ) : phase === 'awaiting_next_focus' ? (
@@ -172,8 +258,10 @@ export const PopoverView: React.FC<PopoverViewProps> = ({ controller }) => {
     : 5;
 
   const cycleBadgeText = activeSession
-    ? phase === 'break'
-      ? `Перерыв · ${awaitingBreakMins} мин`
+    ? isStandaloneBreak
+      ? 'Отдых'
+      : phase === 'break'
+        ? `Перерыв · ${awaitingBreakMins} мин`
       : isOvertime
         ? totalRounds
           ? `Раунд ${roundIndex}/${totalRounds} · Доп. время`
@@ -191,8 +279,10 @@ export const PopoverView: React.FC<PopoverViewProps> = ({ controller }) => {
   const isDark = settings.colorScheme === 'dark';
 
   return (
-    <div className="pf-popover-root flex flex-col justify-between gap-2 p-3">
-      <div className="space-y-2">
+    <div className="pf-popover-root relative flex flex-col justify-between gap-2 p-3">
+      <WinterSnowfallOverlay enabled={winterActive} variant="popover" />
+      <WinterBottomDrift enabled={winterActive} compact />
+      <div className="relative z-10 space-y-2">
         {/* Single-row crisp header */}
         <div className="flex flex-nowrap items-center justify-between gap-1.5">
           <div className="flex min-w-0 items-center gap-1.5">
@@ -265,14 +355,17 @@ export const PopoverView: React.FC<PopoverViewProps> = ({ controller }) => {
             </PixelButton>
           </PixelCard>
         ) : (
-          <PixelCard active={isShieldRunning} className="space-y-2 p-3">
+          <PixelCard active={isShieldRunning} className="relative space-y-2 overflow-hidden p-3">
+            <WinterCardSnowRim enabled={winterActive} compact />
             {activeSession ? (
               <div className="flex items-center justify-between gap-2">
                 <div className="flex min-w-0 items-center gap-1.5 text-[13px] font-medium">
                   <span style={{ color: 'var(--pf-text-muted)' }}>
                     <FocusIcon id={activeSession.modeIcon} size={14} />
                   </span>
-                  <span className="truncate">{activeSession.modeName}</span>
+                  <span className="truncate">
+                    {isStandaloneBreak ? 'Свободный отдых' : activeSession.modeName}
+                  </span>
                 </div>
                 <span className="font-mono-meta shrink-0 text-[11px]" style={{ color: 'var(--pf-text-muted)' }}>
                   {cycleBadgeText}
@@ -366,15 +459,26 @@ export const PopoverView: React.FC<PopoverViewProps> = ({ controller }) => {
                 isPaused={Boolean(isPaused) && phase !== 'awaiting_break' && phase !== 'awaiting_next_focus'}
                 isCompleted={phase === 'awaiting_break'}
                 isOvertime={isOvertime}
+                isStandaloneBreak={isStandaloneBreak}
+                winterDecorActive={winterActive}
                 phase={phase}
                 roundBadge={cycleBadgeText}
                 cycleGoal={activeSession?.cycleGoal}
-                subtitle=""
+                subtitle={isStandaloneBreak ? 'Свободный отдых' : ''}
                 size="sm"
               />
             )}
 
-            {phase === 'break' && popoverRecoveryMode === 'none' ? (
+            {pendingNoteSession ? (
+              <PopoverSessionNoteCard
+                modeName={pendingNoteSession.modeName}
+                elapsedSec={pendingNoteSession.elapsedSec}
+                onSave={handleSavePopoverNote}
+                onSkip={handleSkipPopoverNote}
+              />
+            ) : null}
+
+            {phase === 'break' && popoverRecoveryMode === 'none' && !pendingNoteSession ? (
               <div
                 className="flex items-center justify-between gap-1.5 rounded-[8px] border px-2 py-1"
                 style={{
@@ -432,19 +536,29 @@ export const PopoverView: React.FC<PopoverViewProps> = ({ controller }) => {
             ) : null}
 
             {!activeSession ? (
-              <PixelButton
-                variant="primary"
-                size="sm"
-                className="h-9 w-full"
-                disabled={!selectedMode}
-                onClick={() => {
-                  if (selectedMode) {
-                    void controller.startSession(selectedMode, protocol, customCycle);
-                  }
-                }}
-              >
-                Начать фокус
-              </PixelButton>
+              pendingNoteSession ? null : (
+                <div className="space-y-1.5">
+                  <PixelButton
+                    variant="primary"
+                    size="sm"
+                    className="h-9 w-full"
+                    disabled={!selectedMode}
+                    onClick={() => {
+                      if (selectedMode) {
+                        void controller.startSession(selectedMode, protocol, customCycle);
+                      }
+                    }}
+                  >
+                    Начать фокус
+                  </PixelButton>
+                  <BreakQuickStart
+                    compact
+                    onStartBreak={(durationSec) =>
+                      void controller.startStandaloneBreak(durationSec, selectedMode?.id ?? null)
+                    }
+                  />
+                </div>
+              )
             ) : phase === 'awaiting_break' ? (
               <div className="grid grid-cols-2 gap-1.5">
                 <PixelButton
@@ -465,11 +579,41 @@ export const PopoverView: React.FC<PopoverViewProps> = ({ controller }) => {
                 <PixelButton
                   size="xs"
                   variant="neutral"
-                  onClick={() =>
-                    void controller.finishSession(activeSession.id, activeElapsed, 'completed')
-                  }
+                  onClick={() => {
+                    armedNotePromptRef.current = true;
+                    void controller.finishSession(activeSession.id, activeElapsed, 'completed');
+                  }}
                 >
                   Завершить цикл
+                </PixelButton>
+              </div>
+            ) : isStandaloneBreak ? (
+              <div className="grid grid-cols-2 gap-1.5">
+                {activeSession.status === 'running' ? (
+                  <PixelButton
+                    size="xs"
+                    variant="secondary"
+                    onClick={() => void controller.pauseSession(activeSession.id, phaseElapsed)}
+                  >
+                    Пауза
+                  </PixelButton>
+                ) : (
+                  <PixelButton
+                    size="xs"
+                    variant="primary"
+                    onClick={() => void controller.resumeSession(activeSession.id)}
+                  >
+                    Продолжить
+                  </PixelButton>
+                )}
+                <PixelButton
+                  size="xs"
+                  variant="neutral"
+                  onClick={() =>
+                    void controller.finishSession(activeSession.id, phaseElapsed, 'completed')
+                  }
+                >
+                  Завершить отдых
                 </PixelButton>
               </div>
             ) : phase === 'break' ? (
@@ -526,9 +670,10 @@ export const PopoverView: React.FC<PopoverViewProps> = ({ controller }) => {
                 <PixelButton
                   size="xs"
                   variant="neutral"
-                  onClick={() =>
-                    void controller.finishSession(activeSession.id, activeElapsed, 'completed')
-                  }
+                  onClick={() => {
+                    armedNotePromptRef.current = true;
+                    void controller.finishSession(activeSession.id, activeElapsed, 'completed');
+                  }}
                 >
                   Завершить цикл
                 </PixelButton>
@@ -538,9 +683,10 @@ export const PopoverView: React.FC<PopoverViewProps> = ({ controller }) => {
                 <PixelButton
                   size="xs"
                   variant="primary"
-                  onClick={() =>
-                    void controller.finishFocusToBreak(activeSession.id, activeElapsed)
-                  }
+                  onClick={() => {
+                    armedNotePromptRef.current = true;
+                    void controller.finishFocusToBreak(activeSession.id, activeElapsed);
+                  }}
                 >
                   На перерыв
                 </PixelButton>
@@ -565,13 +711,14 @@ export const PopoverView: React.FC<PopoverViewProps> = ({ controller }) => {
                   size="xs"
                   variant="neutral"
                   title="Завершить весь учебный цикл"
-                  onClick={() =>
+                  onClick={() => {
+                    armedNotePromptRef.current = true;
                     void controller.finishSession(
                       activeSession.id,
                       activeElapsed,
                       'completed_early',
-                    )
-                  }
+                    );
+                  }}
                 >
                   Стоп цикл
                 </PixelButton>
@@ -599,12 +746,13 @@ export const PopoverView: React.FC<PopoverViewProps> = ({ controller }) => {
                   <PixelButton
                     size="xs"
                     variant="primary"
-                    onClick={() =>
+                    onClick={() => {
+                      armedNotePromptRef.current = true;
                       void controller.completeFocusPhase(activeSession.id, activeElapsed, {
                         startBreakImmediately: true,
                         breakDurationSec: flowBreakMin * 60,
-                      })
-                    }
+                      });
+                    }}
                   >
                     На перерыв
                   </PixelButton>
@@ -618,9 +766,10 @@ export const PopoverView: React.FC<PopoverViewProps> = ({ controller }) => {
                         ? 'Переход на перерыв доступен после 1 минуты'
                         : 'Засчитать фокус и перейти к перерыву'
                     }
-                    onClick={() =>
-                      void controller.finishFocusToBreak(activeSession.id, activeElapsed)
-                    }
+                    onClick={() => {
+                      armedNotePromptRef.current = true;
+                      void controller.finishFocusToBreak(activeSession.id, activeElapsed);
+                    }}
                   >
                     На перерыв
                   </PixelButton>
@@ -634,13 +783,14 @@ export const PopoverView: React.FC<PopoverViewProps> = ({ controller }) => {
                         ? 'Завершить досрочно можно после 1 минуты'
                         : 'Засчитать текущее время'
                     }
-                    onClick={() =>
+                    onClick={() => {
+                      armedNotePromptRef.current = true;
                       void controller.finishSession(
                         activeSession.id,
                         activeElapsed,
                         'completed_early',
-                      )
-                    }
+                      );
+                    }}
                   >
                     Завершить
                   </PixelButton>
@@ -651,13 +801,14 @@ export const PopoverView: React.FC<PopoverViewProps> = ({ controller }) => {
                     size="xs"
                     variant="neutral"
                     title="Завершить весь учебный цикл"
-                    onClick={() =>
+                    onClick={() => {
+                      armedNotePromptRef.current = true;
                       void controller.finishSession(
                         activeSession.id,
                         activeElapsed,
                         'completed_early',
-                      )
-                    }
+                      );
+                    }}
                   >
                     Стоп цикл
                   </PixelButton>
@@ -676,7 +827,7 @@ export const PopoverView: React.FC<PopoverViewProps> = ({ controller }) => {
         )}
       </div>
 
-      <div className="space-y-1.5 pt-0.5">
+      <div className="relative z-10 space-y-1.5 pt-0.5">
         <div className="space-y-1">
           <div className="flex items-center justify-between text-[11px] font-medium" style={{ color: 'var(--pf-text-muted)' }}>
             <span>Цель дня</span>

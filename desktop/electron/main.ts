@@ -118,15 +118,19 @@ function rebuildTrayMenu(): void {
   const updateState = updater?.getState();
   const statusLabel = !active
     ? 'Режим покоя (0% нагрузки)'
-    : phase === 'break'
-      ? `Перерыв: ${active.modeName}`
-      : phase === 'awaiting_break'
-        ? `Раунд завершён: ${active.modeName}`
-        : phase === 'awaiting_next_focus'
-          ? `Перерыв окончен: ${active.modeName}`
-          : active.status === 'running'
-            ? `Фокус: ${active.modeName}`
-            : `Пауза: ${active.modeName}`;
+    : active.isStandaloneBreak
+      ? active.status === 'running'
+        ? 'Свободный отдых'
+        : 'Пауза отдыха'
+      : phase === 'break'
+        ? `Перерыв: ${active.modeName}`
+        : phase === 'awaiting_break'
+          ? `Раунд завершён: ${active.modeName}`
+          : phase === 'awaiting_next_focus'
+            ? `Перерыв окончен: ${active.modeName}`
+            : active.status === 'running'
+              ? `Фокус: ${active.modeName}`
+              : `Пауза: ${active.modeName}`;
 
   const updateMenuLabel =
     updateState?.status === 'downloaded'
@@ -293,6 +297,7 @@ function checkCountdownAutoComplete(): void {
       `Режим «${active.modeName}»: время на перерыв. Нажмите «Начать перерыв», когда будете готовы.`,
     );
   } else if (phase === 'break') {
+    const wasStandalone = Boolean(active.isStandaloneBreak);
     dispatchLocalAndSync({
       id: crypto.randomUUID(),
       timestamp: nowIso,
@@ -303,10 +308,17 @@ function checkCountdownAutoComplete(): void {
         endedAt: nowIso,
       },
     });
-    showPhaseNotification(
-      'Перерыв окончен',
-      `Режим «${active.modeName}»: можно начинать следующий раунд фокуса.`,
-    );
+    if (wasStandalone) {
+      showPhaseNotification(
+        'Отдых завершён',
+        'Отдых завершён. Можно возвращаться к фокусу.',
+      );
+    } else {
+      showPhaseNotification(
+        'Перерыв окончен',
+        `Режим «${active.modeName}»: можно начинать следующий раунд фокуса.`,
+      );
+    }
   }
 }
 

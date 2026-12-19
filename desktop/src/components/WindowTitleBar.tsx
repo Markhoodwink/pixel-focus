@@ -7,6 +7,7 @@ import {
 } from '@pixel-focus/shared';
 import { formatClock } from '../utils/formatters';
 import { FocusRingLogo } from './Icons';
+import { WinterTitlebarGarland } from './winter/WinterAtmosphere';
 
 interface WindowTitleBarProps {
   activeSession: ActiveSession | null;
@@ -15,6 +16,7 @@ interface WindowTitleBarProps {
   isShieldFocusing: boolean;
   syncStatus: SyncConnectionStatus;
   themeId: ThemeId;
+  winterDecorActive?: boolean;
   onSelectFocusTab: () => void;
   onCycleTheme: () => void;
 }
@@ -43,6 +45,7 @@ export const WindowTitleBar: React.FC<WindowTitleBarProps> = ({
   isShieldFocusing,
   syncStatus,
   themeId,
+  winterDecorActive = false,
   onSelectFocusTab,
   onCycleTheme,
 }) => {
@@ -86,6 +89,7 @@ export const WindowTitleBar: React.FC<WindowTitleBarProps> = ({
       onDoubleClick={handleHeaderDoubleClick}
       className="pf-titlebar flex items-center justify-between gap-2 pl-3 pr-0"
     >
+      <WinterTitlebarGarland enabled={winterDecorActive} />
       <div className="flex min-w-0 items-center gap-2.5">
         <div className="flex shrink-0 items-center gap-2">
           <FocusRingLogo size={16} isFocusing={isShieldFocusing} />
@@ -121,7 +125,11 @@ export const WindowTitleBar: React.FC<WindowTitleBarProps> = ({
               aria-hidden="true"
             />
             <span className="max-w-[140px] truncate sm:max-w-[220px]">
-              {phase === 'break' ? `Перерыв · ${activeSession.modeName}` : activeSession.modeName}
+              {activeSession.isStandaloneBreak
+                ? 'Свободный отдых'
+                : phase === 'break'
+                  ? `Перерыв · ${activeSession.modeName}`
+                  : activeSession.modeName}
             </span>
             <span className="font-mono-meta text-[11px]" style={{ color: 'var(--pf-text-secondary)' }}>
               {formatClock(liveSeconds)}

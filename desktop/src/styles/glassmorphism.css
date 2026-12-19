@@ -86,6 +86,19 @@ body.pf-overlay-mode {
   --pf-glass-chip-active-text: #fda4af;
   --pf-glass-overlay-bg: rgba(9, 11, 15, 0.74);
   --pf-mono-font: 'Cascadia Mono', 'JetBrains Mono', 'Consolas', ui-monospace, monospace;
+  --pf-snow-fill: #e2e8f0;
+  --pf-snow-highlight: #f1f5f9;
+  --pf-snow-edge: rgba(148, 163, 184, 0.45);
+  --pf-snow-flake: #e2e8f0;
+  --pf-garland-line: #2d6a4f;
+}
+
+[data-scheme='light'] {
+  --pf-snow-fill: #ffffff;
+  --pf-snow-highlight: #f8fafc;
+  --pf-snow-edge: #cbd5e1;
+  --pf-snow-flake: #94a3b8;
+  --pf-garland-line: #40916c;
 }
 
 body {
@@ -433,4 +446,29 @@ body {
 .pf-win-btn-close:active {
   background-color: rgba(185, 28, 28, 0.96);
   color: #ffffff;
+}
+
+@keyframes pfSnowFall {
+  0% {
+    transform: translate3d(0, -16px, 0) rotate(0deg);
+  }
+  100% {
+    transform: translate3d(var(--pf-snow-drift, 14px), 106vh, 0) rotate(var(--pf-snow-rot, 180deg));
+  }
+}
+
+.pf-snowflake {
+  position: absolute;
+  top: 0;
+  will-change: transform;
+  animation-name: pfSnowFall;
+  animation-timing-function: linear;
+  animation-iteration-count: infinite;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .pf-snowflake {
+    animation: none !important;
+    opacity: 0.24 !important;
+  }
 }

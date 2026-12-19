@@ -236,6 +236,7 @@ fun ActiveCyclePhaseControls(
     onExtendFocus: (extraSec: Int) -> Unit,
     onFinishFocusToBreak: () -> Unit,
     onStartBreak: (breakDurationSec: Int?) -> Unit,
+    onFinishStandaloneBreak: () -> Unit,
     onExtendBreak: (extraSec: Int) -> Unit,
     onStartNextRound: (cycleGoal: String?) -> Unit,
     onOpenFinishDialog: () -> Unit,
@@ -319,7 +320,40 @@ fun ActiveCyclePhaseControls(
         }
 
         "break" -> {
-            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            if (active.isStandaloneBreak == true) {
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                ) {
+                    GlassButton(
+                        onClick = { if (isRunning) onPauseSession() else onResumeSession() },
+                        variant = if (isRunning) GlassButtonVariant.SECONDARY else GlassButtonVariant.PRIMARY,
+                        modifier = Modifier.weight(1f),
+                    ) {
+                        Text(
+                            text = if (isRunning) "Пауза" else "Продолжить",
+                            fontFamily = GlassFontFamily,
+                            fontWeight = FontWeight.Medium,
+                            maxLines = 1,
+                        )
+                    }
+                    GlassButton(
+                        onClick = onFinishStandaloneBreak,
+                        variant = GlassButtonVariant.NEUTRAL,
+                        modifier = Modifier.weight(1.1f),
+                    ) {
+                        Text(
+                            text = "Завершить отдых",
+                            fontFamily = GlassFontFamily,
+                            fontWeight = FontWeight.Medium,
+                            fontSize = 13.sp,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
+                        )
+                    }
+                }
+            } else {
+                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 Row(
                     modifier = Modifier.fillMaxWidth(),
                     horizontalArrangement = Arrangement.spacedBy(8.dp),
@@ -382,6 +416,7 @@ fun ActiveCyclePhaseControls(
                         )
                     }
                 }
+            }
             }
         }
 

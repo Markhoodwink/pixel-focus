@@ -117,10 +117,19 @@ class FocusMonitorService : Service() {
             } else if (phase == "break") {
                 val remaining = StateReducer.computePhaseRemainingSec(active, nowMs)
                 if (remaining != null && remaining <= 0) {
+                    val wasStandalone = active.isStandaloneBreak == true
                     repo.completeBreakPhase(nowMs = nowMs)
                     shieldTracker.onForceDismiss()
                     overlayController.dismiss()
                     ambientPlayer.playPhaseCompleteChime(isBreakEnd = true)
+                    if (wasStandalone) {
+                        postPhaseNotification(
+                            title = "Отдых завершён",
+                            text = "Отдых завершён. Можно возвращаться к фокусу.",
+                        )
+                        stopSelf()
+                        return
+                    }
                     postPhaseNotification(
                         title = "${active.modeName} · Перерыв окончен",
                         text = "Перерыв окончен — можно начинать следующий раунд",
@@ -315,8 +324,13 @@ class FocusMonitorService : Service() {
             "break" -> {
                 val rem = StateReducer.computePhaseRemainingSec(session, nowMs) ?: 0
                 val clock = Formatters.formatClock(rem)
-                "${session.modeName}$roundTag · Перерыв · $clock" to
-                    if (session.status == "running") "Перерыв · $clock — щит отвлечений выключен" else "Перерыв на паузе"
+                if (session.isStandaloneBreak == true) {
+                    "Свободный отдых · $clock" to
+                        if (session.status == "running") "Отдых — щит отвлечений выключен" else "Отдых на паузе"
+                } else {
+                    "${session.modeName}$roundTag · Перерыв · $clock" to
+                        if (session.status == "running") "Перерыв · $clock — щит отвлечений выключен" else "Перерыв на паузе"
+                }
             }
             "awaiting_next_focus" -> {
                 "${session.modeName} · Перерыв завершён" to

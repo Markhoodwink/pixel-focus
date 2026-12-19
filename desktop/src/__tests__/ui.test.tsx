@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { cleanup, fireEvent, render, screen } from '@testing-library/react';
+import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import type { AppSnapshot, AppUpdateState, PixelFocusBridge } from '../../electron/ipcChannels';
 import { App } from '../App';
 
@@ -9,7 +9,7 @@ function createMockBridge(
 ): PixelFocusBridge {
   const defaultUpdateState: AppUpdateState = {
     status: 'dev',
-    currentVersion: '1.2.0',
+    currentVersion: '1.3.0',
   };
   return {
     getSnapshot: vi.fn().mockResolvedValue(initial),
@@ -81,6 +81,7 @@ function createMockSnapshot(): AppSnapshot {
       syncToken: '',
       autostart: false,
       popoverPinned: false,
+      winterDecorEnabled: true,
     },
     syncStatus: 'disconnected' as const,
     syncError: null,
@@ -182,7 +183,7 @@ describe('PixelFocus Desktop Pure Glassmorphism UI', () => {
     expect(screen.getByText('История сессий')).toBeTruthy();
   });
 
-  it('switches to SettingsView, displays v1.2.0, recovery settings, signature theme accents, and custom sound button', () => {
+  it('switches to SettingsView, displays v1.3.0, recovery settings, signature theme accents, and custom sound button', () => {
     window.location.hash = '#/main';
     render(<App />);
 
@@ -196,7 +197,7 @@ describe('PixelFocus Desktop Pure Glassmorphism UI', () => {
     expect(document.documentElement.dataset.scheme).toBe('light');
 
     fireEvent.click(screen.getByRole('button', { name: 'Настройки' }));
-    expect(screen.getByText('v1.2.0')).toBeTruthy();
+    expect(screen.getByText('v1.3.0')).toBeTruthy();
     expect(screen.getByText('Оформление и палитра')).toBeTruthy();
     expect(screen.getByText('Восстановление и порог усталости')).toBeTruthy();
     expect(screen.getByLabelText('Порог усталости за день в минутах')).toBeTruthy();
@@ -425,7 +426,7 @@ describe('PixelFocus Desktop Pure Glassmorphism UI', () => {
     const openReleaseMock = vi.fn().mockResolvedValue(undefined);
     const checkMock = vi.fn().mockResolvedValue({
       status: 'up-to-date',
-      currentVersion: '1.2.0',
+      currentVersion: '1.3.0',
     });
 
     const updateListeners = new Set<(st: AppUpdateState) => void>();
@@ -438,7 +439,7 @@ describe('PixelFocus Desktop Pure Glassmorphism UI', () => {
       checkForUpdates: checkMock,
       getUpdateState: vi.fn().mockResolvedValue({
         status: 'up-to-date',
-        currentVersion: '1.2.0',
+        currentVersion: '1.3.0',
       }),
       onUpdateStateChanged: (listener) => {
         updateListeners.add(listener);
@@ -468,43 +469,43 @@ describe('PixelFocus Desktop Pure Glassmorphism UI', () => {
     for (const listener of updateListeners) {
       listener({
         status: 'downloaded',
-        currentVersion: '1.2.0',
-        latestVersion: '1.3.0',
+        currentVersion: '1.3.0',
+        latestVersion: '1.4.0',
         progressPercent: 100,
       });
     }
 
-    expect(await screen.findByText('Готово обновление v1.3.0')).toBeTruthy();
+    expect(await screen.findByText('Готово обновление v1.4.0')).toBeTruthy();
     fireEvent.click(screen.getByRole('button', { name: 'Перезапустить и обновить' }));
     expect(installMock).toHaveBeenCalledTimes(1);
 
     // Dismissing hides the strip
     fireEvent.click(screen.getByRole('button', { name: 'Скрыть уведомление об обновлении' }));
-    expect(screen.queryByText('Готово обновление v1.3.0')).toBeNull();
+    expect(screen.queryByText('Готово обновление v1.4.0')).toBeNull();
 
     // SettingsView shows update status and action buttons
     fireEvent.click(screen.getByRole('button', { name: 'Настройки' }));
-    expect(screen.getByText('Обновление v1.3.0 готово к установке')).toBeTruthy();
+    expect(screen.getByText('Обновление v1.4.0 готово к установке')).toBeTruthy();
     fireEvent.click(screen.getByRole('button', { name: 'Перезапустить и обновить' }));
     expect(installMock).toHaveBeenCalledTimes(2);
     fireEvent.click(screen.getByRole('button', { name: 'Проверить обновления' }));
     expect(checkMock).toHaveBeenCalledTimes(1);
-    expect(await screen.findByText(/Установлена последняя версия \(v1\.2\.0\)/)).toBeTruthy();
+    expect(await screen.findByText(/Установлена последняя версия \(v1\.3\.0\)/)).toBeTruthy();
 
     // Error state with GitHub fallback releaseUrl renders «Открыть релиз» button
     for (const listener of updateListeners) {
       listener({
         status: 'error',
-        currentVersion: '1.2.0',
-        latestVersion: '1.2.1',
-        releaseUrl: 'https://github.com/Markhoodwink/pixel-focus/releases/tag/v1.2.1',
-        errorMessage: 'Доступна версия v1.2.1, но автообновление не сработало. Откройте релиз на GitHub.',
+        currentVersion: '1.3.0',
+        latestVersion: '1.3.1',
+        releaseUrl: 'https://github.com/Markhoodwink/pixel-focus/releases/tag/v1.3.1',
+        errorMessage: 'Доступна версия v1.3.1, но автообновление не сработало. Откройте релиз на GitHub.',
       });
     }
     const openBtn = await screen.findByRole('button', { name: 'Открыть релиз' });
     fireEvent.click(openBtn);
     expect(openReleaseMock).toHaveBeenCalledWith(
-      'https://github.com/Markhoodwink/pixel-focus/releases/tag/v1.2.1',
+      'https://github.com/Markhoodwink/pixel-focus/releases/tag/v1.3.1',
     );
   });
 
@@ -554,5 +555,232 @@ describe('PixelFocus Desktop Pure Glassmorphism UI', () => {
     expect(await screen.findByRole('button', { name: 'На перерыв' })).toBeTruthy();
     expect(screen.getByRole('button', { name: 'Далее' })).toBeTruthy();
     expect(screen.getByRole('button', { name: 'Стоп цикл' })).toBeTruthy();
+  });
+
+  it('dispatches session:startStandaloneBreak from idle quick-start in FocusView and PopoverView and renders active standalone break state', async () => {
+    const idleSnap = createMockSnapshot();
+    idleSnap.state.activeSession = null;
+    idleSnap.state.modes = [
+      {
+        id: 'm1',
+        name: 'Матан',
+        icon: 'book',
+        defaultTimerKind: 'timer',
+        defaultDurationMinutes: 25,
+        order: 0,
+        createdAt: '2026-12-19T10:00:00.000Z',
+        updatedAt: '2026-12-19T10:00:00.000Z',
+      },
+    ];
+
+    const dispatchMock = vi.fn().mockImplementation(async (mut) => {
+      if (mut.type === 'session:startStandaloneBreak') {
+        return {
+          ...idleSnap,
+          state: {
+            ...idleSnap.state,
+            activeSession: {
+              id: mut.payload.sessionId ?? 'sb-1',
+              modeId: 'm1',
+              modeName: 'Свободный отдых',
+              modeIcon: 'book' as const,
+              timerKind: 'timer' as const,
+              targetDurationSec: mut.payload.durationSec,
+              status: 'running' as const,
+              startedAt: new Date().toISOString(),
+              lastResumedAt: new Date().toISOString(),
+              accumulatedElapsedSec: 0,
+              resistedDistractions: 0,
+              snoozedDistractions: 0,
+              protocol: 'stopwatch' as const,
+              phase: 'break' as const,
+              roundIndex: 0,
+              totalRounds: 0,
+              phaseTargetSec: mut.payload.durationSec,
+              phaseStartedAt: new Date().toISOString(),
+              phaseAccumulatedSec: 0,
+              isStandaloneBreak: true,
+            },
+          },
+        };
+      }
+      return idleSnap;
+    });
+
+    window.pixelFocus = createMockBridge(idleSnap, { dispatchMutation: dispatchMock });
+
+    window.location.hash = '#/main';
+    render(<App />);
+
+    fireEvent.click(await screen.findByRole('button', { name: '10м' }));
+    expect(dispatchMock).toHaveBeenCalledWith(
+      expect.objectContaining({
+        type: 'session:startStandaloneBreak',
+        payload: expect.objectContaining({ durationSec: 600 }),
+      }),
+    );
+
+    expect(await screen.findAllByText('Свободный отдых')).toBeTruthy();
+    expect(screen.getByRole('button', { name: 'Завершить отдых' })).toBeTruthy();
+
+    cleanup();
+    dispatchMock.mockClear();
+    window.location.hash = '#/popover';
+    render(<App />);
+
+    fireEvent.click(await screen.findByRole('button', { name: '15м' }));
+    expect(dispatchMock).toHaveBeenCalledWith(
+      expect.objectContaining({
+        type: 'session:startStandaloneBreak',
+        payload: expect.objectContaining({ durationSec: 900 }),
+      }),
+    );
+    expect(await screen.findByRole('button', { name: 'Завершить отдых' })).toBeTruthy();
+  });
+
+  it('shows inline session note prompt in PopoverView after finishing focus and dispatches session:updateNote', async () => {
+    const startSnap = createMockSnapshot();
+    startSnap.state.activeSession = {
+      ...startSnap.state.activeSession!,
+      id: 'pop-fin-1',
+      protocol: 'stopwatch',
+      timerKind: 'stopwatch',
+      targetDurationSec: null,
+      accumulatedElapsedSec: 2340,
+      status: 'paused',
+    };
+    startSnap.state.modes = [
+      {
+        id: 'm1',
+        name: 'Физика',
+        icon: 'flask',
+        defaultTimerKind: 'stopwatch',
+        defaultDurationMinutes: 25,
+        order: 0,
+        createdAt: '2026-12-19T10:00:00.000Z',
+        updatedAt: '2026-12-19T10:00:00.000Z',
+      },
+    ];
+
+    const finishedSnap: AppSnapshot = {
+      ...startSnap,
+      state: {
+        ...startSnap.state,
+        activeSession: null,
+        sessions: [
+          {
+            id: 'pop-fin-1',
+            modeId: 'm1',
+            modeName: 'Физика',
+            modeIcon: 'flask',
+            timerKind: 'stopwatch',
+            targetDurationSec: null,
+            elapsedSec: 2340,
+            status: 'completed_early',
+            startedAt: '2026-12-19T10:00:00.000Z',
+            endedAt: '2026-12-19T10:39:00.000Z',
+            resistedDistractions: 0,
+            snoozedDistractions: 0,
+            hadBrokenDistraction: false,
+          },
+        ],
+      },
+    };
+
+    const dispatchMock = vi.fn().mockImplementation(async (mut) => {
+      if (mut.type === 'session:finish') return finishedSnap;
+      if (mut.type === 'session:updateNote') {
+        return {
+          ...finishedSnap,
+          state: {
+            ...finishedSnap.state,
+            sessions: [{ ...finishedSnap.state.sessions[0], note: mut.payload.note }],
+          },
+        };
+      }
+      return startSnap;
+    });
+
+    window.pixelFocus = createMockBridge(startSnap, { dispatchMutation: dispatchMock });
+    window.location.hash = '#/popover';
+    render(<App />);
+
+    fireEvent.click(await screen.findByRole('button', { name: 'Завершить' }));
+    const noteInput = await screen.findByPlaceholderText('Короткая заметка о сессии…');
+    expect(screen.getByText('Что успел сделать?')).toBeTruthy();
+
+    fireEvent.change(noteInput, { target: { value: 'Решил все задачи из главы 3' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Сохранить' }));
+
+    expect(dispatchMock).toHaveBeenCalledWith(
+      expect.objectContaining({
+        type: 'session:updateNote',
+        payload: expect.objectContaining({
+          sessionId: 'pop-fin-1',
+          note: 'Решил все задачи из главы 3',
+        }),
+      }),
+    );
+    expect(screen.queryByTestId('popover-session-note-card')).toBeNull();
+  });
+
+  it('renders winter decor ONLY for new-year palette when enabled and hides for other palettes or when toggled off', async () => {
+    let currentSnap = createMockSnapshot();
+    currentSnap.state.activeSession = null;
+    currentSnap.localConfig.winterDecorEnabled = true;
+    currentSnap.state.settings.themeId = 'new-year';
+
+    const updateLocalConfigMock = vi.fn().mockImplementation(async (patch) => {
+      currentSnap = {
+        ...currentSnap,
+        localConfig: { ...currentSnap.localConfig, ...patch },
+      };
+      return currentSnap;
+    });
+    const dispatchMock = vi.fn().mockImplementation(async (mut) => {
+      if (mut.type === 'settings:update') {
+        currentSnap = {
+          ...currentSnap,
+          state: {
+            ...currentSnap.state,
+            settings: { ...currentSnap.state.settings, ...mut.payload },
+          },
+        };
+      }
+      return currentSnap;
+    });
+
+    window.pixelFocus = createMockBridge(currentSnap, {
+      getSnapshot: vi.fn().mockImplementation(async () => currentSnap),
+      updateLocalConfig: updateLocalConfigMock,
+      dispatchMutation: dispatchMock,
+    });
+
+    window.location.hash = '#/main';
+    render(<App />);
+
+    // Default new-year + enabled -> snow + cap + garland visible
+    expect(await screen.findByTestId('winter-snowfall')).toBeTruthy();
+    expect(screen.getByTestId('winter-timer-snow-cap')).toBeTruthy();
+    expect(screen.getByTestId('winter-titlebar-garland')).toBeTruthy();
+
+    // Toggle off in SettingsView -> hides winter decor
+    fireEvent.click(screen.getByRole('button', { name: 'Настройки' }));
+    const toggleLabel = screen.getByText('Зимний декор (снег и снежные кромки)');
+    fireEvent.click(toggleLabel);
+    expect(updateLocalConfigMock).toHaveBeenCalledWith({ winterDecorEnabled: false });
+    await waitFor(() => {
+      expect(screen.queryByTestId('winter-snowfall')).toBeNull();
+      expect(screen.queryByTestId('winter-titlebar-garland')).toBeNull();
+    });
+
+    // Toggle back on, then switch palette to midnight-aurora -> hides winter decor
+    fireEvent.click(toggleLabel);
+    expect(await screen.findByTestId('winter-snowfall')).toBeTruthy();
+    fireEvent.click(screen.getByRole('button', { name: /Северное сияние/i }));
+    await waitFor(() => {
+      expect(screen.queryByTestId('winter-snowfall')).toBeNull();
+      expect(screen.queryByTestId('winter-titlebar-garland')).toBeNull();
+    });
   });
 });

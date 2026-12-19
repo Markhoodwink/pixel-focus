@@ -235,6 +235,10 @@ export function formatTrayTooltip(
   }
   const remaining = computePhaseRemainingSec(activeSession, nowMs);
   const timeSec = remaining !== null ? remaining : computeActiveElapsedSec(activeSession, nowMs);
+  if (activeSession.isStandaloneBreak) {
+    const breakLabel = activeSession.status === 'paused' ? 'Пауза отдыха' : 'Свободный отдых';
+    return `PixelFocus — ${breakLabel} (${formatClockBrief(timeSec)})`;
+  }
   const stateLabel =
     phase === 'break'
       ? activeSession.status === 'paused'

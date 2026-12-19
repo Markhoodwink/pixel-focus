@@ -539,4 +539,155 @@ describe('smart study cycle engine', () => {
     expect(s3.sessions[0].status).toBe('completed');
     expect(s3.sessions[0].focusQuality).toBe(3);
   });
+
+  it('supports standalone break timer with safe [60..7200] clamping, pause/resume, and zero focus sessions written on finish/complete/skip', () => {
+    let state = createInitialSyncState('2026-12-19T10:00:00.000Z');
+
+    // Start valid 10-min standalone break
+    state = applyMutation(state, {
+      id: 'sb-1',
+      timestamp: '2026-12-19T10:00:00.000Z',
+      clientId: 'pc-1',
+      type: 'session:startStandaloneBreak',
+      payload: { durationSec: 600, modeId: null },
+    }).state;
+
+    expect(state.activeSession?.isStandaloneBreak).toBe(true);
+    expect(state.activeSession?.phase).toBe('break');
+    expect(state.activeSession?.status).toBe('running');
+    expect(state.activeSession?.phaseTargetSec).toBe(600);
+    expect(state.activeSession?.roundIndex).toBe(0);
+    expect(state.activeSession?.totalRounds).toBe(0);
+    expect(isFocusShieldActive(state.activeSession)).toBe(false);
+
+    // Pause & resume
+    const breakId = state.activeSession!.id;
+    state = applyMutation(state, {
+      id: 'sb-pause',
+      timestamp: '2026-12-19T10:02:00.000Z',
+      clientId: 'pc-1',
+      type: 'session:pause',
+      payload: { sessionId: breakId, elapsedSec: 120, pausedAt: '2026-12-19T10:02:00.000Z' },
+    }).state;
+    expect(state.activeSession?.status).toBe('paused');
+    expect(state.activeSession?.phaseAccumulatedSec).toBe(120);
+
+    state = applyMutation(state, {
+      id: 'sb-resume',
+      timestamp: '2026-12-19T10:03:00.000Z',
+      clientId: 'pc-1',
+      type: 'session:resume',
+      payload: { sessionId: breakId, resumedAt: '2026-12-19T10:03:00.000Z' },
+    }).state;
+    expect(state.activeSession?.status).toBe('running');
+
+    // Natural breakComplete returns to idle with 0 sessions written
+    state = applyMutation(state, {
+      id: 'sb-complete',
+      timestamp: '2026-12-19T10:11:00.000Z',
+      clientId: 'pc-1',
+      type: 'session:breakComplete',
+      payload: { sessionId: breakId, endedAt: '2026-12-19T10:11:00.000Z' },
+    }).state;
+    expect(state.activeSession).toBeNull();
+    expect(state.sessions).toHaveLength(0);
+
+    // Clamp below min (10s -> 60s) and end early with session:finish -> 0 sessions
+    state = applyMutation(state, {
+      id: 'sb-low',
+      timestamp: '2026-12-19T10:20:00.000Z',
+      clientId: 'pc-1',
+      type: 'session:startStandaloneBreak',
+      payload: { sessionId: 'sb-low-id', durationSec: 10 },
+    }).state;
+    expect(state.activeSession?.phaseTargetSec).toBe(60);
+
+    state = applyMutation(state, {
+      id: 'sb-low-finish',
+      timestamp: '2026-12-19T10:20:30.000Z',
+      clientId: 'pc-1',
+      type: 'session:finish',
+      payload: {
+        sessionId: 'sb-low-id',
+        endedAt: '2026-12-19T10:20:30.000Z',
+        elapsedSec: 30,
+        status: 'completed',
+      },
+    }).state;
+    expect(state.activeSession).toBeNull();
+    expect(state.sessions).toHaveLength(0);
+
+    // Clamp above max (99999s -> 7200s) and stop with session:skipBreak -> 0 sessions
+    state = applyMutation(state, {
+      id: 'sb-high',
+      timestamp: '2026-12-19T10:30:00.000Z',
+      clientId: 'pc-1',
+      type: 'session:startStandaloneBreak',
+      payload: { sessionId: 'sb-high-id', durationSec: 99999 },
+    }).state;
+    expect(state.activeSession?.phaseTargetSec).toBe(7200);
+
+    state = applyMutation(state, {
+      id: 'sb-high-skip',
+      timestamp: '2026-12-19T10:35:00.000Z',
+      clientId: 'pc-1',
+      type: 'session:skipBreak',
+      payload: { sessionId: 'sb-high-id', endedAt: '2026-12-19T10:35:00.000Z' },
+    }).state;
+    expect(state.activeSession).toBeNull();
+    expect(state.sessions).toHaveLength(0);
+  });
+
+  it('updates note on an existing completed session via session:updateNote without duplicating records', () => {
+    let state = createInitialSyncState('2026-12-19T11:00:00.000Z');
+    state = applyMutations(state, [
+      {
+        id: 'n-start',
+        timestamp: '2026-12-19T11:00:00.000Z',
+        clientId: 'pc-1',
+        type: 'session:start',
+        payload: {
+          session: {
+            id: 'note-s1',
+            modeId: 'm-1',
+            modeName: 'Матан',
+            modeIcon: 'book',
+            timerKind: 'timer',
+            targetDurationSec: 1500,
+            status: 'running',
+            startedAt: '2026-12-19T11:00:00.000Z',
+            lastResumedAt: '2026-12-19T11:00:00.000Z',
+            accumulatedElapsedSec: 0,
+            resistedDistractions: 0,
+            snoozedDistractions: 0,
+          },
+        },
+      },
+      {
+        id: 'n-fin',
+        timestamp: '2026-12-19T11:25:00.000Z',
+        clientId: 'pc-1',
+        type: 'session:finish',
+        payload: {
+          sessionId: 'note-s1',
+          endedAt: '2026-12-19T11:25:00.000Z',
+          elapsedSec: 1500,
+          status: 'completed',
+        },
+      },
+      {
+        id: 'n-upd',
+        timestamp: '2026-12-19T11:25:10.000Z',
+        clientId: 'pc-1',
+        type: 'session:updateNote',
+        payload: {
+          sessionId: 'note-s1',
+          note: '  Закрыл два листа задач  ',
+        },
+      },
+    ]).state;
+
+    expect(state.sessions).toHaveLength(1);
+    expect(state.sessions[0].note).toBe('Закрыл два листа задач');
+  });
 });

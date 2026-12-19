@@ -1,5 +1,6 @@
 import React from 'react';
 import { SessionPhase } from '@pixel-focus/shared';
+import { WinterTimerSnowCap } from './winter/WinterAtmosphere';
 
 interface GlassCircularTimerProps {
   clockText: string;
@@ -8,6 +9,8 @@ interface GlassCircularTimerProps {
   isPaused: boolean;
   isCompleted?: boolean;
   isOvertime?: boolean;
+  isStandaloneBreak?: boolean;
+  winterDecorActive?: boolean;
   phase?: SessionPhase;
   roundBadge?: string;
   cycleGoal?: string;
@@ -25,6 +28,8 @@ export const GlassCircularTimer: React.FC<GlassCircularTimerProps> = ({
   isPaused,
   isCompleted = false,
   isOvertime = false,
+  isStandaloneBreak = false,
+  winterDecorActive = false,
   phase = 'focus',
   roundBadge,
   cycleGoal,
@@ -59,9 +64,13 @@ export const GlassCircularTimer: React.FC<GlassCircularTimerProps> = ({
   const statusText = isCompleted || isAwaitingBreak
     ? 'Раунд завершён'
     : phase === 'break'
-      ? isPaused
-        ? 'Пауза перерыва'
-        : 'Перерыв'
+      ? isStandaloneBreak
+        ? isPaused
+          ? 'Пауза отдыха'
+          : 'Свободный отдых'
+        : isPaused
+          ? 'Пауза перерыва'
+          : 'Перерыв'
       : phase === 'awaiting_next_focus'
         ? 'Отдых завершён'
         : isFocusOvertime
@@ -159,6 +168,8 @@ export const GlassCircularTimer: React.FC<GlassCircularTimerProps> = ({
               strokeWidth="2.2"
             />
           ) : null}
+
+          <WinterTimerSnowCap enabled={winterDecorActive} />
         </svg>
 
         {/* Center text stack */}

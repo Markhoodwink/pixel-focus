@@ -17,7 +17,10 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.drawWithCache
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.StrokeCap
+import androidx.compose.ui.graphics.StrokeJoin
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
@@ -47,6 +50,7 @@ fun GlassCircularTimer(
     modeLabel: String? = null,
     phase: String = "focus",
     isOvertime: Boolean = false,
+    isStandaloneBreak: Boolean = false,
     roundBadge: String? = null,
     cycleGoal: String? = null,
     modifier: Modifier = Modifier,
@@ -65,6 +69,8 @@ fun GlassCircularTimer(
 
     val statusText = when {
         phase == "awaiting_break" -> "Раунд завершён"
+        phase == "break" && isStandaloneBreak && isRunning -> "Свободный отдых"
+        phase == "break" && isStandaloneBreak && isPaused -> "Пауза отдыха"
         phase == "break" && isRunning -> "Перерыв"
         phase == "break" && isPaused -> "Пауза перерыва"
         phase == "awaiting_next_focus" -> "Отдых завершён"
@@ -124,6 +130,28 @@ fun GlassCircularTimer(
 
                         val tipRadius = 3.5.dp.toPx()
                         val tipBorderStroke = Stroke(width = 2.2.dp.toPx())
+
+                        val isWinter = g.themeId == "new-year"
+                        val snowPath = if (isWinter) {
+                            val w = size.width
+                            val h = size.height
+                            Path().apply {
+                                moveTo(w * 0.283f, h * 0.071f)
+                                cubicTo(w * 0.338f, h * 0.037f, w * 0.408f, h * 0.012f, w * 0.500f, h * 0.012f)
+                                cubicTo(w * 0.592f, h * 0.012f, w * 0.662f, h * 0.037f, w * 0.717f, h * 0.071f)
+                                cubicTo(w * 0.704f, h * 0.083f, w * 0.671f, h * 0.083f, w * 0.642f, h * 0.071f)
+                                cubicTo(w * 0.612f, h * 0.058f, w * 0.588f, h * 0.050f, w * 0.558f, h * 0.058f)
+                                cubicTo(w * 0.529f, h * 0.067f, w * 0.504f, h * 0.062f, w * 0.475f, h * 0.054f)
+                                cubicTo(w * 0.446f, h * 0.046f, w * 0.417f, h * 0.054f, w * 0.388f, h * 0.067f)
+                                cubicTo(w * 0.358f, h * 0.079f, w * 0.321f, h * 0.079f, w * 0.283f, h * 0.071f)
+                                close()
+                            }
+                        } else {
+                            null
+                        }
+                        val snowFill = if (g.isDark) Color(0xFFE2E8F0) else Color(0xFFFFFFFF)
+                        val snowEdge = if (g.isDark) Color(0x7394A3B8) else Color(0xFFCBD5E1)
+                        val snowStroke = Stroke(width = 1.dp.toPx(), join = StrokeJoin.Round)
 
                         onDrawBehind {
                             drawCircle(color = g.bg, radius = innerDialR, center = center)
@@ -191,6 +219,11 @@ fun GlassCircularTimer(
                                     center = tipCenter,
                                     style = tipBorderStroke,
                                 )
+                            }
+
+                            if (snowPath != null) {
+                                drawPath(path = snowPath, color = snowFill)
+                                drawPath(path = snowPath, color = snowEdge, style = snowStroke)
                             }
                         }
                     },
