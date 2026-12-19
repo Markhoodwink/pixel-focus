@@ -81,7 +81,7 @@ describe('PixelFocus sync server integration', () => {
       connectedClients: number;
     };
     expect(health.ok).toBe(true);
-    expect(APP_VERSION).toBe('1.3.1');
+    expect(APP_VERSION).toBe('1.4.0');
     expect(health.version).toBe(APP_VERSION);
 
     // 2. Protected state endpoint rejects missing or wrong token
@@ -300,6 +300,53 @@ describe('PixelFocus sync server integration', () => {
     };
     expect(persisted.modes[0]?.name).toBe('Физика');
     expect(persisted.activeSession?.id).toBe('sess-1');
+
+    // 7. Verify screenTime:sync mutation persists mobileScreenTime and returns via GET /api/state
+    const stSyncRes = await fetch(`http://127.0.0.1:${bound2.port}/api/sync/events`, {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+        Authorization: 'Bearer secret-token-123',
+      },
+      body: JSON.stringify({
+        mutations: [
+          {
+            id: 'm-screentime-1',
+            timestamp: '2026-12-19T14:00:00.000Z',
+            clientId: 'android-1',
+            type: 'screenTime:sync',
+            payload: {
+              snapshot: {
+                updatedAt: '2026-12-19T14:00:00.000Z',
+                dateKey: '2026-12-19',
+                todayTotalSec: 5400,
+                todayDistractingSec: 1200,
+                yesterdayTotalSec: 6000,
+                dailyTotals: [{ dateKey: '2026-12-19', totalSec: 5400, distractingSec: 1200 }],
+                topApps: [
+                  {
+                    packageName: 'com.zhiliaoapp.musically',
+                    appName: 'TikTok',
+                    durationSec: 1200,
+                    launchCount: 7,
+                    isDistracting: true,
+                  },
+                ],
+              },
+            },
+          },
+        ],
+      }),
+    });
+    expect(stSyncRes.status).toBe(200);
+    const stStateRes = await fetch(`http://127.0.0.1:${bound2.port}/api/state`, {
+      headers: { Authorization: 'Bearer secret-token-123' },
+    });
+    const stState = (await stStateRes.json()) as {
+      mobileScreenTime?: { todayTotalSec: number; topApps: Array<{ appName: string }> };
+    };
+    expect(stState.mobileScreenTime?.todayTotalSec).toBe(5400);
+    expect(stState.mobileScreenTime?.topApps[0]?.appName).toBe('TikTok');
   });
 
   it('allows unauthenticated local dev mode only when SYNC_TOKEN is unset and NODE_ENV !== production', async () => {

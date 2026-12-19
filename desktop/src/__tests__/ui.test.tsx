@@ -9,7 +9,7 @@ function createMockBridge(
 ): PixelFocusBridge {
   const defaultUpdateState: AppUpdateState = {
     status: 'dev',
-    currentVersion: '1.3.1',
+    currentVersion: '1.4.0',
   };
   return {
     getSnapshot: vi.fn().mockResolvedValue(initial),
@@ -149,41 +149,124 @@ describe('PixelFocus Desktop Pure Glassmorphism UI', () => {
     expect(screen.getByRole('button', { name: 'Пауза' })).toBeTruthy();
   });
 
-  it('switches to StatsView and renders AI export card, algorithmic insights, KPIs and 12 achievements', async () => {
+  it('switches to StatsView and renders AI export card, session explorer, mobile screen time, KPIs and 30 filterable achievements', async () => {
     const writeTextMock = vi.fn().mockResolvedValue(undefined);
     Object.defineProperty(navigator, 'clipboard', {
       value: { writeText: writeTextMock },
       configurable: true,
     });
 
+    const snap = createMockSnapshot();
+    snap.state.activeSession = null;
+    snap.state.modes = [
+      {
+        id: 'm-phys',
+        name: 'Физика',
+        icon: 'flask',
+        defaultTimerKind: 'timer',
+        defaultDurationMinutes: 25,
+        order: 0,
+        createdAt: '2026-12-19T08:00:00.000Z',
+        updatedAt: '2026-12-19T08:00:00.000Z',
+      },
+    ];
+    snap.state.sessions = [
+      {
+        id: 'exp-morn',
+        modeId: 'm-phys',
+        modeName: 'Физика',
+        modeIcon: 'flask',
+        timerKind: 'timer',
+        targetDurationSec: 1500,
+        elapsedSec: 1500,
+        status: 'completed',
+        startedAt: new Date(2026, 11, 19, 7, 30, 0).toISOString(),
+        endedAt: new Date(2026, 11, 19, 7, 55, 0).toISOString(),
+        resistedDistractions: 0,
+        snoozedDistractions: 0,
+        hadBrokenDistraction: false,
+        note: 'Оптика',
+      },
+      {
+        id: 'exp-eve',
+        modeId: 'm-phys',
+        modeName: 'Физика',
+        modeIcon: 'flask',
+        timerKind: 'timer',
+        targetDurationSec: 1800,
+        elapsedSec: 1800,
+        status: 'completed',
+        startedAt: new Date(2026, 11, 19, 19, 0, 0).toISOString(),
+        endedAt: new Date(2026, 11, 19, 19, 30, 0).toISOString(),
+        resistedDistractions: 0,
+        snoozedDistractions: 0,
+        hadBrokenDistraction: false,
+      },
+    ];
+    snap.state.mobileScreenTime = {
+      updatedAt: '2026-12-19T14:00:00.000Z',
+      dateKey: '2026-12-19',
+      todayTotalSec: 7200,
+      todayDistractingSec: 2700,
+      yesterdayTotalSec: 9000,
+      dailyTotals: [
+        { dateKey: '2026-12-18', totalSec: 9000, distractingSec: 3000 },
+        { dateKey: '2026-12-19', totalSec: 7200, distractingSec: 2700 },
+      ],
+      topApps: [
+        {
+          packageName: 'com.zhiliaoapp.musically',
+          appName: 'TikTok',
+          durationSec: 2700,
+          launchCount: 9,
+          isDistracting: true,
+        },
+      ],
+    };
+    window.pixelFocus = createMockBridge(snap);
+
     window.location.hash = '#/main';
     render(<App />);
 
     fireEvent.click(screen.getByRole('button', { name: 'Статистика' }));
-    expect(screen.getByText('Экспорт для анализа в ИИ')).toBeTruthy();
+    expect(await screen.findByText('Экспорт для анализа в ИИ')).toBeTruthy();
     expect(screen.getByText('Анализ и рекомендации')).toBeTruthy();
     fireEvent.click(screen.getByRole('button', { name: 'Скопировать отчёт для ИИ' }));
     expect(writeTextMock).toHaveBeenCalledTimes(1);
     expect(await screen.findByText('Скопировано!')).toBeTruthy();
 
-    const todayLabel = screen.getByText('Сегодня');
-    expect(todayLabel).toBeTruthy();
-    const todayValue = todayLabel.nextElementSibling;
-    expect(todayValue?.textContent).toBe('0 сек');
-    expect(todayValue?.className).not.toContain('font-digits');
+    // Session Explorer card & interactive filtering
+    expect(screen.getByText('Счётчик сессий')).toBeTruthy();
+    const sessionsLabel = screen.getByText('Сессий');
+    expect(sessionsLabel.nextElementSibling?.textContent).toBe('2');
+    fireEvent.click(screen.getByRole('button', { name: 'С заметкой' }));
+    expect(sessionsLabel.nextElementSibling?.textContent).toBe('1');
+    fireEvent.click(screen.getByRole('button', { name: 'Сбросить' }));
+    expect(sessionsLabel.nextElementSibling?.textContent).toBe('2');
+
+    // Mobile Screen Time card
+    expect(screen.getByText('Экранное время телефона')).toBeTruthy();
+    expect(screen.getByText('TikTok')).toBeTruthy();
+    expect(screen.getByText('Отвлечение')).toBeTruthy();
 
     expect(screen.getByText('За 7 дней')).toBeTruthy();
     expect(screen.getByText('Дисциплина и анти-отвлечения')).toBeTruthy();
     expect(screen.getByText('Календарь активности (12 недель)')).toBeTruthy();
-    expect(screen.getByText(/Цель дня: 0 из 120 мин/)).toBeTruthy();
     expect(screen.getByText('Достижения')).toBeTruthy();
+    expect(screen.getByText(/\d+ из 30/)).toBeTruthy();
+    expect(screen.getByRole('button', { name: 'Открытые' })).toBeTruthy();
+    expect(screen.getByRole('button', { name: 'В процессе' })).toBeTruthy();
     expect(screen.getByText('Первый фокус')).toBeTruthy();
-    expect(screen.getByText('В ритме')).toBeTruthy();
+    expect(screen.getByText('Ранний старт')).toBeTruthy();
     expect(screen.queryByText('Шеф-повар')).toBeNull();
     expect(screen.getByText('История сессий')).toBeTruthy();
+
+    fireEvent.click(screen.getByRole('button', { name: 'Открытые' }));
+    expect(screen.getByText('Первый фокус')).toBeTruthy();
+    expect(screen.queryByText('Сотня часов')).toBeNull();
   });
 
-  it('switches to SettingsView, displays v1.3.1, recovery settings, signature theme accents, and custom sound button', () => {
+  it('switches to SettingsView, displays v1.4.0, recovery settings, signature theme accents, and custom sound button', () => {
     window.location.hash = '#/main';
     render(<App />);
 
@@ -197,7 +280,7 @@ describe('PixelFocus Desktop Pure Glassmorphism UI', () => {
     expect(document.documentElement.dataset.scheme).toBe('light');
 
     fireEvent.click(screen.getByRole('button', { name: 'Настройки' }));
-    expect(screen.getByText('v1.3.1')).toBeTruthy();
+    expect(screen.getByText('v1.4.0')).toBeTruthy();
     expect(screen.getByText('Оформление и палитра')).toBeTruthy();
     expect(screen.getByText('Восстановление и порог усталости')).toBeTruthy();
     expect(screen.getByLabelText('Порог усталости за день в минутах')).toBeTruthy();
@@ -426,7 +509,7 @@ describe('PixelFocus Desktop Pure Glassmorphism UI', () => {
     const openReleaseMock = vi.fn().mockResolvedValue(undefined);
     const checkMock = vi.fn().mockResolvedValue({
       status: 'up-to-date',
-      currentVersion: '1.3.1',
+      currentVersion: '1.4.0',
     });
 
     const updateListeners = new Set<(st: AppUpdateState) => void>();
@@ -439,7 +522,7 @@ describe('PixelFocus Desktop Pure Glassmorphism UI', () => {
       checkForUpdates: checkMock,
       getUpdateState: vi.fn().mockResolvedValue({
         status: 'up-to-date',
-        currentVersion: '1.3.1',
+        currentVersion: '1.4.0',
       }),
       onUpdateStateChanged: (listener) => {
         updateListeners.add(listener);
@@ -469,43 +552,43 @@ describe('PixelFocus Desktop Pure Glassmorphism UI', () => {
     for (const listener of updateListeners) {
       listener({
         status: 'downloaded',
-        currentVersion: '1.3.1',
-        latestVersion: '1.4.0',
+        currentVersion: '1.4.0',
+        latestVersion: '1.5.0',
         progressPercent: 100,
       });
     }
 
-    expect(await screen.findByText('Готово обновление v1.4.0')).toBeTruthy();
+    expect(await screen.findByText('Готово обновление v1.5.0')).toBeTruthy();
     fireEvent.click(screen.getByRole('button', { name: 'Перезапустить и обновить' }));
     expect(installMock).toHaveBeenCalledTimes(1);
 
     // Dismissing hides the strip
     fireEvent.click(screen.getByRole('button', { name: 'Скрыть уведомление об обновлении' }));
-    expect(screen.queryByText('Готово обновление v1.4.0')).toBeNull();
+    expect(screen.queryByText('Готово обновление v1.5.0')).toBeNull();
 
     // SettingsView shows update status and action buttons
     fireEvent.click(screen.getByRole('button', { name: 'Настройки' }));
-    expect(screen.getByText('Обновление v1.4.0 готово к установке')).toBeTruthy();
+    expect(screen.getByText('Обновление v1.5.0 готово к установке')).toBeTruthy();
     fireEvent.click(screen.getByRole('button', { name: 'Перезапустить и обновить' }));
     expect(installMock).toHaveBeenCalledTimes(2);
     fireEvent.click(screen.getByRole('button', { name: 'Проверить обновления' }));
     expect(checkMock).toHaveBeenCalledTimes(1);
-    expect(await screen.findByText(/Установлена последняя версия \(v1\.3\.1\)/)).toBeTruthy();
+    expect(await screen.findByText(/Установлена последняя версия \(v1\.4\.0\)/)).toBeTruthy();
 
     // Error state with GitHub fallback releaseUrl renders «Открыть релиз» button
     for (const listener of updateListeners) {
       listener({
         status: 'error',
-        currentVersion: '1.3.1',
-        latestVersion: '1.3.2',
-        releaseUrl: 'https://github.com/Markhoodwink/pixel-focus/releases/tag/v1.3.2',
-        errorMessage: 'Доступна версия v1.3.2, но автообновление не сработало. Откройте релиз на GitHub.',
+        currentVersion: '1.4.0',
+        latestVersion: '1.5.1',
+        releaseUrl: 'https://github.com/Markhoodwink/pixel-focus/releases/tag/v1.5.1',
+        errorMessage: 'Доступна версия v1.5.1, но автообновление не сработало. Откройте релиз на GitHub.',
       });
     }
     const openBtn = await screen.findByRole('button', { name: 'Открыть релиз' });
     fireEvent.click(openBtn);
     expect(openReleaseMock).toHaveBeenCalledWith(
-      'https://github.com/Markhoodwink/pixel-focus/releases/tag/v1.3.2',
+      'https://github.com/Markhoodwink/pixel-focus/releases/tag/v1.5.1',
     );
   });
 

@@ -11,6 +11,8 @@ import { InsightsSection } from '../components/insights/InsightsSection';
 import { PixelCard } from '../components/PixelUI';
 import { AchievementsGrid } from '../components/stats/AchievementsGrid';
 import { AiExportCard } from '../components/stats/AiExportCard';
+import { MobileScreenTimeCard } from '../components/stats/MobileScreenTimeCard';
+import { SessionExplorerCard } from '../components/stats/SessionExplorerCard';
 import { SessionJournalCard } from '../components/stats/SessionJournalCard';
 import { usePixelFocus } from '../hooks/usePixelFocus';
 import {
@@ -25,7 +27,7 @@ interface StatsViewProps {
 }
 
 export const StatsView: React.FC<StatsViewProps> = ({ controller }) => {
-  const { sessions, distractionEvents, modes, settings } = controller.snapshot.state;
+  const { sessions, distractionEvents, modes, settings, mobileScreenTime } = controller.snapshot.state;
   const stats = useMemo(
     () => computeFocusStats(sessions, distractionEvents, modes),
     [sessions, distractionEvents, modes],
@@ -376,6 +378,15 @@ export const StatsView: React.FC<StatsViewProps> = ({ controller }) => {
           </div>
         </PixelCard>
       </div>
+
+      <SessionExplorerCard sessions={sessions} modes={modes} />
+
+      {mobileScreenTime ? (
+        <MobileScreenTimeCard
+          snapshot={mobileScreenTime}
+          todayFocusSec={stats.todaySec}
+        />
+      ) : null}
 
       <InsightsSection insights={insights} />
 

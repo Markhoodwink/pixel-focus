@@ -1,4 +1,4 @@
-export const APP_VERSION = '1.3.1';
+export const APP_VERSION = '1.4.0';
 
 export type ThemeId = 'new-year' | 'tropical-forest' | 'midnight-aurora';
 export type ColorScheme = 'light' | 'dark';
@@ -171,6 +171,30 @@ export interface LocalDesktopConfig {
   winterDecorEnabled?: boolean;
 }
 
+export interface MobileScreenTimeAppItem {
+  packageName: string;
+  appName: string;
+  durationSec: number;
+  launchCount: number;
+  isDistracting: boolean;
+}
+
+export interface MobileScreenTimeDayTotal {
+  dateKey: string;
+  totalSec: number;
+  distractingSec: number;
+}
+
+export interface MobileScreenTimeSnapshot {
+  updatedAt: string;
+  dateKey: string;
+  todayTotalSec: number;
+  todayDistractingSec: number;
+  yesterdayTotalSec: number;
+  dailyTotals: MobileScreenTimeDayTotal[];
+  topApps: MobileScreenTimeAppItem[];
+}
+
 export interface PublicSyncState {
   activeSession: ActiveSession | null;
   modes: FocusMode[];
@@ -178,6 +202,7 @@ export interface PublicSyncState {
   distractionEvents: DistractionEvent[];
   customSounds: CustomSoundTrack[];
   settings: SyncedSettings;
+  mobileScreenTime?: MobileScreenTimeSnapshot | null;
   updatedAt: string;
 }
 
@@ -415,6 +440,13 @@ export type SyncMutation =
       clientId: string;
       type: 'sound:delete';
       payload: { id: string };
+    }
+  | {
+      id: string;
+      timestamp: string;
+      clientId: string;
+      type: 'screenTime:sync';
+      payload: { snapshot: MobileScreenTimeSnapshot };
     };
 
 export type WsClientMessage =

@@ -14,7 +14,7 @@ import kotlinx.serialization.json.buildJsonObject
 import kotlinx.serialization.json.encodeToJsonElement
 import kotlinx.serialization.json.put
 
-const val APP_VERSION = "1.3.1"
+const val APP_VERSION = "1.4.0"
 const val DEFAULT_SERVER_URL = "https://focus.mark-kun.ru"
 const val DEFAULT_DAILY_GOAL_MINUTES = 120
 const val MIN_DAILY_GOAL_MINUTES = 15
@@ -282,6 +282,7 @@ data class PublicSyncState(
     val distractionEvents: List<DistractionEvent> = emptyList(),
     val customSounds: List<CustomSoundTrack> = emptyList(),
     val settings: SyncedSettings = SyncedSettings(),
+    val mobileScreenTime: MobileScreenTimeSnapshot? = null,
     val updatedAt: String = Instant.now().toString(),
 )
 
@@ -294,6 +295,7 @@ data class SyncState(
     val distractionEvents: List<DistractionEvent> = emptyList(),
     val customSounds: List<CustomSoundTrack> = emptyList(),
     val settings: SyncedSettings = SyncedSettings(),
+    val mobileScreenTime: MobileScreenTimeSnapshot? = null,
     val updatedAt: String = Instant.now().toString(),
     val appliedMutationIds: List<String> = emptyList(),
 )
@@ -305,6 +307,7 @@ fun SyncState.toPublicSyncState(): PublicSyncState = PublicSyncState(
     distractionEvents = distractionEvents,
     customSounds = customSounds,
     settings = normalizeSyncedSettings(settings, updatedAt),
+    mobileScreenTime = normalizeMobileScreenTime(mobileScreenTime),
     updatedAt = updatedAt,
 )
 
@@ -315,6 +318,7 @@ fun PublicSyncState.toSyncState(appliedMutationIds: List<String> = emptyList()):
     distractionEvents = distractionEvents,
     customSounds = customSounds,
     settings = normalizeSyncedSettings(settings, updatedAt),
+    mobileScreenTime = normalizeMobileScreenTime(mobileScreenTime),
     updatedAt = updatedAt,
     appliedMutationIds = appliedMutationIds,
 )

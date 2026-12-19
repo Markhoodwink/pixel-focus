@@ -381,4 +381,58 @@ describe('shared reducer & session helpers', () => {
     expect(state.settings.dailyFatigueMinutes).toBe(720);
     expect(state.settings.customBreakIdeas).toHaveLength(10);
   });
+
+  it('stores newer mobileScreenTime snapshots via screenTime:sync without touching sessions', () => {
+    let state = createInitialSyncState('2026-12-19T10:00:00.000Z');
+    const newerSnap = {
+      updatedAt: '2026-12-19T15:00:00.000Z',
+      dateKey: '2026-12-19',
+      todayTotalSec: 7200,
+      todayDistractingSec: 1800,
+      yesterdayTotalSec: 9000,
+      dailyTotals: [
+        { dateKey: '2026-12-18', totalSec: 9000, distractingSec: 2400 },
+        { dateKey: '2026-12-19', totalSec: 7200, distractingSec: 1800 },
+      ],
+      topApps: [
+        {
+          packageName: 'com.zhiliaoapp.musically',
+          appName: 'TikTok',
+          durationSec: 1800,
+          launchCount: 12,
+          isDistracting: true,
+        },
+      ],
+    };
+
+    const res1 = applyMutation(state, {
+      id: 'st-1',
+      timestamp: '2026-12-19T15:00:00.000Z',
+      clientId: 'android-1',
+      type: 'screenTime:sync',
+      payload: { snapshot: newerSnap },
+    });
+    expect(res1.applied).toBe(true);
+    state = res1.state;
+    expect(state.sessions).toHaveLength(0);
+    expect(state.mobileScreenTime?.todayTotalSec).toBe(7200);
+    expect(state.mobileScreenTime?.topApps[0]?.appName).toBe('TikTok');
+
+    // Older snapshot should be ignored
+    const res2 = applyMutation(state, {
+      id: 'st-2',
+      timestamp: '2026-12-19T15:01:00.000Z',
+      clientId: 'android-1',
+      type: 'screenTime:sync',
+      payload: {
+        snapshot: {
+          ...newerSnap,
+          updatedAt: '2026-12-19T14:00:00.000Z',
+          todayTotalSec: 120,
+        },
+      },
+    });
+    expect(res2.applied).toBe(true);
+    expect(res2.state.mobileScreenTime?.todayTotalSec).toBe(7200);
+  });
 });

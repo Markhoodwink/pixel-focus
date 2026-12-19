@@ -608,6 +608,48 @@ class PixelFocusRepository(private val appContext: Context) {
         scope.launch { syncClient.reconnectAndSync() }
     }
 
+    private var lastScreenTimeSyncMs: Long = 0L
+    private var lastScreenTimeSyncDateKey: String = ""
+    private var lastScreenTimeSyncTotalSec: Int = -1
+
+    fun syncMobileScreenTime(snapshot: MobileScreenTimeSnapshot, force: Boolean = false) {
+        val normalized = normalizeMobileScreenTime(snapshot) ?: return
+        val nowMs = System.currentTimeMillis()
+        if (!force &&
+            normalized.dateKey == lastScreenTimeSyncDateKey &&
+            (nowMs - lastScreenTimeSyncMs) < 5L * 60L * 1000L &&
+            kotlin.math.abs(normalized.todayTotalSec - lastScreenTimeSyncTotalSec) < 60
+        ) {
+            return
+        }
+        lastScreenTimeSyncMs = nowMs
+        lastScreenTimeSyncDateKey = normalized.dateKey
+        lastScreenTimeSyncTotalSec = normalized.todayTotalSec
+
+        val compact = normalized.copy(
+            dailyTotals = normalized.dailyTotals.takeLast(7),
+            topApps = normalized.topApps.take(5),
+        )
+        val nowIso = Instant.now().toString()
+        dispatchMutation(
+            MobileScreenTimeMutationFactory.sync(
+                id = UUID.randomUUID().toString(),
+                timestamp = nowIso,
+                clientId = _localConfig.value.clientId,
+                snapshot = compact,
+            ),
+        )
+    }
+
+    fun addBlockedPackage(packageName: String) {
+        val updated = store.updateLocalConfig { current ->
+            val nextSet = current.blockedPackages.toMutableSet()
+            nextSet.add(packageName)
+            current.copy(blockedPackages = nextSet.sorted())
+        }
+        _localConfig.value = updated
+    }
+
     fun toggleBlockedPackage(packageName: String) {
         val updated = store.updateLocalConfig { current ->
             val nextSet = current.blockedPackages.toMutableSet()

@@ -2,6 +2,7 @@ package ru.markkun.pixelfocus.ui.components
 
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -25,6 +26,49 @@ import androidx.compose.ui.unit.sp
 import ru.markkun.pixelfocus.data.AchievementBadge
 import ru.markkun.pixelfocus.ui.theme.GlassFontFamily
 import ru.markkun.pixelfocus.ui.theme.LocalGlassColors
+
+enum class AchievementStatusFilter(val id: String, val labelRu: String) {
+    ALL("all", "Все"),
+    UNLOCKED("unlocked", "Открытые"),
+    IN_PROGRESS("in_progress", "В процессе"),
+}
+
+@Composable
+fun AchievementFilterBar(
+    selected: AchievementStatusFilter,
+    onSelect: (AchievementStatusFilter) -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    val g = LocalGlassColors.current
+    val shape = RoundedCornerShape(8.dp)
+    Row(
+        modifier = modifier.fillMaxWidth(),
+        horizontalArrangement = Arrangement.spacedBy(6.dp),
+    ) {
+        for (tab in AchievementStatusFilter.entries) {
+            val active = selected == tab
+            Box(
+                modifier = Modifier
+                    .weight(1f)
+                    .clip(shape)
+                    .background(if (active) g.chipActiveBg else g.surfaceRaised, shape)
+                    .border(1.dp, if (active) g.chipActiveBorder else g.hairline, shape)
+                    .clickable { onSelect(tab) }
+                    .padding(vertical = 7.dp),
+                contentAlignment = Alignment.Center,
+            ) {
+                Text(
+                    text = tab.labelRu,
+                    color = if (active) g.chipActiveText else g.textSecondary,
+                    fontFamily = GlassFontFamily,
+                    fontWeight = FontWeight.Medium,
+                    fontSize = 12.sp,
+                    maxLines = 1,
+                )
+            }
+        }
+    }
+}
 
 @Composable
 fun AchievementsSection(

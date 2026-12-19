@@ -8,6 +8,7 @@ import {
   normalizeSessionNote,
   normalizeSyncedSettings,
 } from './defaults.js';
+import { normalizeMobileScreenTime } from './mobileScreenTime.js';
 import {
   buildRoundSessionRecord,
   getRoundRecordId,
@@ -875,6 +876,20 @@ export function applyMutation(
           appliedMutationIds: nextIds,
         },
       };
+    }
+
+    case 'screenTime:sync': {
+      const snapshot = normalizeMobileScreenTime(mutation.payload?.snapshot);
+      if (!snapshot) {
+        return withStatePatch(state, nextUpdatedAt, nextIds);
+      }
+      const existing = normalizeMobileScreenTime(state.mobileScreenTime);
+      if (!existing || snapshot.updatedAt >= existing.updatedAt) {
+        return withStatePatch(state, nextUpdatedAt, nextIds, {
+          mobileScreenTime: snapshot,
+        });
+      }
+      return withStatePatch(state, nextUpdatedAt, nextIds);
     }
 
     default:

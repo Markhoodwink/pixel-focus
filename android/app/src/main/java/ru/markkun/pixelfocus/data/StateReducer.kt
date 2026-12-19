@@ -905,6 +905,25 @@ object StateReducer {
                 ) to true
             }
 
+            "screenTime:sync" -> {
+                val snapEl = p["snapshot"]
+                val decoded = snapEl?.let {
+                    runCatching { AppJson.decodeFromJsonElement<MobileScreenTimeSnapshot>(it) }.getOrNull()
+                }
+                val snapshot = normalizeMobileScreenTime(decoded)
+                val existing = normalizeMobileScreenTime(state.mobileScreenTime)
+                val nextSnap = if (snapshot != null && (existing == null || snapshot.updatedAt >= existing.updatedAt)) {
+                    snapshot
+                } else {
+                    existing
+                }
+                state.copy(
+                    mobileScreenTime = nextSnap,
+                    updatedAt = nextUpdatedAt,
+                    appliedMutationIds = nextIds,
+                ) to true
+            }
+
             else -> state to false
         }
     }

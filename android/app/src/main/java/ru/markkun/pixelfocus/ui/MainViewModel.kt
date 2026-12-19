@@ -38,6 +38,8 @@ import ru.markkun.pixelfocus.data.StudyCycles
 import ru.markkun.pixelfocus.data.StudyInsight
 import ru.markkun.pixelfocus.data.StudyInsights
 import ru.markkun.pixelfocus.data.SyncStatusInfo
+import ru.markkun.pixelfocus.domain.ScreenTimeReport
+import ru.markkun.pixelfocus.domain.ScreenTimeTracker
 import ru.markkun.pixelfocus.service.InstalledAppInfo
 import ru.markkun.pixelfocus.service.PermissionHelper
 
@@ -62,6 +64,9 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
 
     private val _updateStatus = MutableStateFlow<AndroidUpdateStatus>(AndroidUpdateStatus.Idle)
     val updateStatus: StateFlow<AndroidUpdateStatus> = _updateStatus.asStateFlow()
+
+    private val _screenTimeReport = MutableStateFlow<ScreenTimeReport?>(null)
+    val screenTimeReport: StateFlow<ScreenTimeReport?> = _screenTimeReport.asStateFlow()
 
     val uiState: StateFlow<MainUiState> = combine(
         repository.state,
@@ -271,6 +276,27 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
 
     fun setSnoozeMinutes(minutes: Int) =
         repository.updateSettings(snoozeMinutes = minutes.coerceIn(1, 60))
+
+    fun addBlockedPackage(packageName: String) {
+        repository.addBlockedPackage(packageName)
+        refreshScreenTime(forceSync = true)
+    }
+
+    fun refreshScreenTime(forceSync: Boolean = false) {
+        viewModelScope.launch(Dispatchers.IO) {
+            val blocked = repository.localConfig.value.blockedPackages.toSet()
+            val todayFocusSec = uiState.value.stats.todaySec
+            val report = ScreenTimeTracker.collectReport(
+                context = getApplication(),
+                blockedPackages = blocked,
+                todayFocusSec = todayFocusSec,
+            )
+            _screenTimeReport.value = report
+            if (report.hasPermission) {
+                repository.syncMobileScreenTime(report.toSyncSnapshot(), force = forceSync)
+            }
+        }
+    }
 
     fun toggleBlockedPackage(packageName: String) = repository.toggleBlockedPackage(packageName)
 

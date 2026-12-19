@@ -5,6 +5,7 @@ import {
   normalizeSessionNote,
   normalizeSyncedSettings,
 } from './defaults.js';
+import { normalizeMobileScreenTime } from './mobileScreenTime.js';
 import {
   computeBreakDurationSec,
   resolveSessionPhase,
@@ -23,6 +24,7 @@ export const MAX_STORED_EVENTS = 5000;
 export const MAX_CUSTOM_SOUNDS = 50;
 
 export function toPublicSyncState(state: SyncState): PublicSyncState {
+  const mobileScreenTime = normalizeMobileScreenTime(state.mobileScreenTime);
   return {
     activeSession: state.activeSession,
     modes: state.modes,
@@ -30,6 +32,7 @@ export function toPublicSyncState(state: SyncState): PublicSyncState {
     distractionEvents: state.distractionEvents,
     customSounds: normalizeCustomSounds(state.customSounds),
     settings: normalizeSyncedSettings(state.settings, state.updatedAt),
+    ...(mobileScreenTime ? { mobileScreenTime } : {}),
     updatedAt: state.updatedAt,
   };
 }

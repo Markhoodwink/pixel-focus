@@ -28,7 +28,7 @@ function makeSession(overrides: Partial<FocusSession> & { id: string }): FocusSe
 }
 
 describe('achievements, daily goal & session journal', () => {
-  it('computes all 12 productivity achievements accurately across locked and unlocked states', () => {
+  it('computes all 30 achievements accurately across locked and unlocked states', () => {
     const emptyStats = computeFocusStats([], [], [], new Date(2026, 11, 16, 12, 0, 0));
     const locked = computeAchievements({
       sessions: [],
@@ -36,36 +36,53 @@ describe('achievements, daily goal & session journal', () => {
       stats: emptyStats,
       dailyGoalMinutes: 120,
     });
-    expect(locked).toHaveLength(12);
+    expect(locked).toHaveLength(30);
     expect(locked.every((b) => !b.unlocked)).toBe(true);
+    expect(locked.every((b) => !b.description.includes('Завершите') && !b.description.includes('Удерживайте'))).toBe(true);
     expect(locked.some((b) => b.id === 'five_sessions' && b.title === 'В ритме')).toBe(true);
+    expect(locked.some((b) => b.id === 'early_bird' && b.description === 'Начни сессию фокуса между 05:00 и 08:59')).toBe(true);
 
-    const localIso = (day: number, hour: number) =>
-      new Date(2026, 11, day, hour, 15, 0).toISOString();
+    const localIso = (day: number, hour: number, minute = 15) =>
+      new Date(2026, 11, day, hour, minute, 0).toISOString();
 
     const sessions: FocusSession[] = [];
+    // 7 consecutive days (10..16), day 12 is Saturday, day 13 is Sunday
     for (let d = 10; d <= 16; d += 1) {
       sessions.push(
         makeSession({
           id: `s-day-${d}`,
-          elapsedSec: d === 16 ? 5400 : 3600,
+          modeId: d % 3 === 0 ? 'm3' : d % 2 === 0 ? 'm2' : 'm1',
+          protocol: d % 3 === 0 ? 'deep_50_10' : d % 2 === 0 ? 'ultradian_90_20' : 'pomodoro_25_5',
+          elapsedSec: d === 16 ? 7200 : 3600,
           startedAt: localIso(d, d === 16 ? 23 : d === 15 ? 6 : 12),
-          endedAt: localIso(d, d === 16 ? 23 : d === 15 ? 6 : 12),
-          note: d === 16 ? 'Решил 8 задач по физике' : undefined,
+          endedAt: localIso(d, d === 16 ? 23 : d === 15 ? 7 : 13),
+          note: `Заметка дня ${d}`,
         }),
       );
     }
-    // Add extra session to cross 600 min (10+ hours)
+    // 4 more early-morning sessions to hit lark_5 (total 5) and noted >= 10 and clean streak >= 10
+    for (let i = 0; i < 4; i += 1) {
+      sessions.push(
+        makeSession({
+          id: `s-lark-${i}`,
+          elapsedSec: 3600,
+          startedAt: localIso(16, 7, i),
+          endedAt: localIso(16, 8, i),
+          note: `Утренняя заметка ${i}`,
+        }),
+      );
+    }
+    // Extra session to cross 600 min & double daily goal (240 min)
     sessions.push(
       makeSession({
         id: 's-extra-1',
-        elapsedSec: 10800,
+        elapsedSec: 14400,
         startedAt: localIso(16, 14),
-        endedAt: localIso(16, 14),
+        endedAt: localIso(16, 18),
       }),
     );
 
-    const events: DistractionEvent[] = Array.from({ length: 50 }, (_, idx) => ({
+    const events: DistractionEvent[] = Array.from({ length: 150 }, (_, idx) => ({
       id: `ev-${idx}`,
       sessionId: 's-day-16',
       ruleId: 'rule-telegram',
@@ -85,8 +102,74 @@ describe('achievements, daily goal & session journal', () => {
       dailyGoalMinutes: 120,
     });
 
-    expect(unlocked).toHaveLength(12);
-    expect(unlocked.every((b) => b.unlocked)).toBe(true);
+    expect(unlocked).toHaveLength(30);
+    const byId = new Map(unlocked.map((b) => [b.id, b]));
+    expect(byId.get('first_spark')?.unlocked).toBe(true);
+    expect(byId.get('clean_hour')?.unlocked).toBe(true);
+    expect(byId.get('marathon')?.unlocked).toBe(true);
+    expect(byId.get('ultramarathon')?.unlocked).toBe(true);
+    expect(byId.get('iron_will')?.unlocked).toBe(true);
+    expect(byId.get('shield_master')?.unlocked).toBe(true);
+    expect(byId.get('fortress')?.unlocked).toBe(true);
+    expect(byId.get('streak_3')?.unlocked).toBe(true);
+    expect(byId.get('streak_7')?.unlocked).toBe(true);
+    expect(byId.get('five_sessions')?.unlocked).toBe(true);
+    expect(byId.get('daily_goal_hit')?.unlocked).toBe(true);
+    expect(byId.get('double_goal')?.unlocked).toBe(true);
+    expect(byId.get('night_owl')?.unlocked).toBe(true);
+    expect(byId.get('early_bird')?.unlocked).toBe(true);
+    expect(byId.get('lark_5')?.unlocked).toBe(true);
+    expect(byId.get('ten_hours')?.unlocked).toBe(true);
+    expect(byId.get('five_hours')?.unlocked).toBe(true);
+    expect(byId.get('clean_streak_10')?.unlocked).toBe(true);
+    expect(byId.get('hat_trick')?.unlocked).toBe(true);
+    expect(byId.get('chronicler')?.unlocked).toBe(true);
+    expect(byId.get('weekend_warrior')?.unlocked).toBe(true);
+    expect(byId.get('rhythm_explorer')?.unlocked).toBe(true);
+    expect(byId.get('versatile')?.unlocked).toBe(true);
+    // Long-term milestones remain in progress
+    expect(byId.get('grandmaster')?.unlocked).toBe(false);
+    expect(byId.get('fifty_hours')?.unlocked).toBe(false);
+    expect(byId.get('hundred_hours')?.unlocked).toBe(false);
+    expect(byId.get('streak_14')?.unlocked).toBe(false);
+    expect(byId.get('streak_30')?.unlocked).toBe(false);
+    expect(byId.get('sessions_25')?.unlocked).toBe(false);
+    expect(byId.get('sessions_100')?.unlocked).toBe(false);
+  });
+
+  it('evaluates early_bird strictly by startedAt local hour (05:00-08:59)', () => {
+    const localIso = (day: number, hour: number, minute: number) =>
+      new Date(2026, 11, day, hour, minute, 0).toISOString();
+
+    // Started at 04:30, ended at 05:30 -> MUST NOT unlock early_bird, SHOULD unlock night_owl
+    const beforeFive = [
+      makeSession({
+        id: 'before-5',
+        elapsedSec: 3600,
+        startedAt: localIso(16, 4, 30),
+        endedAt: localIso(16, 5, 30),
+      }),
+    ];
+    const s1 = computeFocusStats(beforeFive, [], [], new Date(2026, 11, 16, 12, 0, 0));
+    const a1 = computeAchievements({ sessions: beforeFive, distractionEvents: [], stats: s1 });
+    expect(a1.find((b) => b.id === 'early_bird')?.unlocked).toBe(false);
+    expect(a1.find((b) => b.id === 'lark_5')?.progressCurrent).toBe(0);
+    expect(a1.find((b) => b.id === 'night_owl')?.unlocked).toBe(true);
+
+    // Started at 08:45, ended at 09:30 -> MUST unlock early_bird
+    const startedMorning = [
+      makeSession({
+        id: 'start-845',
+        elapsedSec: 2700,
+        startedAt: localIso(16, 8, 45),
+        endedAt: localIso(16, 9, 30),
+      }),
+    ];
+    const s2 = computeFocusStats(startedMorning, [], [], new Date(2026, 11, 16, 12, 0, 0));
+    const a2 = computeAchievements({ sessions: startedMorning, distractionEvents: [], stats: s2 });
+    expect(a2.find((b) => b.id === 'early_bird')?.unlocked).toBe(true);
+    expect(a2.find((b) => b.id === 'lark_5')?.progressCurrent).toBe(1);
+    expect(a2.find((b) => b.id === 'night_owl')?.unlocked).toBe(false);
   });
 
   it('computes daily goal progress and recent session journal items', () => {

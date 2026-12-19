@@ -8,6 +8,7 @@ import {
   createInitialSyncState,
   LocalDesktopConfig,
   normalizeCustomSounds,
+  normalizeMobileScreenTime,
   normalizeSyncedSettings,
   PublicSyncState,
   SyncMutation,
@@ -47,6 +48,7 @@ const VALID_MUTATION_TYPES = new Set<string>([
   'sound:add',
   'sound:rename',
   'sound:delete',
+  'screenTime:sync',
 ]);
 
 export class LocalDesktopStore {
@@ -76,6 +78,7 @@ export class LocalDesktopStore {
       const raw = fs.readFileSync(this.filePath, 'utf8');
       const parsed = JSON.parse(raw) as Partial<PersistedDesktopFile>;
       const parsedState = parsed.state;
+      const parsedScreenTime = parsedState ? normalizeMobileScreenTime(parsedState.mobileScreenTime) : null;
       return {
         clientId:
           typeof parsed.clientId === 'string' && parsed.clientId
@@ -94,6 +97,7 @@ export class LocalDesktopStore {
                 parsedState.settings,
                 fallbackState.settings.updatedAt,
               ),
+              ...(parsedScreenTime ? { mobileScreenTime: parsedScreenTime } : {}),
               updatedAt:
                 typeof parsedState.updatedAt === 'string'
                   ? parsedState.updatedAt
@@ -183,6 +187,7 @@ export class LocalDesktopStore {
         )
       : this.data.state.settings;
 
+    const remoteScreenTime = normalizeMobileScreenTime(remoteState.mobileScreenTime);
     const baseSyncState: SyncState = {
       activeSession: remoteState.activeSession ?? null,
       modes: Array.isArray(remoteState.modes) ? remoteState.modes : [],
@@ -192,6 +197,7 @@ export class LocalDesktopStore {
         : [],
       customSounds: normalizeCustomSounds(remoteState.customSounds),
       settings: remoteSettings,
+      ...(remoteScreenTime ? { mobileScreenTime: remoteScreenTime } : {}),
       updatedAt:
         typeof remoteState.updatedAt === 'string'
           ? remoteState.updatedAt

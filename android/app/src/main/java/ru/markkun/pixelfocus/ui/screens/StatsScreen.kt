@@ -25,10 +25,15 @@ import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.platform.LocalLifecycleOwner
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.LifecycleEventObserver
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -44,34 +49,92 @@ import java.time.LocalDate
 import ru.markkun.pixelfocus.data.ExportPeriod
 import ru.markkun.pixelfocus.data.Formatters
 import ru.markkun.pixelfocus.data.StatsExporter
+import ru.markkun.pixelfocus.domain.ScreenTimeReport
 import ru.markkun.pixelfocus.ui.MainUiState
+import ru.markkun.pixelfocus.ui.components.AchievementFilterBar
 import ru.markkun.pixelfocus.ui.components.AchievementPairRow
+import ru.markkun.pixelfocus.ui.components.AchievementStatusFilter
 import ru.markkun.pixelfocus.ui.components.FocusIcon
 import ru.markkun.pixelfocus.ui.components.GlassButton
 import ru.markkun.pixelfocus.ui.components.GlassButtonVariant
 import ru.markkun.pixelfocus.ui.components.GlassCard
 import ru.markkun.pixelfocus.ui.components.InsightRowCard
+import ru.markkun.pixelfocus.ui.components.ScreenTimeCard
+import ru.markkun.pixelfocus.ui.components.SessionExplorerCard
 import ru.markkun.pixelfocus.ui.components.SessionJournalRow
 import ru.markkun.pixelfocus.ui.theme.GlassFontFamily
 import ru.markkun.pixelfocus.ui.theme.LocalGlassColors
 
 @Composable
-fun StatsScreen(uiState: MainUiState) {
+fun StatsScreen(
+    uiState: MainUiState,
+    screenTimeReport: ScreenTimeReport? = null,
+    onRefreshScreenTime: (Boolean) -> Unit = {},
+    onAddPackageToShield: (String) -> Unit = {},
+) {
     val g = LocalGlassColors.current
     val context = LocalContext.current
+    val lifecycleOwner = LocalLifecycleOwner.current
     val stats = uiState.stats
     val dailyGoal = uiState.dailyGoal
     val settings = uiState.syncState.settings
+    val blockedPackages = remember(uiState.localConfig.blockedPackages) {
+        uiState.localConfig.blockedPackages.toSet()
+    }
+
+    LaunchedEffect(Unit) {
+        onRefreshScreenTime(false)
+    }
+    DisposableEffect(lifecycleOwner) {
+        val observer = LifecycleEventObserver { _, event ->
+            if (event == Lifecycle.Event.ON_RESUME) {
+                onRefreshScreenTime(false)
+            }
+        }
+        lifecycleOwner.lifecycle.addObserver(observer)
+        onDispose { lifecycleOwner.lifecycle.removeObserver(observer) }
+    }
 
     var exportPeriod by remember { mutableStateOf(ExportPeriod.DAYS_30) }
-    val achievementPairs = remember(uiState.achievements) { uiState.achievements.chunked(2) }
+    var achievementFilter by remember { mutableStateOf(AchievementStatusFilter.ALL) }
     val unlockedCount = remember(uiState.achievements) { uiState.achievements.count { it.unlocked } }
+    val filteredAchievements = remember(uiState.achievements, achievementFilter) {
+        val base = when (achievementFilter) {
+            AchievementStatusFilter.ALL -> uiState.achievements
+            AchievementStatusFilter.UNLOCKED -> uiState.achievements.filter { it.unlocked }
+            AchievementStatusFilter.IN_PROGRESS -> uiState.achievements.filter { !it.unlocked }
+        }
+        base.sortedWith(
+            compareByDescending<ru.markkun.pixelfocus.data.AchievementBadge> { it.unlocked }
+                .thenByDescending {
+                    it.progressCurrent.toFloat() / maxOf(1, it.progressTarget).toFloat()
+                },
+        )
+    }
+    val achievementPairs = remember(filteredAchievements) { filteredAchievements.chunked(2) }
 
     LazyColumn(
         modifier = Modifier.fillMaxSize(),
         contentPadding = PaddingValues(horizontal = 16.dp, vertical = 12.dp),
         verticalArrangement = Arrangement.spacedBy(12.dp),
     ) {
+        item(key = "screen_time", contentType = "screen_time") {
+            ScreenTimeCard(
+                report = screenTimeReport,
+                todayFocusSec = stats.todaySec,
+                blockedPackages = blockedPackages,
+                onRefresh = { onRefreshScreenTime(true) },
+                onAddToShield = onAddPackageToShield,
+            )
+        }
+
+        item(key = "session_explorer", contentType = "session_explorer") {
+            SessionExplorerCard(
+                sessions = uiState.syncState.sessions,
+                modes = uiState.syncState.modes,
+            )
+        }
+
         item(key = "ai_export", contentType = "ai_export") {
             AiExportSection(
                 period = exportPeriod,
@@ -539,7 +602,7 @@ fun StatsScreen(uiState: MainUiState) {
                     fontSize = 16.sp,
                 )
                 Text(
-                    text = "$unlockedCount / ${uiState.achievements.size}",
+                    text = "$unlockedCount из ${uiState.achievements.size}",
                     color = g.textMuted,
                     fontFamily = GlassFontFamily,
                     fontWeight = FontWeight.Medium,
@@ -548,12 +611,36 @@ fun StatsScreen(uiState: MainUiState) {
             }
         }
 
-        itemsIndexed(
-            items = achievementPairs,
-            key = { idx, pair -> "ach_${pair.firstOrNull()?.id ?: idx}" },
-            contentType = { _, _ -> "achievement_pair" },
-        ) { _, pair ->
-            AchievementPairRow(pair = pair)
+        item(key = "achievements_filter", contentType = "achievements_filter") {
+            AchievementFilterBar(
+                selected = achievementFilter,
+                onSelect = { achievementFilter = it },
+            )
+        }
+
+        if (achievementPairs.isEmpty()) {
+            item(key = "achievements_empty", contentType = "empty") {
+                GlassCard {
+                    Text(
+                        text = if (achievementFilter == AchievementStatusFilter.UNLOCKED) {
+                            "Открытых достижений пока нет — начни первую сессию."
+                        } else {
+                            "Все достижения уже открыты."
+                        },
+                        color = g.textMuted,
+                        fontFamily = GlassFontFamily,
+                        fontSize = 13.sp,
+                    )
+                }
+            }
+        } else {
+            itemsIndexed(
+                items = achievementPairs,
+                key = { idx, pair -> "ach_${achievementFilter.id}_${pair.firstOrNull()?.id ?: idx}" },
+                contentType = { _, _ -> "achievement_pair" },
+            ) { _, pair ->
+                AchievementPairRow(pair = pair)
+            }
         }
 
         item(key = "journal_header", contentType = "section_header") {

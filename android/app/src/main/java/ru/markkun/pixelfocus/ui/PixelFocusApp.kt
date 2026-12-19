@@ -73,6 +73,7 @@ fun PixelFocusApp(viewModel: MainViewModel = viewModel()) {
     val uiState by viewModel.uiState.collectAsStateWithLifecycle()
     val installedApps by viewModel.installedApps.collectAsStateWithLifecycle()
     val updateStatus by viewModel.updateStatus.collectAsStateWithLifecycle()
+    val screenTimeReport by viewModel.screenTimeReport.collectAsStateWithLifecycle()
     val settings = uiState.syncState.settings
     val navController = rememberNavController()
     val backStackEntry by navController.currentBackStackEntryAsState()
@@ -288,7 +289,12 @@ fun PixelFocusApp(viewModel: MainViewModel = viewModel()) {
                         )
                     }
                     composable("stats") {
-                        StatsScreen(uiState = uiState)
+                        StatsScreen(
+                            uiState = uiState,
+                            screenTimeReport = screenTimeReport,
+                            onRefreshScreenTime = viewModel::refreshScreenTime,
+                            onAddPackageToShield = viewModel::addBlockedPackage,
+                        )
                     }
                     composable("modes") {
                         ModesScreen(

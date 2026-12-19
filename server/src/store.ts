@@ -4,6 +4,7 @@ import {
   applyMutations,
   createInitialSyncState,
   normalizeCustomSounds,
+  normalizeMobileScreenTime,
   normalizeSyncedSettings,
   SyncMutation,
   SyncState,
@@ -29,6 +30,7 @@ export class JsonFileStore {
       const parsed = JSON.parse(raw) as Partial<SyncState>;
       const fallback = createInitialSyncState();
 
+      const mobileScreenTime = normalizeMobileScreenTime(parsed.mobileScreenTime);
       return {
         activeSession: parsed.activeSession ?? null,
         modes: Array.isArray(parsed.modes) ? parsed.modes : [],
@@ -38,6 +40,7 @@ export class JsonFileStore {
           : [],
         customSounds: normalizeCustomSounds(parsed.customSounds),
         settings: normalizeSyncedSettings(parsed.settings, fallback.settings.updatedAt),
+        ...(mobileScreenTime ? { mobileScreenTime } : {}),
         updatedAt: typeof parsed.updatedAt === 'string' ? parsed.updatedAt : fallback.updatedAt,
         appliedMutationIds: Array.isArray(parsed.appliedMutationIds)
           ? parsed.appliedMutationIds

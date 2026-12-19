@@ -7,3 +7,5 @@ export * from './achievements.js';
 export * from './exportReport.js';
 export * from './studyCycles.js';
 export * from './insights.js';
+export * from './sessionExplorer.js';
+export * from './mobileScreenTime.js';
