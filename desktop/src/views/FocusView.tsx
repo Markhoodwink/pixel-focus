@@ -303,7 +303,7 @@ export const FocusView: React.FC<FocusViewProps> = ({
       <div className="grid grid-cols-1 items-start gap-4 min-[880px]:grid-cols-12">
         <PixelCard
           active={isShieldRunning}
-          className="relative flex flex-col overflow-hidden min-[880px]:col-span-7"
+          className="relative flex flex-col min-[880px]:col-span-7"
         >
           <WinterCardSnowRim enabled={winterDecorActive} />
           <div className="glass-card-header flex flex-wrap items-center justify-between gap-2 px-5 py-3">
@@ -728,6 +728,7 @@ export const FocusView: React.FC<FocusViewProps> = ({
             modes={modes}
             selectedModeId={selectedMode?.id ?? ''}
             disabled={Boolean(activeSession)}
+            winterDecorActive={winterDecorActive}
             onSelectMode={handleChooseMode}
             onOpenCreateMode={() => setModalOpen(true)}
           />

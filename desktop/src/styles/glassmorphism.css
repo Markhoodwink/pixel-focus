@@ -86,19 +86,27 @@ body.pf-overlay-mode {
   --pf-glass-chip-active-text: #fda4af;
   --pf-glass-overlay-bg: rgba(9, 11, 15, 0.74);
   --pf-mono-font: 'Cascadia Mono', 'JetBrains Mono', 'Consolas', ui-monospace, monospace;
-  --pf-snow-fill: #e2e8f0;
-  --pf-snow-highlight: #f1f5f9;
-  --pf-snow-edge: rgba(148, 163, 184, 0.45);
-  --pf-snow-flake: #e2e8f0;
-  --pf-garland-line: #2d6a4f;
+  --pf-snow-top: #ffffff;
+  --pf-snow-mid: #dce9f7;
+  --pf-snow-shade: #8da2bc;
+  --pf-snow-outline: rgba(255, 255, 255, 0.24);
+  --pf-snow-shadow: rgba(0, 0, 0, 0.42);
+  --pf-frost-color: #dce9f7;
+  --pf-snow-flake: #f1f5f9;
+  --pf-snow-bank-base: #8da2bc;
+  --pf-frost-line: rgba(220, 233, 247, 0.36);
 }
 
 [data-scheme='light'] {
-  --pf-snow-fill: #ffffff;
-  --pf-snow-highlight: #f8fafc;
-  --pf-snow-edge: #cbd5e1;
-  --pf-snow-flake: #94a3b8;
-  --pf-garland-line: #40916c;
+  --pf-snow-top: #ffffff;
+  --pf-snow-mid: #e6eff8;
+  --pf-snow-shade: #9fb4cc;
+  --pf-snow-outline: rgba(148, 163, 184, 0.48);
+  --pf-snow-shadow: rgba(15, 23, 42, 0.14);
+  --pf-frost-color: #94a3b8;
+  --pf-snow-flake: #64748b;
+  --pf-snow-bank-base: #94a3b8;
+  --pf-frost-line: rgba(148, 163, 184, 0.38);
 }
 
 body {

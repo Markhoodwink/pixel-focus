@@ -355,7 +355,7 @@ export const PopoverView: React.FC<PopoverViewProps> = ({ controller }) => {
             </PixelButton>
           </PixelCard>
         ) : (
-          <PixelCard active={isShieldRunning} className="relative space-y-2 overflow-hidden p-3">
+          <PixelCard active={isShieldRunning} className="relative space-y-2 p-3">
             <WinterCardSnowRim enabled={winterActive} compact />
             {activeSession ? (
               <div className="flex items-center justify-between gap-2">

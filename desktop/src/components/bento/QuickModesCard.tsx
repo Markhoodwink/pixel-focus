@@ -6,11 +6,13 @@ import {
 } from '@pixel-focus/shared';
 import { FocusIcon } from '../Icons';
 import { PixelButton, PixelCard } from '../PixelUI';
+import { WinterCardSnowRim } from '../winter/WinterAtmosphere';
 
 interface QuickModesCardProps {
   modes: FocusMode[];
   selectedModeId: string;
   disabled: boolean;
+  winterDecorActive?: boolean;
   onSelectMode: (modeId: string) => void;
   onOpenCreateMode: () => void;
 }
@@ -19,11 +21,13 @@ export const QuickModesCard: React.FC<QuickModesCardProps> = ({
   modes,
   selectedModeId,
   disabled,
+  winterDecorActive = false,
   onSelectMode,
   onOpenCreateMode,
 }) => {
   return (
-    <PixelCard alt className="flex flex-col gap-3 p-4">
+    <PixelCard alt className="relative flex flex-col gap-3 p-4">
+      <WinterCardSnowRim enabled={winterDecorActive} />
       <div className="flex items-center justify-between gap-2">
         <h3 className="text-[14px] font-medium leading-snug">Ваши режимы</h3>
         <PixelButton size="xs" variant="neutral" onClick={onOpenCreateMode}>

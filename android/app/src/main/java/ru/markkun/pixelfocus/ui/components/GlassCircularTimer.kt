@@ -17,6 +17,7 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.drawWithCache
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.StrokeCap
@@ -132,25 +133,84 @@ fun GlassCircularTimer(
                         val tipBorderStroke = Stroke(width = 2.2.dp.toPx())
 
                         val isWinter = g.themeId == "new-year"
+                        val w = size.width
+                        val h = size.height
                         val snowPath = if (isWinter) {
-                            val w = size.width
-                            val h = size.height
                             Path().apply {
-                                moveTo(w * 0.283f, h * 0.071f)
-                                cubicTo(w * 0.338f, h * 0.037f, w * 0.408f, h * 0.012f, w * 0.500f, h * 0.012f)
-                                cubicTo(w * 0.592f, h * 0.012f, w * 0.662f, h * 0.037f, w * 0.717f, h * 0.071f)
-                                cubicTo(w * 0.704f, h * 0.083f, w * 0.671f, h * 0.083f, w * 0.642f, h * 0.071f)
-                                cubicTo(w * 0.612f, h * 0.058f, w * 0.588f, h * 0.050f, w * 0.558f, h * 0.058f)
-                                cubicTo(w * 0.529f, h * 0.067f, w * 0.504f, h * 0.062f, w * 0.475f, h * 0.054f)
-                                cubicTo(w * 0.446f, h * 0.046f, w * 0.417f, h * 0.054f, w * 0.388f, h * 0.067f)
-                                cubicTo(w * 0.358f, h * 0.079f, w * 0.321f, h * 0.079f, w * 0.283f, h * 0.071f)
+                                moveTo(w * 0.125f, h * 0.200f)
+                                cubicTo(w * 0.179f, h * 0.112f, w * 0.267f, h * 0.054f, w * 0.367f, h * 0.025f)
+                                cubicTo(w * 0.412f, h * 0.010f, w * 0.450f, h * 0.000f, w * 0.500f, h * 0.000f)
+                                cubicTo(w * 0.550f, h * 0.000f, w * 0.592f, h * 0.012f, w * 0.633f, h * 0.025f)
+                                cubicTo(w * 0.733f, h * 0.054f, w * 0.821f, h * 0.112f, w * 0.875f, h * 0.200f)
+                                cubicTo(w * 0.862f, h * 0.217f, w * 0.829f, h * 0.208f, w * 0.800f, h * 0.179f)
+                                cubicTo(w * 0.767f, h * 0.146f, w * 0.725f, h * 0.117f, w * 0.675f, h * 0.096f)
+                                cubicTo(w * 0.642f, h * 0.083f, w * 0.612f, h * 0.088f, w * 0.583f, h * 0.079f)
+                                cubicTo(w * 0.554f, h * 0.071f, w * 0.529f, h * 0.058f, w * 0.500f, h * 0.062f)
+                                cubicTo(w * 0.471f, h * 0.067f, w * 0.442f, h * 0.079f, w * 0.408f, h * 0.075f)
+                                cubicTo(w * 0.375f, h * 0.071f, w * 0.346f, h * 0.083f, w * 0.308f, h * 0.100f)
+                                cubicTo(w * 0.262f, h * 0.121f, w * 0.229f, h * 0.150f, w * 0.200f, h * 0.179f)
+                                cubicTo(w * 0.171f, h * 0.208f, w * 0.138f, h * 0.217f, w * 0.125f, h * 0.200f)
                                 close()
                             }
                         } else {
                             null
                         }
-                        val snowFill = if (g.isDark) Color(0xFFE2E8F0) else Color(0xFFFFFFFF)
-                        val snowEdge = if (g.isDark) Color(0x7394A3B8) else Color(0xFFCBD5E1)
+                        val snowShadowPath = if (isWinter) {
+                            Path().apply {
+                                moveTo(w * 0.133f, h * 0.214f)
+                                cubicTo(w * 0.192f, h * 0.130f, w * 0.283f, h * 0.072f, w * 0.392f, h * 0.046f)
+                                cubicTo(w * 0.446f, h * 0.034f, w * 0.554f, h * 0.034f, w * 0.608f, h * 0.046f)
+                                cubicTo(w * 0.717f, h * 0.072f, w * 0.808f, h * 0.130f, w * 0.867f, h * 0.214f)
+                                cubicTo(w * 0.846f, h * 0.230f, w * 0.812f, h * 0.218f, w * 0.779f, h * 0.184f)
+                                cubicTo(w * 0.725f, h * 0.130f, w * 0.658f, h * 0.096f, w * 0.588f, h * 0.080f)
+                                cubicTo(w * 0.529f, h * 0.068f, w * 0.471f, h * 0.068f, w * 0.412f, h * 0.080f)
+                                cubicTo(w * 0.342f, h * 0.096f, w * 0.275f, h * 0.130f, w * 0.221f, h * 0.184f)
+                                cubicTo(w * 0.188f, h * 0.218f, w * 0.154f, h * 0.230f, w * 0.133f, h * 0.214f)
+                                close()
+                            }
+                        } else {
+                            null
+                        }
+                        val frostWispTopRight = if (isWinter) {
+                            Path().apply {
+                                moveTo(w * 0.762f, h * 0.242f)
+                                cubicTo(w * 0.808f, h * 0.288f, w * 0.842f, h * 0.346f, w * 0.854f, h * 0.408f)
+                                cubicTo(w * 0.838f, h * 0.388f, w * 0.825f, h * 0.358f, w * 0.804f, h * 0.329f)
+                                cubicTo(w * 0.812f, h * 0.354f, w * 0.817f, h * 0.375f, w * 0.817f, h * 0.396f)
+                                cubicTo(w * 0.800f, h * 0.358f, w * 0.779f, h * 0.321f, w * 0.750f, h * 0.283f)
+                                cubicTo(w * 0.762f, h * 0.304f, w * 0.767f, h * 0.321f, w * 0.767f, h * 0.338f)
+                                cubicTo(w * 0.746f, h * 0.308f, w * 0.729f, h * 0.283f, w * 0.708f, h * 0.262f)
+                                close()
+                            }
+                        } else {
+                            null
+                        }
+                        val frostWispBottomLeft = if (isWinter) {
+                            Path().apply {
+                                moveTo(w * 0.229f, h * 0.758f)
+                                cubicTo(w * 0.183f, h * 0.712f, w * 0.150f, h * 0.654f, w * 0.138f, h * 0.592f)
+                                cubicTo(w * 0.154f, h * 0.617f, w * 0.171f, h * 0.646f, w * 0.188f, h * 0.675f)
+                                cubicTo(w * 0.179f, h * 0.650f, w * 0.175f, h * 0.629f, w * 0.175f, h * 0.608f)
+                                cubicTo(w * 0.192f, h * 0.646f, w * 0.212f, h * 0.683f, w * 0.242f, h * 0.721f)
+                                cubicTo(w * 0.229f, h * 0.700f, w * 0.225f, h * 0.683f, w * 0.225f, h * 0.667f)
+                                cubicTo(w * 0.246f, h * 0.696f, w * 0.262f, h * 0.717f, w * 0.283f, h * 0.738f)
+                                close()
+                            }
+                        } else {
+                            null
+                        }
+                        val snowBrush = Brush.verticalGradient(
+                            colors = listOf(
+                                Color(0xFFFFFFFF),
+                                if (g.isDark) Color(0xFFDCE9F7) else Color(0xFFE6EFF8),
+                                if (g.isDark) Color(0xFF8DA2BC) else Color(0xFF9FB4CC),
+                            ),
+                            startY = 0f,
+                            endY = h * 0.22f,
+                        )
+                        val snowEdge = if (g.isDark) Color(0x3DFFFFFF) else Color(0x7A94A3B8)
+                        val snowShadowColor = if (g.isDark) Color(0x52000000) else Color(0x220F172A)
+                        val frostColor = if (g.isDark) Color(0x4ADCE9F7) else Color(0x3D94A3B8)
                         val snowStroke = Stroke(width = 1.dp.toPx(), join = StrokeJoin.Round)
 
                         onDrawBehind {
@@ -221,8 +281,17 @@ fun GlassCircularTimer(
                                 )
                             }
 
+                            if (frostWispTopRight != null) {
+                                drawPath(path = frostWispTopRight, color = frostColor)
+                            }
+                            if (frostWispBottomLeft != null) {
+                                drawPath(path = frostWispBottomLeft, color = frostColor)
+                            }
+                            if (snowShadowPath != null) {
+                                drawPath(path = snowShadowPath, color = snowShadowColor)
+                            }
                             if (snowPath != null) {
-                                drawPath(path = snowPath, color = snowFill)
+                                drawPath(path = snowPath, brush = snowBrush)
                                 drawPath(path = snowPath, color = snowEdge, style = snowStroke)
                             }
                         }
