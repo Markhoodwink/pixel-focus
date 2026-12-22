@@ -273,6 +273,7 @@ object StatsCalculator {
         var snoozedCount = 0
         var brokenCount = 0
         for (evt in distractionEvents) {
+            if (!isRealDistractionEvent(evt)) continue
             when (evt.action) {
                 "resisted" -> resistedCount += 1
                 "snoozed" -> snoozedCount += 1

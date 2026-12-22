@@ -45,21 +45,22 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.core.content.FileProvider
 import java.io.File
+import java.time.Instant
 import java.time.LocalDate
-import ru.markkun.pixelfocus.data.ExportPeriod
+import java.time.ZoneId
+import ru.markkun.pixelfocus.data.AuditExport
+import ru.markkun.pixelfocus.data.AuditExportPeriod
 import ru.markkun.pixelfocus.data.Formatters
 import ru.markkun.pixelfocus.data.SessionReviewInput
-import ru.markkun.pixelfocus.data.StatsExporter
 import ru.markkun.pixelfocus.domain.ScreenTimeReport
 import ru.markkun.pixelfocus.ui.MainUiState
 import ru.markkun.pixelfocus.ui.components.AchievementFilterBar
 import ru.markkun.pixelfocus.ui.components.AchievementPairRow
 import ru.markkun.pixelfocus.ui.components.AchievementStatusFilter
+import ru.markkun.pixelfocus.ui.components.AuditExportCard
 import ru.markkun.pixelfocus.ui.components.FocusIcon
-import ru.markkun.pixelfocus.ui.components.GlassButton
-import ru.markkun.pixelfocus.ui.components.GlassButtonVariant
 import ru.markkun.pixelfocus.ui.components.GlassCard
-import ru.markkun.pixelfocus.ui.components.InsightRowCard
+import ru.markkun.pixelfocus.ui.components.HonestMetricsSection
 import ru.markkun.pixelfocus.ui.components.ScreenTimeCard
 import ru.markkun.pixelfocus.ui.components.SessionExplorerCard
 import ru.markkun.pixelfocus.ui.components.SessionJournalRow
@@ -74,6 +75,7 @@ fun StatsScreen(
     onRefreshScreenTime: (Boolean) -> Unit = {},
     onAddPackageToShield: (String) -> Unit = {},
     onUpdateSessionReview: (String, SessionReviewInput) -> Unit = { _, _ -> },
+    onMarkExportTimestamp: (String) -> Unit = {},
 ) {
     val g = LocalGlassColors.current
     val context = LocalContext.current
@@ -98,9 +100,25 @@ fun StatsScreen(
         onDispose { lifecycleOwner.lifecycle.removeObserver(observer) }
     }
 
-    var exportPeriod by remember { mutableStateOf(ExportPeriod.DAYS_30) }
+    var exportPeriod by remember { mutableStateOf(AuditExportPeriod.DAYS_7) }
     var achievementFilter by remember { mutableStateOf(AchievementStatusFilter.ALL) }
     var editingSessionId by remember { mutableStateOf<String?>(null) }
+    val notebookExport = remember(
+        uiState.syncState.sessions,
+        uiState.syncState.resolveQueue,
+        uiState.syncState.lastNotebookExportAt,
+    ) {
+        AuditExport.buildNotebookExport(
+            sessions = uiState.syncState.sessions,
+            resolveQueue = uiState.syncState.resolveQueue,
+            lastNotebookExportAt = uiState.syncState.lastNotebookExportAt,
+        )
+    }
+    val lastAuditDateHint = remember(uiState.syncState.lastAuditExportAt) {
+        uiState.syncState.lastAuditExportAt?.let { iso ->
+            runCatching { Instant.parse(iso).atZone(ZoneId.systemDefault()).toLocalDate().toString() }.getOrNull()
+        }
+    }
     val unlockedCount = remember(uiState.achievements) { uiState.achievements.count { it.unlocked } }
     val filteredAchievements = remember(uiState.achievements, achievementFilter) {
         val base = when (achievementFilter) {
@@ -140,105 +158,58 @@ fun StatsScreen(
         }
 
         item(key = "ai_export", contentType = "ai_export") {
-            AiExportSection(
+            AuditExportCard(
                 period = exportPeriod,
+                lastAuditDateHint = lastAuditDateHint,
+                notebookNewCount = notebookExport.count,
                 onSelectPeriod = { exportPeriod = it },
-                onCopyAiPrompt = {
-                    val md = StatsExporter.buildAiMarkdownReport(
+                onCopyAudit = {
+                    val md = AuditExport.buildAuditMarkdownExport(
                         sessions = uiState.syncState.sessions,
                         distractionEvents = uiState.syncState.distractionEvents,
                         modes = uiState.syncState.modes,
-                        dailyGoalMinutes = settings.dailyGoalMinutes,
+                        resolveQueue = uiState.syncState.resolveQueue,
+                        settings = settings,
                         period = exportPeriod,
-                        dailyFatigueMinutes = settings.dailyFatigueMinutes,
+                        lastAuditExportAt = uiState.syncState.lastAuditExportAt,
                     )
                     val clipboard = context.getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager
-                    clipboard.setPrimaryClip(ClipData.newPlainText("PixelFocus отчёт для ИИ", md))
-                    Toast.makeText(context, "Отчёт для ИИ скопирован", Toast.LENGTH_SHORT).show()
+                    clipboard.setPrimaryClip(ClipData.newPlainText("PixelFocus ИИ-аудит", md))
+                    onMarkExportTimestamp("audit")
+                    Toast.makeText(context, "Отчёт для ИИ-аудита скопирован", Toast.LENGTH_SHORT).show()
                 },
-                onShareFormat = { format ->
+                onShareAuditMd = {
                     val dateSlug = LocalDate.now().toString()
-                    val (ext, mime, content) = if (format == "md") {
-                        Triple(
-                            "md",
-                            "text/markdown",
-                            StatsExporter.buildAiMarkdownReport(
-                                sessions = uiState.syncState.sessions,
-                                distractionEvents = uiState.syncState.distractionEvents,
-                                modes = uiState.syncState.modes,
-                                dailyGoalMinutes = settings.dailyGoalMinutes,
-                                period = exportPeriod,
-                                dailyFatigueMinutes = settings.dailyFatigueMinutes,
-                            ),
-                        )
-                    } else {
-                        Triple(
-                            "json",
-                            "application/json",
-                            StatsExporter.buildAnalyticsJsonExport(
-                                sessions = uiState.syncState.sessions,
-                                distractionEvents = uiState.syncState.distractionEvents,
-                                modes = uiState.syncState.modes,
-                                dailyGoalMinutes = settings.dailyGoalMinutes,
-                                period = exportPeriod,
-                                dailyFatigueMinutes = settings.dailyFatigueMinutes,
-                            ),
-                        )
-                    }
+                    val md = AuditExport.buildAuditMarkdownExport(
+                        sessions = uiState.syncState.sessions,
+                        distractionEvents = uiState.syncState.distractionEvents,
+                        modes = uiState.syncState.modes,
+                        resolveQueue = uiState.syncState.resolveQueue,
+                        settings = settings,
+                        period = exportPeriod,
+                        lastAuditExportAt = uiState.syncState.lastAuditExportAt,
+                    )
                     shareExportFile(
                         context = context,
-                        fileName = "pixelfocus-stats-${exportPeriod.id}-$dateSlug.$ext",
-                        mimeType = mime,
-                        content = content,
+                        fileName = "pixelfocus-audit-${exportPeriod.id}-$dateSlug.md",
+                        mimeType = "text/markdown",
+                        content = md,
                     )
+                    onMarkExportTimestamp("audit")
+                },
+                onCopyNotebook = {
+                    if (notebookExport.count > 0) {
+                        val clipboard = context.getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager
+                        clipboard.setPrimaryClip(ClipData.newPlainText("PixelFocus задачи для блокнота", notebookExport.text))
+                        onMarkExportTimestamp("notebook")
+                        Toast.makeText(context, "Скопировано записей: ${notebookExport.count}", Toast.LENGTH_SHORT).show()
+                    }
                 },
             )
         }
 
-        item(key = "insights_header", contentType = "section_header") {
-            Row(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .padding(horizontal = 2.dp, vertical = 2.dp),
-                horizontalArrangement = Arrangement.SpaceBetween,
-                verticalAlignment = Alignment.CenterVertically,
-            ) {
-                Text(
-                    text = "Анализ и рекомендации",
-                    color = g.text,
-                    fontFamily = GlassFontFamily,
-                    fontWeight = FontWeight.SemiBold,
-                    fontSize = 16.sp,
-                )
-                Text(
-                    text = if (uiState.insights.isNotEmpty()) "Выводов: ${uiState.insights.size}" else "В балансе",
-                    color = g.textMuted,
-                    fontFamily = GlassFontFamily,
-                    fontWeight = FontWeight.Medium,
-                    fontSize = 12.sp,
-                )
-            }
-        }
-
-        if (uiState.insights.isEmpty()) {
-            item(key = "insights_empty", contentType = "empty") {
-                GlassCard {
-                    Text(
-                        text = "Показатели ровные, перегруза не обнаружено. Продолжай заниматься в комфортном темпе.",
-                        color = g.textMuted,
-                        fontFamily = GlassFontFamily,
-                        fontSize = 13.sp,
-                    )
-                }
-            }
-        } else {
-            items(
-                items = uiState.insights,
-                key = { "insight_${it.id}" },
-                contentType = { "insight_row" },
-            ) { insight ->
-                InsightRowCard(insight = insight)
-            }
+        item(key = "honest_metrics", contentType = "honest_metrics") {
+            HonestMetricsSection(honest = uiState.honestAnalytics)
         }
 
         item(key = "kpi_1", contentType = "kpi_pair") {
@@ -344,34 +315,34 @@ fun StatsScreen(
                 ) {
                     Column {
                         Text(
-                            text = "Текущая серия",
+                            text = "Серия активности (≥30м)",
                             color = g.textMuted,
                             fontFamily = GlassFontFamily,
                             fontSize = 12.sp,
                         )
                         Spacer(Modifier.height(2.dp))
                         Text(
-                            text = "${stats.currentStreakDays} ${Formatters.pluralizeRu(stats.currentStreakDays, "день", "дня", "дней")}",
+                            text = "${uiState.honestAnalytics.streaks.activityStreakDays} дн (рек. ${uiState.honestAnalytics.streaks.bestActivityStreakDays})",
                             color = g.text,
                             fontFamily = GlassFontFamily,
                             fontWeight = FontWeight.SemiBold,
-                            fontSize = 18.sp,
+                            fontSize = 16.sp,
                         )
                     }
                     Column(horizontalAlignment = Alignment.End) {
                         Text(
-                            text = "Лучшая серия",
+                            text = "Серия цели",
                             color = g.textMuted,
                             fontFamily = GlassFontFamily,
                             fontSize = 12.sp,
                         )
                         Spacer(Modifier.height(2.dp))
                         Text(
-                            text = "${stats.bestStreakDays} ${Formatters.pluralizeRu(stats.bestStreakDays, "день", "дня", "дней")}",
+                            text = "${uiState.honestAnalytics.streaks.goalStreakDays} дн (рек. ${uiState.honestAnalytics.streaks.bestGoalStreakDays})",
                             color = g.text,
                             fontFamily = GlassFontFamily,
                             fontWeight = FontWeight.SemiBold,
-                            fontSize = 18.sp,
+                            fontSize = 16.sp,
                         )
                     }
                 }
@@ -717,95 +688,6 @@ fun StatsScreen(
                 editingSessionId = null
             },
         )
-    }
-}
-
-@Composable
-private fun AiExportSection(
-    period: ExportPeriod,
-    onSelectPeriod: (ExportPeriod) -> Unit,
-    onCopyAiPrompt: () -> Unit,
-    onShareFormat: (String) -> Unit,
-) {
-    val g = LocalGlassColors.current
-    val pillShape = remember { RoundedCornerShape(8.dp) }
-
-    GlassCard {
-        Text(
-            text = "Экспорт для анализа в ИИ",
-            color = g.text,
-            fontFamily = GlassFontFamily,
-            fontWeight = FontWeight.SemiBold,
-            fontSize = 16.sp,
-        )
-        Spacer(Modifier.height(4.dp))
-        Text(
-            text = "Готовый промпт и сводка по режимам, пикам продуктивности и отвлечениям для Gemini, ChatGPT или Python.",
-            color = g.textMuted,
-            fontFamily = GlassFontFamily,
-            fontSize = 13.sp,
-        )
-        Spacer(Modifier.height(10.dp))
-
-        Row(
-            modifier = Modifier.fillMaxWidth(),
-            horizontalArrangement = Arrangement.spacedBy(6.dp),
-        ) {
-            for (opt in ExportPeriod.entries) {
-                val selected = period == opt
-                Box(
-                    modifier = Modifier
-                        .weight(1f)
-                        .clip(pillShape)
-                        .background(if (selected) g.chipActiveBg else g.surfaceRaised, pillShape)
-                        .border(1.dp, if (selected) g.chipActiveBorder else g.hairline, pillShape)
-                        .clickable { onSelectPeriod(opt) }
-                        .padding(vertical = 8.dp),
-                    contentAlignment = Alignment.Center,
-                ) {
-                    Text(
-                        text = opt.labelRu,
-                        color = if (selected) g.chipActiveText else g.textSecondary,
-                        fontFamily = GlassFontFamily,
-                        fontWeight = FontWeight.Medium,
-                        fontSize = 12.sp,
-                        maxLines = 1,
-                    )
-                }
-            }
-        }
-
-        Spacer(Modifier.height(10.dp))
-
-        GlassButton(
-            onClick = onCopyAiPrompt,
-            variant = GlassButtonVariant.PRIMARY,
-            modifier = Modifier.fillMaxWidth(),
-        ) {
-            Text("Скопировать для ИИ", fontFamily = GlassFontFamily, fontWeight = FontWeight.SemiBold)
-        }
-
-        Spacer(Modifier.height(8.dp))
-
-        Row(
-            modifier = Modifier.fillMaxWidth(),
-            horizontalArrangement = Arrangement.spacedBy(8.dp),
-        ) {
-            GlassButton(
-                onClick = { onShareFormat("md") },
-                variant = GlassButtonVariant.SECONDARY,
-                modifier = Modifier.weight(1f),
-            ) {
-                Text("Поделиться .md", fontFamily = GlassFontFamily, fontWeight = FontWeight.Medium, fontSize = 13.sp)
-            }
-            GlassButton(
-                onClick = { onShareFormat("json") },
-                variant = GlassButtonVariant.NEUTRAL,
-                modifier = Modifier.weight(1f),
-            ) {
-                Text("Поделиться .json", fontFamily = GlassFontFamily, fontWeight = FontWeight.Medium, fontSize = 13.sp)
-            }
-        }
     }
 }
 

@@ -10,3 +10,5 @@ export * from './insights.js';
 export * from './sessionExplorer.js';
 export * from './mobileScreenTime.js';
 export * from './olympiad.js';
+export * from './honestAnalytics.js';
+export * from './auditExport.js';

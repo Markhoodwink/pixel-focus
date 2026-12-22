@@ -1,4 +1,4 @@
-import { DistractionRule } from '@pixel-focus/shared';
+import { DistractionRule, matchesMusicWhitelist } from '@pixel-focus/shared';
 
 export interface WindowBounds {
   x: number;
@@ -159,8 +159,13 @@ export function matchDistractionRule(
   snoozedUntilByRule: ReadonlyMap<string, number>,
   nowMs = Date.now(),
   selfContext?: SelfWindowContext,
+  musicWhitelistPatterns?: readonly string[],
 ): DistractionRule | null {
   if (isSelfWindow(info, selfContext)) {
+    return null;
+  }
+
+  if (matchesMusicWhitelist(info.windowTitle, musicWhitelistPatterns)) {
     return null;
   }
 

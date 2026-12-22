@@ -458,12 +458,17 @@ object SyncMutationFactory {
         themeId: String? = null,
         colorScheme: String? = null,
         dailyGoalMinutes: Int? = null,
+        weekdayGoalMin: Int? = null,
+        weekendGoalMin: Int? = null,
         dailyFatigueMinutes: Int? = null,
         ambientSound: String? = null,
         ambientVolume: Double? = null,
         antiDistractionEnabled: Boolean? = null,
         snoozeMinutes: Int? = null,
         minimizeOnReturn: Boolean? = null,
+        shieldStartGraceSec: Int? = null,
+        musicWhitelistPatterns: List<String>? = null,
+        messengerSnoozeLimitPerBlock: Int? = null,
         distractionRules: List<DistractionRule>? = null,
         customBreakIdeas: List<String>? = null,
     ): SyncMutation = SyncMutation(
@@ -476,18 +481,47 @@ object SyncMutationFactory {
             if (themeId != null) put("themeId", themeId)
             if (colorScheme != null) put("colorScheme", colorScheme)
             if (dailyGoalMinutes != null) put("dailyGoalMinutes", dailyGoalMinutes)
+            if (weekdayGoalMin != null) put("weekdayGoalMin", weekdayGoalMin)
+            if (weekendGoalMin != null) put("weekendGoalMin", weekendGoalMin)
             if (dailyFatigueMinutes != null) put("dailyFatigueMinutes", dailyFatigueMinutes)
             if (ambientSound != null) put("ambientSound", ambientSound)
             if (ambientVolume != null) put("ambientVolume", ambientVolume)
             if (antiDistractionEnabled != null) put("antiDistractionEnabled", antiDistractionEnabled)
             if (snoozeMinutes != null) put("snoozeMinutes", snoozeMinutes)
             if (minimizeOnReturn != null) put("minimizeOnReturn", minimizeOnReturn)
+            if (shieldStartGraceSec != null) put("shieldStartGraceSec", shieldStartGraceSec)
+            if (musicWhitelistPatterns != null) {
+                put(
+                    "musicWhitelistPatterns",
+                    AppJson.encodeToJsonElement(normalizeMusicWhitelistPatterns(musicWhitelistPatterns)),
+                )
+            }
+            if (messengerSnoozeLimitPerBlock != null) {
+                put("messengerSnoozeLimitPerBlock", messengerSnoozeLimitPerBlock)
+            }
             if (distractionRules != null) {
                 put("distractionRules", AppJson.encodeToJsonElement(distractionRules))
             }
             if (customBreakIdeas != null) {
                 put("customBreakIdeas", AppJson.encodeToJsonElement(normalizeCustomBreakIdeas(customBreakIdeas)))
             }
+        },
+    )
+
+    fun exportMarkTimestamp(
+        id: String,
+        timestamp: String,
+        clientId: String,
+        kind: String,
+        exportedAt: String = timestamp,
+    ): SyncMutation = SyncMutation(
+        id = id,
+        timestamp = timestamp,
+        clientId = clientId,
+        type = "export:markTimestamp",
+        payload = buildJsonObject {
+            put("kind", kind)
+            put("exportedAt", exportedAt)
         },
     )
 

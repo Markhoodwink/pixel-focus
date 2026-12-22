@@ -20,6 +20,7 @@ import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
 import ru.markkun.pixelfocus.BuildConfig
 import ru.markkun.pixelfocus.PixelFocusApplication
+import java.time.LocalDate
 import ru.markkun.pixelfocus.data.AchievementBadge
 import ru.markkun.pixelfocus.data.Achievements
 import ru.markkun.pixelfocus.data.AndroidUpdateStatus
@@ -29,6 +30,8 @@ import ru.markkun.pixelfocus.data.CustomSoundTrack
 import ru.markkun.pixelfocus.data.DailyGoalProgress
 import ru.markkun.pixelfocus.data.FocusMode
 import ru.markkun.pixelfocus.data.FocusStatsSummary
+import ru.markkun.pixelfocus.data.HonestAnalytics
+import ru.markkun.pixelfocus.data.HonestAnalyticsResult
 import ru.markkun.pixelfocus.data.LocalAndroidConfig
 import ru.markkun.pixelfocus.data.PublicSyncState
 import ru.markkun.pixelfocus.data.RecentSessionItem
@@ -37,8 +40,6 @@ import ru.markkun.pixelfocus.data.SessionReviewInput
 import ru.markkun.pixelfocus.data.StateReducer
 import ru.markkun.pixelfocus.data.StatsCalculator
 import ru.markkun.pixelfocus.data.StudyCycles
-import ru.markkun.pixelfocus.data.StudyInsight
-import ru.markkun.pixelfocus.data.StudyInsights
 import ru.markkun.pixelfocus.data.SyncStatusInfo
 import ru.markkun.pixelfocus.domain.ScreenTimeReport
 import ru.markkun.pixelfocus.domain.ScreenTimeTracker
@@ -55,7 +56,12 @@ data class MainUiState(
     val dailyGoal: DailyGoalProgress = StatsCalculator.computeDailyGoalProgress(0, 120),
     val recentSessions: List<RecentSessionItem> = emptyList(),
     val achievements: List<AchievementBadge> = emptyList(),
-    val insights: List<StudyInsight> = emptyList(),
+    val honestAnalytics: HonestAnalyticsResult = HonestAnalytics.compute(
+        emptyList(),
+        emptyList(),
+        emptyList(),
+        PublicSyncState().settings,
+    ),
 )
 
 class MainViewModel(application: Application) : AndroidViewModel(application) {
@@ -81,6 +87,8 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
             distractionEvents = syncState.distractionEvents,
             modes = syncState.modes,
         )
+        val today = LocalDate.now()
+        val todayGoalMin = HonestAnalytics.getGoalMinutesForDate(today, syncState.settings)
         MainUiState(
             syncState = syncState,
             localConfig = localConfig,
@@ -89,21 +97,22 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
             stats = stats,
             dailyGoal = StatsCalculator.computeDailyGoalProgress(
                 todaySec = stats.todaySec,
-                dailyGoalMinutes = syncState.settings.dailyGoalMinutes,
+                dailyGoalMinutes = todayGoalMin,
             ),
             recentSessions = StatsCalculator.getRecentSessions(syncState.sessions, syncState.modes, 20),
             achievements = Achievements.computeAchievements(
                 sessions = syncState.sessions,
                 stats = stats,
-                dailyGoalMinutes = syncState.settings.dailyGoalMinutes,
+                dailyGoalMinutes = todayGoalMin,
             ),
-            insights = StudyInsights.computeStudyInsights(
+            honestAnalytics = HonestAnalytics.compute(
                 sessions = syncState.sessions,
                 distractionEvents = syncState.distractionEvents,
                 modes = syncState.modes,
-                dailyGoalMinutes = syncState.settings.dailyGoalMinutes,
-                dailyFatigueMinutes = syncState.settings.dailyFatigueMinutes,
-                activeSession = syncState.activeSession,
+                settings = syncState.settings,
+                fromDate = today.minusDays(6),
+                toDate = today,
+                today = today,
             ),
         )
     }.stateIn(
@@ -111,6 +120,8 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
         started = SharingStarted.WhileSubscribed(5000),
         initialValue = run {
             val s = repository.state.value
+            val today = LocalDate.now()
+            val todayGoalMin = HonestAnalytics.getGoalMinutesForDate(today, s.settings)
             val st = StatsCalculator.computeFocusStats(s.sessions, s.distractionEvents, s.modes)
             MainUiState(
                 syncState = s,
@@ -118,20 +129,21 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
                 syncStatus = repository.syncStatus.value,
                 pendingCount = repository.pendingCount.value,
                 stats = st,
-                dailyGoal = StatsCalculator.computeDailyGoalProgress(st.todaySec, s.settings.dailyGoalMinutes),
+                dailyGoal = StatsCalculator.computeDailyGoalProgress(st.todaySec, todayGoalMin),
                 recentSessions = StatsCalculator.getRecentSessions(s.sessions, s.modes, 20),
                 achievements = Achievements.computeAchievements(
                     sessions = s.sessions,
                     stats = st,
-                    dailyGoalMinutes = s.settings.dailyGoalMinutes,
+                    dailyGoalMinutes = todayGoalMin,
                 ),
-                insights = StudyInsights.computeStudyInsights(
+                honestAnalytics = HonestAnalytics.compute(
                     sessions = s.sessions,
                     distractionEvents = s.distractionEvents,
                     modes = s.modes,
-                    dailyGoalMinutes = s.settings.dailyGoalMinutes,
-                    dailyFatigueMinutes = s.settings.dailyFatigueMinutes,
-                    activeSession = s.activeSession,
+                    settings = s.settings,
+                    fromDate = today.minusDays(6),
+                    toDate = today,
+                    today = today,
                 ),
             )
         },
@@ -272,7 +284,22 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
 
     fun setTheme(themeId: String) = repository.updateSettings(themeId = themeId)
 
-    fun setDailyGoalMinutes(minutes: Int) = repository.updateSettings(dailyGoalMinutes = minutes)
+    fun setDailyGoalMinutes(minutes: Int) =
+        repository.updateSettings(dailyGoalMinutes = minutes, weekdayGoalMin = minutes)
+
+    fun setWeekendGoalMin(minutes: Int) =
+        repository.updateSettings(weekendGoalMin = minutes)
+
+    fun setShieldStartGraceSec(seconds: Int) =
+        repository.updateSettings(shieldStartGraceSec = seconds)
+
+    fun setMessengerSnoozeLimitPerBlock(limit: Int) =
+        repository.updateSettings(messengerSnoozeLimitPerBlock = limit)
+
+    fun setMusicWhitelistPatterns(patterns: List<String>) =
+        repository.updateSettings(musicWhitelistPatterns = patterns)
+
+    fun markExportTimestamp(kind: String) = repository.markExportTimestamp(kind)
 
     fun setDailyFatigueMinutes(minutes: Int) = repository.updateSettings(dailyFatigueMinutes = minutes)
 

@@ -54,6 +54,7 @@ const VALID_MUTATION_TYPES = new Set<string>([
   'sound:rename',
   'sound:delete',
   'screenTime:sync',
+  'export:markTimestamp',
 ]);
 
 export class LocalDesktopStore {
@@ -104,6 +105,14 @@ export class LocalDesktopStore {
               ),
               ...(parsedScreenTime ? { mobileScreenTime: parsedScreenTime } : {}),
               resolveQueue: normalizeResolveQueue(parsedState.resolveQueue),
+              lastAuditExportAt:
+                typeof parsedState.lastAuditExportAt === 'string'
+                  ? parsedState.lastAuditExportAt
+                  : null,
+              lastNotebookExportAt:
+                typeof parsedState.lastNotebookExportAt === 'string'
+                  ? parsedState.lastNotebookExportAt
+                  : null,
               updatedAt:
                 typeof parsedState.updatedAt === 'string'
                   ? parsedState.updatedAt
@@ -205,6 +214,14 @@ export class LocalDesktopStore {
       settings: remoteSettings,
       ...(remoteScreenTime ? { mobileScreenTime: remoteScreenTime } : {}),
       resolveQueue: normalizeResolveQueue(remoteState.resolveQueue),
+      lastAuditExportAt:
+        typeof remoteState.lastAuditExportAt === 'string'
+          ? remoteState.lastAuditExportAt
+          : this.data.state.lastAuditExportAt ?? null,
+      lastNotebookExportAt:
+        typeof remoteState.lastNotebookExportAt === 'string'
+          ? remoteState.lastNotebookExportAt
+          : this.data.state.lastNotebookExportAt ?? null,
       updatedAt:
         typeof remoteState.updatedAt === 'string'
           ? remoteState.updatedAt

@@ -167,6 +167,9 @@ class FocusMonitorService : Service() {
         val isSelfActivityResumed = MainActivity.isActivityResumed
         val polledPackage = queryForegroundPackage(nowMs, isSelfActivityResumed)
         val launchers = PermissionHelper.getDefaultLauncherPackages(this)
+        val sessionElapsedSec = StateReducer.computeActiveElapsedSec(active, nowMs)
+        val blockKey = "${active.id}:r${active.roundIndex ?: 1}"
+        shieldTracker.syncBlockKey(blockKey)
 
         when (
             val decision = shieldTracker.evaluatePoll(
@@ -176,18 +179,39 @@ class FocusMonitorService : Service() {
                 blockedPackages = blocked,
                 launcherPackages = launchers,
                 isSelfActivityResumed = isSelfActivityResumed,
+                sessionElapsedSec = sessionElapsedSec,
+                shieldStartGraceSec = state.settings.shieldStartGraceSec,
+                musicWhitelistPatterns = state.settings.musicWhitelistPatterns,
+                appLabelResolver = { pkg -> PermissionHelper.resolveAppLabel(this, pkg) },
             )
         ) {
             is ShieldDecision.ShowOrUpdate -> {
                 val targetPkg = decision.packageName
                 val appLabel = PermissionHelper.resolveAppLabel(this, targetPkg)
+                val isMessenger = DistractionShieldTracker.isMessengerPackage(targetPkg)
+                val canSnooze = shieldTracker.canSnoozePackage(
+                    packageName = targetPkg,
+                    blockKey = blockKey,
+                    messengerSnoozeLimitPerBlock = state.settings.messengerSnoozeLimitPerBlock,
+                )
+                val canMarkAsMusic = !isMessenger && DistractionShieldTracker.isYouTubeOrBrowserPackage(targetPkg)
                 overlayController.show(
                     packageName = targetPkg,
                     appLabel = appLabel,
                     session = active,
                     settings = state.settings,
+                    isMessenger = isMessenger,
+                    canSnooze = canSnooze,
+                    canMarkAsMusic = canMarkAsMusic,
                 ) { action ->
-                    handleOverlayAction(targetPkg, appLabel, action, state.settings.snoozeMinutes)
+                    handleOverlayAction(
+                        pkg = targetPkg,
+                        appLabel = appLabel,
+                        action = action,
+                        snoozeMinutes = state.settings.snoozeMinutes,
+                        blockKey = blockKey,
+                        messengerSnoozeLimitPerBlock = state.settings.messengerSnoozeLimitPerBlock,
+                    )
                 }
             }
 
@@ -206,6 +230,8 @@ class FocusMonitorService : Service() {
         appLabel: String,
         action: String,
         snoozeMinutes: Int,
+        blockKey: String,
+        messengerSnoozeLimitPerBlock: Int,
     ) {
         val repo = (application as PixelFocusApplication).repository
         val nowMs = System.currentTimeMillis()
@@ -214,13 +240,15 @@ class FocusMonitorService : Service() {
             action = action,
             nowMs = nowMs,
             snoozeMinutes = snoozeMinutes,
+            sessionBlockKey = blockKey,
+            messengerSnoozeLimitPerBlock = messengerSnoozeLimitPerBlock,
         )
         overlayController.dismiss()
         if (!accepted) return
 
         when (action) {
             "resisted" -> {
-                repo.logDistractionResolution(pkg, appLabel, "resisted", nowMs)
+                repo.logDistractionResolution(pkg, appLabel, "resisted", nowMs, classification = "real")
                 val homeIntent = Intent(Intent.ACTION_MAIN).apply {
                     addCategory(Intent.CATEGORY_HOME)
                     addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
@@ -229,11 +257,28 @@ class FocusMonitorService : Service() {
             }
 
             "snoozed" -> {
-                repo.logDistractionResolution(pkg, appLabel, "snoozed", nowMs)
+                repo.logDistractionResolution(pkg, appLabel, "snoozed", nowMs, classification = "real")
+            }
+
+            "false_positive_music" -> {
+                repo.logDistractionResolution(
+                    pkg,
+                    appLabel,
+                    "false_positive_music",
+                    nowMs,
+                    classification = "false_positive_music",
+                )
+                val currentList = repo.state.value.settings.musicWhitelistPatterns
+                val candidate = appLabel.ifBlank { pkg }
+                repo.updateSettings(musicWhitelistPatterns = (currentList + candidate).distinct())
+            }
+
+            "pause_session" -> {
+                repo.pauseActiveSession(nowMs)
             }
 
             "broken" -> {
-                repo.logDistractionResolution(pkg, appLabel, "broken", nowMs)
+                repo.logDistractionResolution(pkg, appLabel, "broken", nowMs, classification = "real")
                 stopSelf()
             }
         }

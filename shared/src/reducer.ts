@@ -1,12 +1,12 @@
 import {
   extractCustomSoundId,
+  isRealDistractionEvent,
   isValidCustomSoundId,
   normalizeCustomSoundName,
   normalizeCustomSounds,
   normalizeCycleGoal,
   normalizeFocusQuality,
   normalizeSessionNote,
-  normalizeSyncedSettings,
 } from './defaults.js';
 import { normalizeMobileScreenTime } from './mobileScreenTime.js';
 import {
@@ -18,6 +18,8 @@ import {
   normalizeWorkType,
 } from './olympiad.js';
 import {
+  applyExportMarkTimestamp,
+  applySettingsUpdate,
   buildRoundSessionRecord,
   getRoundRecordId,
   MAX_CUSTOM_SOUNDS,
@@ -810,7 +812,12 @@ export function applyMutation(
         ? state.distractionEvents
         : [evt, ...state.distractionEvents].slice(0, MAX_STORED_EVENTS);
       let activeSession = state.activeSession;
-      if (!alreadyExists && activeSession && activeSession.id === evt.sessionId) {
+      if (
+        !alreadyExists &&
+        activeSession &&
+        activeSession.id === evt.sessionId &&
+        isRealDistractionEvent(evt)
+      ) {
         activeSession = {
           ...activeSession,
           resistedDistractions:
@@ -831,30 +838,17 @@ export function applyMutation(
       };
     }
 
-    case 'settings:update': {
-      const hasRulesUpdate = Array.isArray(mutation.payload.distractionRules);
-      const hasIdeasUpdate = Array.isArray(mutation.payload.customBreakIdeas);
-      const mergedRaw = {
-        ...state.settings,
-        ...mutation.payload,
-        distractionRules: hasRulesUpdate
-          ? mutation.payload.distractionRules!.map((rule) => ({ ...rule }))
-          : state.settings.distractionRules,
-        customBreakIdeas: hasIdeasUpdate
-          ? [...mutation.payload.customBreakIdeas!]
-          : state.settings.customBreakIdeas,
-      };
-      const settings = normalizeSyncedSettings(mergedRaw, mutation.payload.updatedAt);
-      return {
-        applied: true,
-        state: {
-          ...state,
-          settings,
-          updatedAt: nextUpdatedAt,
-          appliedMutationIds: nextIds,
-        },
-      };
-    }
+    case 'settings:update':
+      return applySettingsUpdate(state, mutation.payload, nextUpdatedAt, nextIds);
+
+    case 'export:markTimestamp':
+      return applyExportMarkTimestamp(
+        state,
+        mutation.payload,
+        mutation.timestamp,
+        nextUpdatedAt,
+        nextIds,
+      );
 
     case 'sound:add': {
       const candidate = mutation.payload.sound;

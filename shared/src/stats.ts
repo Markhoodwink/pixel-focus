@@ -1,4 +1,5 @@
 import {
+  isRealDistractionEvent,
   normalizeCycleGoal,
   normalizeDailyGoalMinutes,
   normalizeFocusQuality,
@@ -292,6 +293,7 @@ export function computeFocusStats(
   let snoozedCount = 0;
   let brokenCount = 0;
   for (const evt of distractionEvents) {
+    if (!isRealDistractionEvent(evt)) continue;
     if (evt.action === 'resisted') resistedCount += 1;
     else if (evt.action === 'snoozed') snoozedCount += 1;
     else if (evt.action === 'broken') brokenCount += 1;

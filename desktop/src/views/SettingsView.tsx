@@ -2,14 +2,10 @@ import React, { useEffect, useState } from 'react';
 import {
   AmbientSoundId,
   APP_VERSION,
-  DistractionMatchTarget,
-  DistractionRule,
   MAX_BREAK_IDEA_LENGTH,
   MAX_CUSTOM_BREAK_IDEAS,
   MAX_DAILY_FATIGUE_MINUTES,
-  MAX_DAILY_GOAL_MINUTES,
   MIN_DAILY_FATIGUE_MINUTES,
-  MIN_DAILY_GOAL_MINUTES,
   SyncConnectionStatus,
   THEME_LIST,
 } from '@pixel-focus/shared';
@@ -24,6 +20,8 @@ import {
   PixelToggle,
   SchemeToggleButton,
 } from '../components/PixelUI';
+import { AntiDistractionSettingsCard } from '../components/settings/AntiDistractionSettingsCard';
+import { DailyGoalsSettingsCard } from '../components/settings/DailyGoalsSettingsCard';
 import { usePixelFocus } from '../hooks/usePixelFocus';
 
 interface SettingsViewProps {
@@ -39,12 +37,6 @@ const SYNC_STATUS_LABEL: Record<
   disconnected: { text: 'Офлайн', tone: 'neutral' },
   auth_error: { text: 'Ошибка токена (401)', tone: 'accent' },
   error: { text: 'Нет связи', tone: 'warning' },
-};
-
-const MATCH_TARGET_LABEL: Record<DistractionMatchTarget, string> = {
-  process: 'Процесс (.exe)',
-  title: 'Заголовок окна',
-  both: 'Процесс или заголовок',
 };
 
 function formatUpdateCheckTime(iso?: string): string | null {
@@ -117,10 +109,6 @@ export const SettingsView: React.FC<SettingsViewProps> = ({ controller }) => {
   const [syncToken, setSyncToken] = useState(localConfig.syncToken);
   const [syncSavedMsg, setSyncSavedMsg] = useState<string | null>(null);
 
-  const [newRuleLabel, setNewRuleLabel] = useState('');
-  const [newRulePattern, setNewRulePattern] = useState('');
-  const [newRuleTarget, setNewRuleTarget] = useState<DistractionMatchTarget>('process');
-  const [ruleError, setRuleError] = useState<string | null>(null);
   const [soundError, setSoundError] = useState<string | null>(null);
   const [renamingSoundId, setRenamingSoundId] = useState<string | null>(null);
   const [renameDraft, setRenameDraft] = useState('');
@@ -140,39 +128,6 @@ export const SettingsView: React.FC<SettingsViewProps> = ({ controller }) => {
     });
     setSyncSavedMsg('Настройки синхронизации сохранены');
     window.setTimeout(() => setSyncSavedMsg(null), 2500);
-  };
-
-  const handleAddRule = async (e: React.FormEvent) => {
-    e.preventDefault();
-    const pattern = newRulePattern.trim();
-    if (!pattern) {
-      setRuleError('Укажи ключевое слово или имя процесса');
-      return;
-    }
-    const label = newRuleLabel.trim() || pattern;
-    const rule: DistractionRule = {
-      id: `rule-${Date.now()}`,
-      label,
-      pattern,
-      matchTarget: newRuleTarget,
-      enabled: true,
-    };
-    await controller.updateDistractionRules([...settings.distractionRules, rule]);
-    setNewRuleLabel('');
-    setNewRulePattern('');
-    setRuleError(null);
-  };
-
-  const handleToggleRule = async (ruleId: string) => {
-    const next = settings.distractionRules.map((r) =>
-      r.id === ruleId ? { ...r, enabled: !r.enabled } : r,
-    );
-    await controller.updateDistractionRules(next);
-  };
-
-  const handleDeleteRule = async (ruleId: string) => {
-    const next = settings.distractionRules.filter((r) => r.id !== ruleId);
-    await controller.updateDistractionRules(next);
   };
 
   const handleAddBreakIdea = async (e: React.FormEvent) => {
@@ -276,45 +231,20 @@ export const SettingsView: React.FC<SettingsViewProps> = ({ controller }) => {
             description="Применяется только в палитре «Зимняя»: мягкий снегопад, снежные кромки и акцент в заголовке"
           />
 
-          <div className="space-y-2 border-t pt-4" style={{ borderColor: 'var(--pf-hairline)' }}>
-            <div className="flex flex-wrap items-center justify-between gap-2">
-              <div>
-                <div className="text-[14px] font-medium leading-snug">Цель дня (минут)</div>
-                <div className="text-[13px]" style={{ color: 'var(--pf-text-muted)' }}>
-                  Дневной ориентир фокуса для прогресс-кольца и достижения «Цель дня»
-                </div>
-              </div>
-              <span className="font-mono-meta text-[14px] font-medium" style={{ color: 'var(--pf-accent)' }}>
-                {settings.dailyGoalMinutes} мин
-              </span>
-            </div>
-            <div className="flex flex-wrap items-center gap-2">
-              <input
-                type="range"
-                aria-label="Цель дня в минутах"
-                min={MIN_DAILY_GOAL_MINUTES}
-                max={MAX_DAILY_GOAL_MINUTES}
-                step={15}
-                value={settings.dailyGoalMinutes}
-                onChange={(e) =>
-                  void controller.updateSettings({
-                    dailyGoalMinutes: Number(e.target.value),
-                  })
-                }
-                className="pf-slider min-w-[160px] flex-1 cursor-pointer"
-              />
-              {[60, 120, 180, 240].map((preset) => (
-                <PixelButton
-                  key={preset}
-                  size="xs"
-                  variant={settings.dailyGoalMinutes === preset ? 'primary' : 'neutral'}
-                  onClick={() => void controller.updateSettings({ dailyGoalMinutes: preset })}
-                >
-                  {preset}м
-                </PixelButton>
-              ))}
-            </div>
-          </div>
+          <DailyGoalsSettingsCard
+            dailyGoalMinutes={settings.dailyGoalMinutes}
+            weekdayGoalMin={settings.weekdayGoalMin}
+            weekendGoalMin={settings.weekendGoalMin}
+            onUpdateWeekdayGoal={(minutes) =>
+              void controller.updateSettings({
+                dailyGoalMinutes: minutes,
+                weekdayGoalMin: minutes,
+              })
+            }
+            onUpdateWeekendGoal={(minutes) =>
+              void controller.updateSettings({ weekendGoalMin: minutes })
+            }
+          />
 
           <div className="space-y-2.5 border-t pt-4" style={{ borderColor: 'var(--pf-hairline)' }}>
             <div className="flex flex-wrap items-center justify-between gap-2">
@@ -625,157 +555,13 @@ export const SettingsView: React.FC<SettingsViewProps> = ({ controller }) => {
         </div>
       </PixelCard>
 
-      <PixelCard alt className="p-5">
-        <div className="mb-1 flex flex-wrap items-center justify-between gap-2">
-          <h3 className="text-[16px] font-medium leading-snug">
-            Список отвлечений (анти-отвлечение)
-          </h3>
-          <PixelButton
-            size="sm"
-            variant="secondary"
-            onClick={() => void controller.windowAction('test-overlay')}
-          >
-            Проверить шторку
-          </PixelButton>
-        </div>
-        <p className="mb-3 text-[13px] leading-relaxed" style={{ color: 'var(--pf-text-muted)' }}>
-          Во время активной фокус-сессии PixelFocus отслеживает активное окно Windows и напоминает вернуться к задаче.
-        </p>
-        <div
-          className="mb-3 flex flex-wrap items-center gap-2 rounded-[8px] border px-3 py-2 text-[13px]"
-          style={{
-            borderColor: 'var(--pf-hairline)',
-            backgroundColor: 'var(--pf-bg)',
-          }}
-        >
-          <span className="font-medium">Статус наблюдателя:</span>
-          {watcherStatus.state === 'active' ? (
-            <PixelBadge tone="success">Активен</PixelBadge>
-          ) : watcherStatus.state === 'error' ? (
-            <PixelBadge tone="accent">
-              Ошибка ({watcherStatus.error || 'сбой наблюдателя'})
-            </PixelBadge>
-          ) : (
-            <PixelBadge tone="neutral">Ожидание фокуса</PixelBadge>
-          )}
-        </div>
-
-        <div className="space-y-2.5 border-b pb-4" style={{ borderColor: 'var(--pf-hairline)' }}>
-          <PixelToggle
-            checked={settings.antiDistractionEnabled}
-            onChange={(checked) =>
-              void controller.updateSettings({ antiDistractionEnabled: checked })
-            }
-            label="Включить защиту от отвлечений"
-            description="Наблюдатель работает только во время активного фокуса (проверка каждые 250 мс и шторка)"
-          />
-          <PixelToggle
-            checked={settings.minimizeOnReturn}
-            onChange={(checked) =>
-              void controller.updateSettings({ minimizeOnReturn: checked })
-            }
-            label="Сворачивать отвлекающее окно при возврате"
-            description="При нажатии «Свернуть окно» автоматически сворачивать отвлекающее окно"
-          />
-          <div className="flex flex-wrap items-center justify-between gap-3 py-1">
-            <div className="min-w-0">
-              <div className="text-[14px] font-medium leading-snug">
-                Отсрочка напоминания (мин)
-              </div>
-              <div
-                className="text-[13px] leading-relaxed"
-                style={{ color: 'var(--pf-text-muted)' }}
-              >
-                Сколько минут не тревожить после кнопки «Ещё N мин»
-              </div>
-            </div>
-            <input
-              type="number"
-              min={1}
-              max={60}
-              aria-label="Минуты отсрочки"
-              value={settings.snoozeMinutes}
-              onChange={(e) =>
-                void controller.updateSettings({
-                  snoozeMinutes: Math.max(1, Math.min(60, Number(e.target.value) || 5)),
-                })
-              }
-              className="glass-input h-8 w-20 px-2 text-center text-[14px] font-medium tabular-nums"
-            />
-          </div>
-        </div>
-
-        <div className="mt-3 space-y-1.5">
-          {settings.distractionRules.map((rule) => (
-            <div
-              key={rule.id}
-              className="flex flex-wrap items-center justify-between gap-2 rounded-[8px] border px-3 py-2"
-              style={{
-                borderColor: 'var(--pf-hairline)',
-                backgroundColor: 'var(--pf-bg)',
-              }}
-            >
-              <div className="flex min-w-0 flex-wrap items-center gap-2">
-                <input
-                  type="checkbox"
-                  checked={rule.enabled}
-                  onChange={() => void handleToggleRule(rule.id)}
-                  aria-label={`Включить правило ${rule.label}`}
-                />
-                <span className="text-[14px] font-medium">{rule.label}</span>
-                <span className="font-mono-meta break-all text-[12px]" style={{ color: 'var(--pf-text-muted)' }}>
-                  ({rule.pattern} · {MATCH_TARGET_LABEL[rule.matchTarget]})
-                </span>
-              </div>
-              <PixelButton
-                size="xs"
-                variant="danger"
-                onClick={() => void handleDeleteRule(rule.id)}
-              >
-                Удалить
-              </PixelButton>
-            </div>
-          ))}
-        </div>
-
-        <form
-          onSubmit={(e) => void handleAddRule(e)}
-          className="mt-3 grid grid-cols-1 gap-2 min-[540px]:grid-cols-2 min-[760px]:grid-cols-4"
-        >
-          <input
-            type="text"
-            value={newRuleLabel}
-            onChange={(e) => setNewRuleLabel(e.target.value)}
-            placeholder="Название (напр. Reddit)"
-            className="glass-input h-9 px-3 text-[13px]"
-          />
-          <input
-            type="text"
-            value={newRulePattern}
-            onChange={(e) => setNewRulePattern(e.target.value)}
-            placeholder="Ключевое слово / процесс"
-            className="glass-input h-9 px-3 text-[13px]"
-          />
-          <select
-            aria-label="Где искать совпадение"
-            value={newRuleTarget}
-            onChange={(e) => setNewRuleTarget(e.target.value as DistractionMatchTarget)}
-            className="glass-input h-9 px-2.5 text-[13px]"
-          >
-            <option value="process">Процесс (.exe)</option>
-            <option value="title">Заголовок окна</option>
-            <option value="both">Процесс или заголовок</option>
-          </select>
-          <PixelButton type="submit" size="sm" variant="primary" className="h-9">
-            + Добавить правило
-          </PixelButton>
-        </form>
-        {ruleError ? (
-          <div className="mt-1.5 text-[13px] font-medium" style={{ color: 'var(--pf-danger)' }}>
-            {ruleError}
-          </div>
-        ) : null}
-      </PixelCard>
+      <AntiDistractionSettingsCard
+        settings={settings}
+        watcherStatus={watcherStatus}
+        onUpdateSettings={controller.updateSettings}
+        onUpdateRules={controller.updateDistractionRules}
+        onTestOverlay={() => void controller.windowAction('test-overlay')}
+      />
 
       <PixelCard alt className="p-5">
         <div className="mb-3 flex flex-wrap items-center justify-between gap-2">

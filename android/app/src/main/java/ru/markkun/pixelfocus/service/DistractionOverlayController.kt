@@ -40,9 +40,15 @@ class DistractionOverlayController(private val context: Context) {
     private var subtitleView: TextView? = null
     private var timerLabelView: TextView? = null
     private var timerView: TextView? = null
+    private var returnButtonView: TextView? = null
     private var snoozeButtonView: TextView? = null
+    private var breakButtonView: TextView? = null
+    private var musicButtonView: TextView? = null
     private var actionCallback: ((String) -> Unit)? = null
     private var activePkg: String? = null
+    private var activeIsMessenger: Boolean = false
+    private var activeCanSnooze: Boolean = true
+    private var activeCanMarkAsMusic: Boolean = false
     private var wasAttached: Boolean = false
     private var actionDispatched: Boolean = false
 
@@ -55,6 +61,9 @@ class DistractionOverlayController(private val context: Context) {
         appLabel: String,
         session: ActiveSession,
         settings: SyncedSettings,
+        isMessenger: Boolean = false,
+        canSnooze: Boolean = true,
+        canMarkAsMusic: Boolean = false,
         onAction: (action: String) -> Unit,
     ) {
         runOnMain {
@@ -62,14 +71,27 @@ class DistractionOverlayController(private val context: Context) {
                 return@runOnMain
             }
             val existing = overlayView
-            if (existing != null && (!wasAttached || existing.isAttachedToWindow)) {
+            val modeChanged = activeIsMessenger != isMessenger ||
+                activeCanSnooze != canSnooze ||
+                activeCanMarkAsMusic != canMarkAsMusic
+            if (existing != null && !modeChanged && (!wasAttached || existing.isAttachedToWindow)) {
                 updateInPlace(packageName, appLabel, session, settings, onAction)
                 return@runOnMain
             }
             if (existing != null) {
                 clearState()
+                runCatching { windowManager.removeViewImmediate(existing) }
             }
-            createAndAttach(packageName, appLabel, session, settings, onAction)
+            createAndAttach(
+                packageName = packageName,
+                appLabel = appLabel,
+                session = session,
+                settings = settings,
+                isMessenger = isMessenger,
+                canSnooze = canSnooze,
+                canMarkAsMusic = canMarkAsMusic,
+                onAction = onAction,
+            )
         }
     }
 
@@ -99,9 +121,15 @@ class DistractionOverlayController(private val context: Context) {
         appLabel: String,
         session: ActiveSession,
         settings: SyncedSettings,
+        isMessenger: Boolean,
+        canSnooze: Boolean,
+        canMarkAsMusic: Boolean,
         onAction: (action: String) -> Unit,
     ) {
         activePkg = packageName
+        activeIsMessenger = isMessenger
+        activeCanSnooze = canSnooze
+        activeCanMarkAsMusic = canMarkAsMusic
         actionCallback = onAction
         wasAttached = false
         actionDispatched = false
@@ -294,7 +322,7 @@ class DistractionOverlayController(private val context: Context) {
         )
 
         val returnBtn = createActionButton(
-            label = "Вернуться к делу",
+            label = if (isMessenger) "Отбить (закрыть до перерыва)" else "Вернуться к делу",
             bgColor = accentColor,
             fgColor = accentTextColor,
             borderColor = accentColor,
@@ -302,6 +330,7 @@ class DistractionOverlayController(private val context: Context) {
         ) {
             dispatchAction("resisted")
         }
+        returnButtonView = returnBtn
         card.addView(
             returnBtn,
             LinearLayout.LayoutParams(
@@ -312,35 +341,64 @@ class DistractionOverlayController(private val context: Context) {
             },
         )
 
-        val snoozeBtn = createActionButton(
-            label = formatSnoozeLabel(settings),
-            bgColor = surfaceRaisedColor,
-            fgColor = textColor,
-            borderColor = hairlineStrongColor,
-            isBold = false,
-        ) {
-            dispatchAction("snoozed")
+        if (!isMessenger || canSnooze) {
+            val snoozeBtn = createActionButton(
+                label = formatSnoozeLabel(settings),
+                bgColor = surfaceRaisedColor,
+                fgColor = textColor,
+                borderColor = hairlineStrongColor,
+                isBold = false,
+            ) {
+                dispatchAction("snoozed")
+            }
+            snoozeButtonView = snoozeBtn
+            card.addView(
+                snoozeBtn,
+                LinearLayout.LayoutParams(
+                    LinearLayout.LayoutParams.MATCH_PARENT,
+                    LinearLayout.LayoutParams.WRAP_CONTENT,
+                ).apply {
+                    topMargin = dp(8)
+                },
+            )
+        } else {
+            snoozeButtonView = null
         }
-        snoozeButtonView = snoozeBtn
-        card.addView(
-            snoozeBtn,
-            LinearLayout.LayoutParams(
-                LinearLayout.LayoutParams.MATCH_PARENT,
-                LinearLayout.LayoutParams.WRAP_CONTENT,
-            ).apply {
-                topMargin = dp(8)
-            },
-        )
+
+        if (canMarkAsMusic && !isMessenger) {
+            val musicBtn = createActionButton(
+                label = "Это фоновая музыка",
+                bgColor = surfaceRaisedColor,
+                fgColor = secondaryTextColor,
+                borderColor = hairlineColor,
+                isBold = false,
+            ) {
+                dispatchAction("false_positive_music")
+            }
+            musicButtonView = musicBtn
+            card.addView(
+                musicBtn,
+                LinearLayout.LayoutParams(
+                    LinearLayout.LayoutParams.MATCH_PARENT,
+                    LinearLayout.LayoutParams.WRAP_CONTENT,
+                ).apply {
+                    topMargin = dp(8)
+                },
+            )
+        } else {
+            musicButtonView = null
+        }
 
         val breakBtn = createActionButton(
-            label = "Завершить фокус",
-            bgColor = withAlpha(dangerColor, if (isDark) 0x24 else 0x14),
-            fgColor = dangerFgColor,
-            borderColor = withAlpha(dangerColor, 0x48),
+            label = if (isMessenger) "Пауза сессии" else "Завершить фокус",
+            bgColor = if (isMessenger) surfaceRaisedColor else withAlpha(dangerColor, if (isDark) 0x24 else 0x14),
+            fgColor = if (isMessenger) textColor else dangerFgColor,
+            borderColor = if (isMessenger) hairlineStrongColor else withAlpha(dangerColor, 0x48),
             isBold = false,
         ) {
-            dispatchAction("broken")
+            dispatchAction(if (isMessenger) "pause_session" else "broken")
         }
+        breakButtonView = breakBtn
         card.addView(
             breakBtn,
             LinearLayout.LayoutParams(
@@ -437,9 +495,15 @@ class DistractionOverlayController(private val context: Context) {
         subtitleView = null
         timerLabelView = null
         timerView = null
+        returnButtonView = null
         snoozeButtonView = null
+        breakButtonView = null
+        musicButtonView = null
         actionCallback = null
         activePkg = null
+        activeIsMessenger = false
+        activeCanSnooze = true
+        activeCanMarkAsMusic = false
         wasAttached = false
         actionDispatched = false
     }

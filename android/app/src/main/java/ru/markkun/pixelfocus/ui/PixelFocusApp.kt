@@ -313,6 +313,7 @@ fun PixelFocusApp(viewModel: MainViewModel = viewModel()) {
                             onRefreshScreenTime = viewModel::refreshScreenTime,
                             onAddPackageToShield = viewModel::addBlockedPackage,
                             onUpdateSessionReview = viewModel::updateSessionReview,
+                            onMarkExportTimestamp = viewModel::markExportTimestamp,
                         )
                     }
                     composable("modes") {
@@ -332,6 +333,7 @@ fun PixelFocusApp(viewModel: MainViewModel = viewModel()) {
                             onSelectTheme = viewModel::setTheme,
                             onToggleColorScheme = viewModel::toggleColorScheme,
                             onSetDailyGoalMinutes = viewModel::setDailyGoalMinutes,
+                            onSetWeekendGoalMin = viewModel::setWeekendGoalMin,
                             onSetDailyFatigueMinutes = viewModel::setDailyFatigueMinutes,
                             onSetCustomBreakIdeas = viewModel::setCustomBreakIdeas,
                             onSelectAmbientSound = viewModel::setAmbientSound,
@@ -341,6 +343,8 @@ fun PixelFocusApp(viewModel: MainViewModel = viewModel()) {
                             onDeleteCustomSound = viewModel::deleteCustomSound,
                             onSetAntiDistraction = viewModel::setAntiDistractionEnabled,
                             onSetSnoozeMinutes = viewModel::setSnoozeMinutes,
+                            onSetShieldStartGraceSec = viewModel::setShieldStartGraceSec,
+                            onSetMessengerSnoozeLimitPerBlock = viewModel::setMessengerSnoozeLimitPerBlock,
                             onToggleBlockedPackage = viewModel::toggleBlockedPackage,
                             onSaveSync = viewModel::saveSyncCredentials,
                             onVerifyAndSync = viewModel::verifyAndSync,

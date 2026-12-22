@@ -10,7 +10,7 @@ import type {
   WorkType,
 } from './olympiad.js';
 
-export const APP_VERSION = '1.5.0';
+export const APP_VERSION = '1.6.0';
 
 export type ThemeId = 'new-year' | 'tropical-forest' | 'midnight-aurora';
 export type ColorScheme = 'light' | 'dark';
@@ -158,7 +158,9 @@ export interface DistractionRule {
   enabled: boolean;
 }
 
-export type DistractionAction = 'resisted' | 'snoozed' | 'broken';
+export type DistractionAction = 'resisted' | 'snoozed' | 'broken' | 'false_positive_music';
+
+export type DistractionClassification = 'real' | 'false_positive_music';
 
 export interface DistractionEvent {
   id: string;
@@ -168,6 +170,7 @@ export interface DistractionEvent {
   processName: string;
   windowTitle: string;
   action: DistractionAction;
+  classification?: DistractionClassification;
   occurredAt: string;
 }
 
@@ -175,12 +178,17 @@ export interface SyncedSettings {
   themeId: ThemeId;
   colorScheme: ColorScheme;
   dailyGoalMinutes: number;
+  weekdayGoalMin?: number;
+  weekendGoalMin?: number;
   dailyFatigueMinutes: number;
   ambientSound: AmbientSoundId;
   ambientVolume: number;
   antiDistractionEnabled: boolean;
   snoozeMinutes: number;
   minimizeOnReturn: boolean;
+  shieldStartGraceSec?: number;
+  musicWhitelistPatterns?: string[];
+  messengerSnoozeLimitPerBlock?: number;
   distractionRules: DistractionRule[];
   customBreakIdeas: string[];
   updatedAt: string;
@@ -229,6 +237,8 @@ export interface PublicSyncState {
   settings: SyncedSettings;
   mobileScreenTime?: MobileScreenTimeSnapshot | null;
   resolveQueue?: ResolveQueueItem[];
+  lastAuditExportAt?: string | null;
+  lastNotebookExportAt?: string | null;
   updatedAt: string;
 }
 
@@ -509,6 +519,16 @@ export type SyncMutation =
       clientId: string;
       type: 'screenTime:sync';
       payload: { snapshot: MobileScreenTimeSnapshot };
+    }
+  | {
+      id: string;
+      timestamp: string;
+      clientId: string;
+      type: 'export:markTimestamp';
+      payload: {
+        kind: 'audit' | 'notebook';
+        exportedAt: string;
+      };
     };
 
 export type WsClientMessage =

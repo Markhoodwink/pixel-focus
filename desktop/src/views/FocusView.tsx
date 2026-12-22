@@ -5,12 +5,13 @@ import {
   computeDailyGoalProgress,
   computeFlowmodoroBreakMinutes,
   computeFocusStats,
+  computeHonestAnalytics,
   computePhaseElapsedSec,
   computePhaseRemainingSec,
-  computeStudyInsights,
   CustomCycleConfig,
   DEFAULT_CUSTOM_CYCLE,
   formatProtocolShortLabel,
+  getGoalMinutesForDate,
   getRecentSessions,
   getStudyProtocolPreset,
   isCountableSession,
@@ -35,7 +36,6 @@ import { RecentSessionsCard } from '../components/bento/RecentSessionsCard';
 import { BreakQuickStart } from '../components/BreakQuickStart';
 import { GlassCircularTimer } from '../components/GlassCircularTimer';
 import { FocusIcon } from '../components/Icons';
-import { InsightBanner } from '../components/insights/InsightBanner';
 import { ModeFormModal } from '../components/ModeFormModal';
 import { PixelButton, PixelCard, PixelModal } from '../components/PixelUI';
 import { BreakRecoveryPanel } from '../components/recovery/BreakRecoveryPanel';
@@ -44,10 +44,6 @@ import { StudyProtocolPicker } from '../components/StudyProtocolPicker';
 import { WinterCardSnowRim } from '../components/winter/WinterAtmosphere';
 import { usePixelFocus } from '../hooks/usePixelFocus';
 import { formatClock, formatDurationRu } from '../utils/formatters';
-import {
-  dismissInsightForToday,
-  isInsightDismissedToday,
-} from '../utils/insightDismissal';
 
 interface FocusViewProps {
   controller: ReturnType<typeof usePixelFocus>;
@@ -74,7 +70,6 @@ export const FocusView: React.FC<FocusViewProps> = ({
   const [modalOpen, setModalOpen] = useState(false);
   const [finishNoteOpen, setFinishNoteOpen] = useState(false);
   const [editingSessionId, setEditingSessionId] = useState<string | null>(null);
-  const [dismissedToken, setDismissedToken] = useState<string | null>(null);
 
   useEffect(() => {
     if (modes.length === 0) {
@@ -114,9 +109,15 @@ export const FocusView: React.FC<FocusViewProps> = ({
     [sessions, todayKey],
   );
 
+  const todayGoalMin = useMemo(
+    () => getGoalMinutesForDate(new Date(nowMs), settings),
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [todayKey, settings.dailyGoalMinutes, settings.weekdayGoalMin, settings.weekendGoalMin],
+  );
+
   const dailyGoal = useMemo(
-    () => computeDailyGoalProgress(stats.todaySec, settings.dailyGoalMinutes),
-    [stats.todaySec, settings.dailyGoalMinutes],
+    () => computeDailyGoalProgress(stats.todaySec, todayGoalMin),
+    [stats.todaySec, todayGoalMin],
   );
 
   const recentThree = useMemo(
@@ -124,33 +125,26 @@ export const FocusView: React.FC<FocusViewProps> = ({
     [sessions, modes],
   );
 
-  const minuteBucket = Math.floor(nowMs / 60_000);
-  const insights = useMemo(
+  const honest = useMemo(
     () =>
-      computeStudyInsights({
+      computeHonestAnalytics({
         sessions,
         distractionEvents,
         modes,
-        dailyGoalMinutes: settings.dailyGoalMinutes,
-        dailyFatigueMinutes: settings.dailyFatigueMinutes,
-        activeSession,
-        now: new Date(minuteBucket * 60_000),
+        settings,
+        now: new Date(nowMs),
       }),
+    // eslint-disable-next-line react-hooks/exhaustive-deps
     [
       sessions,
       distractionEvents,
       modes,
       settings.dailyGoalMinutes,
-      settings.dailyFatigueMinutes,
-      activeSession,
-      minuteBucket,
+      settings.weekdayGoalMin,
+      settings.weekendGoalMin,
+      todayKey,
     ],
   );
-  const topInsight = insights[0] ?? null;
-  const showTopInsight =
-    topInsight !== null &&
-    dismissedToken !== `${topInsight.id}:${todayKey}` &&
-    !isInsightDismissedToday(topInsight.id, todayKey);
 
   useEffect(() => {
     if (!activeSession) {
@@ -292,17 +286,6 @@ export const FocusView: React.FC<FocusViewProps> = ({
 
   return (
     <div className="flex flex-col gap-4">
-      {showTopInsight && topInsight ? (
-        <InsightBanner
-          insight={topInsight}
-          onOpenStats={onOpenStats}
-          onDismiss={() => {
-            dismissInsightForToday(topInsight.id, todayKey);
-            setDismissedToken(`${topInsight.id}:${todayKey}`);
-          }}
-        />
-      ) : null}
-
       <div className="grid grid-cols-1 items-start gap-4 min-[880px]:grid-cols-12">
         <PixelCard
           active={isShieldRunning}
@@ -779,6 +762,7 @@ export const FocusView: React.FC<FocusViewProps> = ({
       <FocusKpiStrip
         stats={stats}
         dailyGoal={dailyGoal}
+        dualStreaks={honest.streaks}
         todaySessionsCount={todaySessionsCount}
         antiDistractionEnabled={settings.antiDistractionEnabled}
         isFocusing={isShieldRunning}

@@ -17,7 +17,7 @@ function makeRunningSession(id = 'android-session-1'): ActiveSession {
     status: 'running',
     startedAt: '2026-12-14T10:00:00.000Z',
     lastResumedAt: '2026-12-14T10:00:00.000Z',
-    accumulatedElapsedSec: 0,
+    accumulatedElapsedSec: 120,
     resistedDistractions: 0,
     snoozedDistractions: 0,
   };
@@ -381,5 +381,122 @@ describe('DistractionController', () => {
       activeSession: { ...focusState.activeSession, phase: 'focus', status: 'running', roundIndex: 2 },
     });
     expect(watcher.start).toHaveBeenCalledTimes(2);
+  });
+
+  it('enforces 60s start grace buffer, music whitelist, false_positive_music action, and messenger snooze cap', () => {
+    const watcher = {
+      start: vi.fn(),
+      stop: vi.fn(),
+      minimizeWindow: vi.fn(),
+      closeTab: vi.fn(),
+      resetLastSignature: vi.fn(),
+    };
+    const overlayHost = {
+      showOverlay: vi.fn(),
+      hideOverlay: vi.fn(),
+      destroyOverlay: vi.fn(),
+      getOwnWindowHwnds: vi.fn(() => []),
+    };
+    const enqueueMutation = vi.fn();
+
+    const controller = new DistractionController({
+      watcher,
+      overlayHost,
+      ownPid: 4242,
+      getClientId: () => 'win-test',
+      enqueueMutation,
+      onAlertChanged: vi.fn(),
+      onStateBroadcast: vi.fn(),
+      onSyncNow: vi.fn(),
+    });
+
+    const startMs = Date.parse('2026-12-22T10:00:00.000Z');
+    const state = {
+      ...toPublicSyncState(createInitialSyncState('2026-12-22T10:00:00.000Z')),
+      activeSession: {
+        ...makeRunningSession('s-grace'),
+        startedAt: '2026-12-22T10:00:00.000Z',
+        lastResumedAt: '2026-12-22T10:00:00.000Z',
+        accumulatedElapsedSec: 0,
+      },
+      settings: {
+        ...toPublicSyncState(createInitialSyncState('2026-12-22T10:00:00.000Z')).settings,
+        shieldStartGraceSec: 60,
+        messengerSnoozeLimitPerBlock: 1,
+        musicWhitelistPatterns: ['Lofi Girl'],
+      },
+    };
+
+    const tgWindow = {
+      processName: 'Telegram.exe',
+      windowTitle: 'Telegram',
+      hwnd: 111,
+      processId: 9001,
+    };
+
+    // During 60s start grace buffer: NO overlay
+    controller.handleForegroundChange(tgWindow, state, startMs + 30_000);
+    expect(controller.getActiveAlert()).toBeNull();
+    expect(overlayHost.showOverlay).not.toHaveBeenCalled();
+
+    // Whitelisted music title after grace window: NO overlay
+    controller.handleForegroundChange(
+      {
+        processName: 'firefox.exe',
+        windowTitle: 'Lofi Girl beats to relax/study — YouTube — Mozilla Firefox',
+        hwnd: 222,
+        processId: 9002,
+      },
+      state,
+      startMs + 90_000,
+    );
+    expect(controller.getActiveAlert()).toBeNull();
+
+    // Non-whitelisted YouTube -> canMarkAsMusic=true -> clicking "Это фоновая музыка" logs false_positive_music and updates whitelist
+    controller.handleForegroundChange(
+      {
+        processName: 'firefox.exe',
+        windowTitle: 'Ambient Piano 3 Hours — YouTube — Mozilla Firefox',
+        hwnd: 223,
+        processId: 9002,
+      },
+      state,
+      startMs + 91_000,
+    );
+    expect(controller.getActiveAlert()?.canMarkAsMusic).toBe(true);
+    controller.resolveDistraction('false_positive_music', state, startMs + 92_000);
+    expect(enqueueMutation).toHaveBeenCalledWith(
+      expect.objectContaining({
+        type: 'distraction:log',
+        payload: expect.objectContaining({
+          event: expect.objectContaining({
+            action: 'false_positive_music',
+            classification: 'false_positive_music',
+          }),
+        }),
+      }),
+    );
+    expect(enqueueMutation).toHaveBeenCalledWith(
+      expect.objectContaining({
+        type: 'settings:update',
+        payload: expect.objectContaining({
+          musicWhitelistPatterns: expect.arrayContaining(['Ambient Piano 3 Hours']),
+        }),
+      }),
+    );
+
+    // Telegram after grace window: 1st snooze allowed, 2nd trigger has canSnooze=false
+    controller.handleForegroundChange(tgWindow, state, startMs + 100_000);
+    expect(controller.getActiveAlert()?.isMessenger).toBe(true);
+    expect(controller.getActiveAlert()?.canSnooze).toBe(true);
+    controller.resolveDistraction('snoozed', state, startMs + 101_000);
+
+    // After snooze expires: canSnooze is FALSE!
+    controller.handleForegroundChange(tgWindow, state, startMs + 101_000 + 6 * 60_000);
+    expect(controller.getActiveAlert()?.isMessenger).toBe(true);
+    expect(controller.getActiveAlert()?.canSnooze).toBe(false);
+    const prevCalls = enqueueMutation.mock.calls.length;
+    controller.resolveDistraction('snoozed', state, startMs + 102_000 + 6 * 60_000);
+    expect(enqueueMutation.mock.calls.length).toBe(prevCalls);
   });
 });

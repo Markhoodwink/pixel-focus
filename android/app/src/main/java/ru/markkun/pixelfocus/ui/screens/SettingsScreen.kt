@@ -63,6 +63,7 @@ import ru.markkun.pixelfocus.service.PermissionHelper
 import ru.markkun.pixelfocus.ui.MainUiState
 import ru.markkun.pixelfocus.ui.components.AboutAppCard
 import ru.markkun.pixelfocus.ui.components.AmbientSoundBar
+import ru.markkun.pixelfocus.ui.components.DailyGoalsSettingsCard
 import ru.markkun.pixelfocus.ui.components.FocusIcon
 import ru.markkun.pixelfocus.ui.components.GlassButton
 import ru.markkun.pixelfocus.ui.components.GlassButtonVariant
@@ -70,6 +71,7 @@ import ru.markkun.pixelfocus.ui.components.GlassCard
 import ru.markkun.pixelfocus.ui.components.GlassTextField
 import ru.markkun.pixelfocus.ui.components.GlassToggle
 import ru.markkun.pixelfocus.ui.components.RecoverySettingsCard
+import ru.markkun.pixelfocus.ui.components.ShieldExtraSettings
 import ru.markkun.pixelfocus.ui.theme.GlassFontFamily
 import ru.markkun.pixelfocus.ui.theme.LocalGlassColors
 import ru.markkun.pixelfocus.ui.theme.THEME_CATALOG
@@ -82,6 +84,7 @@ fun SettingsScreen(
     onSelectTheme: (String) -> Unit,
     onToggleColorScheme: () -> Unit,
     onSetDailyGoalMinutes: (Int) -> Unit,
+    onSetWeekendGoalMin: (Int) -> Unit = {},
     onSetDailyFatigueMinutes: (Int) -> Unit,
     onSetCustomBreakIdeas: (List<String>) -> Unit,
     onSelectAmbientSound: (String) -> Unit,
@@ -91,6 +94,8 @@ fun SettingsScreen(
     onDeleteCustomSound: (String) -> Unit,
     onSetAntiDistraction: (Boolean) -> Unit,
     onSetSnoozeMinutes: (Int) -> Unit,
+    onSetShieldStartGraceSec: (Int) -> Unit = {},
+    onSetMessengerSnoozeLimitPerBlock: (Int) -> Unit = {},
     onToggleBlockedPackage: (String) -> Unit,
     onSaveSync: (String, String) -> Unit,
     onVerifyAndSync: ((Result<String>) -> Unit) -> Unit,
@@ -270,51 +275,13 @@ fun SettingsScreen(
                 }
 
                 Spacer(Modifier.height(8.dp))
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.SpaceBetween,
-                    verticalAlignment = Alignment.CenterVertically,
-                ) {
-                    Text(
-                        text = "Цель дня (минут)",
-                        color = g.text,
-                        fontFamily = GlassFontFamily,
-                        fontWeight = FontWeight.Medium,
-                        fontSize = 14.sp,
-                    )
-                    Text(
-                        text = "${settings.dailyGoalMinutes} мин",
-                        color = g.accent,
-                        fontFamily = GlassFontFamily,
-                        fontWeight = FontWeight.Medium,
-                        fontSize = 13.sp,
-                    )
-                }
-                Slider(
-                    value = settings.dailyGoalMinutes.toFloat(),
-                    onValueChange = { onSetDailyGoalMinutes((it.toInt() / 15) * 15) },
-                    valueRange = MIN_DAILY_GOAL_MINUTES.toFloat()..MAX_DAILY_GOAL_MINUTES.toFloat(),
-                    colors = SliderDefaults.colors(
-                        thumbColor = g.accent,
-                        activeTrackColor = g.accent,
-                        inactiveTrackColor = g.ringTrack,
-                    ),
+                DailyGoalsSettingsCard(
+                    dailyGoalMinutes = settings.dailyGoalMinutes,
+                    weekdayGoalMin = settings.weekdayGoalMin,
+                    weekendGoalMin = settings.weekendGoalMin,
+                    onSetWeekdayGoalMin = onSetDailyGoalMinutes,
+                    onSetWeekendGoalMin = onSetWeekendGoalMin,
                 )
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.spacedBy(6.dp),
-                ) {
-                    for (preset in listOf(60, 120, 180, 240)) {
-                        GlassButton(
-                            onClick = { onSetDailyGoalMinutes(preset) },
-                            variant = if (settings.dailyGoalMinutes == preset) GlassButtonVariant.PRIMARY else GlassButtonVariant.NEUTRAL,
-                            modifier = Modifier.weight(1f),
-                            minHeight = 36.dp,
-                        ) {
-                            Text("${preset}м", fontFamily = GlassFontFamily, fontWeight = FontWeight.Medium, fontSize = 12.sp)
-                        }
-                    }
-                }
 
                 Spacer(Modifier.height(12.dp))
                 AmbientSoundBar(
@@ -482,6 +449,14 @@ fun SettingsScreen(
                     }
                 }
 
+                Spacer(Modifier.height(4.dp))
+                ShieldExtraSettings(
+                    shieldStartGraceSec = settings.shieldStartGraceSec,
+                    messengerSnoozeLimitPerBlock = settings.messengerSnoozeLimitPerBlock,
+                    onSetShieldStartGraceSec = onSetShieldStartGraceSec,
+                    onSetMessengerSnoozeLimitPerBlock = onSetMessengerSnoozeLimitPerBlock,
+                )
+
                 Spacer(Modifier.height(8.dp))
 
                 PermissionCard(
@@ -491,6 +466,14 @@ fun SettingsScreen(
                     buttonLabel = "Открыть доступ к статистике",
                     onAction = { PermissionHelper.openUsageAccessSettings(context) },
                 )
+                Spacer(Modifier.height(4.dp))
+                ShieldExtraSettings(
+                    shieldStartGraceSec = settings.shieldStartGraceSec,
+                    messengerSnoozeLimitPerBlock = settings.messengerSnoozeLimitPerBlock,
+                    onSetShieldStartGraceSec = onSetShieldStartGraceSec,
+                    onSetMessengerSnoozeLimitPerBlock = onSetMessengerSnoozeLimitPerBlock,
+                )
+
                 Spacer(Modifier.height(8.dp))
 
                 PermissionCard(
@@ -500,6 +483,14 @@ fun SettingsScreen(
                     buttonLabel = "Разрешить поверх окон",
                     onAction = { PermissionHelper.openOverlaySettings(context) },
                 )
+                Spacer(Modifier.height(4.dp))
+                ShieldExtraSettings(
+                    shieldStartGraceSec = settings.shieldStartGraceSec,
+                    messengerSnoozeLimitPerBlock = settings.messengerSnoozeLimitPerBlock,
+                    onSetShieldStartGraceSec = onSetShieldStartGraceSec,
+                    onSetMessengerSnoozeLimitPerBlock = onSetMessengerSnoozeLimitPerBlock,
+                )
+
                 Spacer(Modifier.height(8.dp))
 
                 PermissionCard(

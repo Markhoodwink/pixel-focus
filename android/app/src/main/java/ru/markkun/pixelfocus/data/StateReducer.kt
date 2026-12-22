@@ -815,7 +815,7 @@ object StateReducer {
                     (listOf(evt) + state.distractionEvents).take(MAX_STORED_EVENTS)
                 }
                 val active = state.activeSession
-                val nextActive = if (!alreadyExists && active != null && active.id == evt.sessionId) {
+                val nextActive = if (!alreadyExists && active != null && active.id == evt.sessionId && isRealDistractionEvent(evt)) {
                     active.copy(
                         resistedDistractions = active.resistedDistractions + if (evt.action == "resisted") 1 else 0,
                         snoozedDistractions = active.snoozedDistractions + if (evt.action == "snoozed") 1 else 0,
@@ -831,32 +831,11 @@ object StateReducer {
                 ) to true
             }
 
-            "settings:update" -> {
-                val cur = normalizeSyncedSettings(state.settings, state.updatedAt)
-                val rulesEl = p["distractionRules"]?.jsonArray
-                val rules = rulesEl?.map { AppJson.decodeFromJsonElement<DistractionRule>(it.jsonObject) }
-                    ?: cur.distractionRules
-                val ideasEl = p["customBreakIdeas"]?.jsonArray
-                val ideas = ideasEl?.mapNotNull { it.jsonPrimitive.contentOrNull } ?: cur.customBreakIdeas
-                val merged = cur.copy(
-                    themeId = p["themeId"]?.jsonPrimitive?.contentOrNull ?: cur.themeId,
-                    colorScheme = p["colorScheme"]?.jsonPrimitive?.contentOrNull ?: cur.colorScheme,
-                    dailyGoalMinutes = p["dailyGoalMinutes"]?.jsonPrimitive?.intOrNull ?: cur.dailyGoalMinutes,
-                    dailyFatigueMinutes = p["dailyFatigueMinutes"]?.jsonPrimitive?.intOrNull ?: cur.dailyFatigueMinutes,
-                    ambientSound = p["ambientSound"]?.jsonPrimitive?.contentOrNull ?: cur.ambientSound,
-                    ambientVolume = p["ambientVolume"]?.jsonPrimitive?.doubleOrNull ?: cur.ambientVolume,
-                    antiDistractionEnabled = p["antiDistractionEnabled"]?.jsonPrimitive?.booleanOrNull
-                        ?: cur.antiDistractionEnabled,
-                    snoozeMinutes = p["snoozeMinutes"]?.jsonPrimitive?.intOrNull ?: cur.snoozeMinutes,
-                    minimizeOnReturn = p["minimizeOnReturn"]?.jsonPrimitive?.booleanOrNull
-                        ?: cur.minimizeOnReturn,
-                    distractionRules = rules,
-                    customBreakIdeas = ideas,
-                    updatedAt = p["updatedAt"]?.jsonPrimitive?.contentOrNull ?: mutation.timestamp,
-                )
-                val updated = normalizeSyncedSettings(merged, mutation.timestamp)
-                state.copy(settings = updated, updatedAt = nextUpdatedAt, appliedMutationIds = nextIds) to true
-            }
+            "settings:update" ->
+                StateReducerHelpers.applySettingsUpdate(state, p, mutation.timestamp, nextUpdatedAt, nextIds)
+
+            "export:markTimestamp" ->
+                StateReducerHelpers.applyExportMarkTimestamp(state, p, mutation.timestamp, nextUpdatedAt, nextIds)
 
             "sound:add" -> {
                 val soundEl = p["sound"] ?: return state.copy(updatedAt = nextUpdatedAt, appliedMutationIds = nextIds) to true

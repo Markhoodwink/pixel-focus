@@ -1,11 +1,17 @@
 import React from 'react';
-import { DailyGoalProgress, FocusStatsSummary, SyncConnectionStatus } from '@pixel-focus/shared';
+import {
+  DailyGoalProgress,
+  DualStreaks,
+  FocusStatsSummary,
+  SyncConnectionStatus,
+} from '@pixel-focus/shared';
 import { formatDurationRu, pluralizeRu } from '../../utils/formatters';
 import { PixelCard } from '../PixelUI';
 
 interface FocusKpiStripProps {
   stats: FocusStatsSummary;
   dailyGoal: DailyGoalProgress;
+  dualStreaks: DualStreaks;
   todaySessionsCount: number;
   antiDistractionEnabled: boolean;
   isFocusing: boolean;
@@ -24,6 +30,7 @@ const SYNC_SHORT: Record<SyncConnectionStatus, string> = {
 export const FocusKpiStrip: React.FC<FocusKpiStripProps> = ({
   stats,
   dailyGoal,
+  dualStreaks,
   todaySessionsCount,
   antiDistractionEnabled,
   isFocusing,
@@ -31,7 +38,6 @@ export const FocusKpiStrip: React.FC<FocusKpiStripProps> = ({
   syncStatus,
 }) => {
   const sessionWord = pluralizeRu(todaySessionsCount, 'сессия', 'сессии', 'сессий');
-  const streakWord = pluralizeRu(stats.currentStreakDays, 'день', 'дня', 'дней');
 
   return (
     <div className="grid grid-cols-2 gap-3 min-[820px]:grid-cols-4">
@@ -76,16 +82,16 @@ export const FocusKpiStrip: React.FC<FocusKpiStripProps> = ({
           </span>
           <span
             className="text-[12px] font-medium"
-            style={{ color: stats.currentStreakDays > 0 ? 'var(--pf-accent)' : 'var(--pf-text-muted)' }}
+            style={{ color: dualStreaks.activityStreakDays > 0 ? 'var(--pf-accent)' : 'var(--pf-text-muted)' }}
           >
-            {stats.currentStreakDays > 0 ? 'Активна' : 'Старт'}
+            ≥30м / цель
           </span>
         </div>
-        <div className="text-[22px] font-medium leading-tight tabular-nums">
-          {stats.currentStreakDays} {streakWord}
+        <div className="text-[18px] font-medium leading-tight tabular-nums">
+          Активность: {dualStreaks.activityStreakDays} дн · Цель: {dualStreaks.goalStreakDays} дн
         </div>
         <div className="font-mono-meta text-[11px]" style={{ color: 'var(--pf-text-muted)' }}>
-          Рекорд: {stats.bestStreakDays}
+          Рекорд: {dualStreaks.bestActivityStreakDays} / {dualStreaks.bestGoalStreakDays}
         </div>
       </PixelCard>
 

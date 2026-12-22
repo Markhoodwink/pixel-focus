@@ -43,6 +43,10 @@ export class JsonFileStore {
         settings: normalizeSyncedSettings(parsed.settings, fallback.settings.updatedAt),
         ...(mobileScreenTime ? { mobileScreenTime } : {}),
         resolveQueue: normalizeResolveQueue(parsed.resolveQueue),
+        lastAuditExportAt:
+          typeof parsed.lastAuditExportAt === 'string' ? parsed.lastAuditExportAt : null,
+        lastNotebookExportAt:
+          typeof parsed.lastNotebookExportAt === 'string' ? parsed.lastNotebookExportAt : null,
         updatedAt: typeof parsed.updatedAt === 'string' ? parsed.updatedAt : fallback.updatedAt,
         appliedMutationIds: Array.isArray(parsed.appliedMutationIds)
           ? parsed.appliedMutationIds

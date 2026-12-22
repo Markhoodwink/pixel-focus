@@ -3,15 +3,16 @@ import {
   computeAchievements,
   computeDailyGoalProgress,
   computeFocusStats,
-  computeStudyInsights,
+  computeHonestAnalytics,
+  getGoalMinutesForDate,
   getRecentSessions,
 } from '@pixel-focus/shared';
 import { FocusIcon } from '../components/Icons';
-import { InsightsSection } from '../components/insights/InsightsSection';
 import { PixelCard, PixelModal } from '../components/PixelUI';
 import { SessionReviewForm } from '../components/review/SessionReviewForm';
 import { AchievementsGrid } from '../components/stats/AchievementsGrid';
 import { AiExportCard } from '../components/stats/AiExportCard';
+import { HonestMetricsCard } from '../components/stats/HonestMetricsCard';
 import { MobileScreenTimeCard } from '../components/stats/MobileScreenTimeCard';
 import { SessionExplorerCard } from '../components/stats/SessionExplorerCard';
 import { SessionJournalCard } from '../components/stats/SessionJournalCard';
@@ -20,7 +21,6 @@ import {
   formatDateRu,
   formatDurationRu,
   formatShortDurationRu,
-  pluralizeRu,
 } from '../utils/formatters';
 
 interface StatsViewProps {
@@ -28,15 +28,28 @@ interface StatsViewProps {
 }
 
 export const StatsView: React.FC<StatsViewProps> = ({ controller }) => {
-  const { sessions, distractionEvents, modes, settings, mobileScreenTime } = controller.snapshot.state;
+  const {
+    sessions,
+    distractionEvents,
+    modes,
+    settings,
+    mobileScreenTime,
+    resolveQueue,
+    lastAuditExportAt,
+    lastNotebookExportAt,
+  } = controller.snapshot.state;
   const [editingSessionId, setEditingSessionId] = useState<string | null>(null);
   const stats = useMemo(
     () => computeFocusStats(sessions, distractionEvents, modes),
     [sessions, distractionEvents, modes],
   );
+  const todayGoalMin = useMemo(
+    () => getGoalMinutesForDate(new Date(), settings),
+    [settings],
+  );
   const dailyGoal = useMemo(
-    () => computeDailyGoalProgress(stats.todaySec, settings.dailyGoalMinutes),
-    [stats.todaySec, settings.dailyGoalMinutes],
+    () => computeDailyGoalProgress(stats.todaySec, todayGoalMin),
+    [stats.todaySec, todayGoalMin],
   );
   const achievements = useMemo(
     () =>
@@ -44,32 +57,23 @@ export const StatsView: React.FC<StatsViewProps> = ({ controller }) => {
         sessions,
         distractionEvents,
         stats,
-        dailyGoalMinutes: settings.dailyGoalMinutes,
+        dailyGoalMinutes: todayGoalMin,
       }),
-    [sessions, distractionEvents, stats, settings.dailyGoalMinutes],
+    [sessions, distractionEvents, stats, todayGoalMin],
   );
   const recentSessions = useMemo(
     () => getRecentSessions(sessions, modes, 20),
     [sessions, modes],
   );
-  const insights = useMemo(
+  const honest = useMemo(
     () =>
-      computeStudyInsights({
+      computeHonestAnalytics({
         sessions,
         distractionEvents,
         modes,
-        dailyGoalMinutes: settings.dailyGoalMinutes,
-        dailyFatigueMinutes: settings.dailyFatigueMinutes,
-        activeSession: controller.snapshot.state.activeSession,
+        settings,
       }),
-    [
-      sessions,
-      distractionEvents,
-      modes,
-      settings.dailyGoalMinutes,
-      settings.dailyFatigueMinutes,
-      controller.snapshot.state.activeSession,
-    ],
+    [sessions, distractionEvents, modes, settings],
   );
 
   const maxBarSec = Math.max(
@@ -120,8 +124,8 @@ export const StatsView: React.FC<StatsViewProps> = ({ controller }) => {
             </div>
             <div className="mt-0.5 text-[13px]" style={{ color: 'var(--pf-text-muted)' }}>
               {dailyGoal.todayGoalCompleted
-                ? 'Дневная цель выполнена — хороший ритм работы'
-                : `Осталось ${Math.max(0, dailyGoal.goalMinutes - dailyGoal.todayMinutes)} мин до дневной нормы`}
+                ? 'Норма на сегодня закрыта (незавершённый день не входит в % цели за период)'
+                : `Осталось ${Math.max(0, dailyGoal.goalMinutes - dailyGoal.todayMinutes)} мин до нормы`}
             </div>
           </div>
           <span
@@ -263,10 +267,14 @@ export const StatsView: React.FC<StatsViewProps> = ({ controller }) => {
               </h3>
               <div className="font-mono-meta flex flex-wrap items-center gap-3 text-[12px]" style={{ color: 'var(--pf-text-muted)' }}>
                 <span>
-                  Серия: <span style={{ color: 'var(--pf-text)' }}>{stats.currentStreakDays}</span>{' '}
-                  {pluralizeRu(stats.currentStreakDays, 'день', 'дня', 'дней')}
+                  Активность:{' '}
+                  <span style={{ color: 'var(--pf-text)' }}>{honest.streaks.activityStreakDays}</span> дн ·{' '}
+                  Цель:{' '}
+                  <span style={{ color: 'var(--pf-text)' }}>{honest.streaks.goalStreakDays}</span> дн
                 </span>
-                <span>Рекорд: {stats.bestStreakDays}</span>
+                <span>
+                  Рекорд: {honest.streaks.bestActivityStreakDays}/{honest.streaks.bestGoalStreakDays}
+                </span>
               </div>
             </div>
 
@@ -390,14 +398,22 @@ export const StatsView: React.FC<StatsViewProps> = ({ controller }) => {
         />
       ) : null}
 
-      <InsightsSection insights={insights} />
+      <HonestMetricsCard
+        sessions={sessions}
+        distractionEvents={distractionEvents}
+        modes={modes}
+        settings={settings}
+      />
 
       <AiExportCard
         sessions={sessions}
         distractionEvents={distractionEvents}
         modes={modes}
-        dailyGoalMinutes={settings.dailyGoalMinutes}
-        dailyFatigueMinutes={settings.dailyFatigueMinutes}
+        resolveQueue={resolveQueue ?? []}
+        settings={settings}
+        lastAuditExportAt={lastAuditExportAt}
+        lastNotebookExportAt={lastNotebookExportAt}
+        onMarkExportTimestamp={controller.markExportTimestamp}
         onSaveFile={controller.saveExportFile}
       />
 

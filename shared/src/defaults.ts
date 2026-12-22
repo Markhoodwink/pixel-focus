@@ -4,6 +4,7 @@ import {
   ColorScheme,
   CustomAmbientSoundId,
   CustomSoundTrack,
+  DistractionEvent,
   DistractionRule,
   FocusIconId,
   FocusQuality,
@@ -14,11 +15,20 @@ import {
 } from './types.js';
 
 export const DEFAULT_DAILY_GOAL_MINUTES = 120;
+export const DEFAULT_WEEKDAY_GOAL_MINUTES = 120;
+export const DEFAULT_WEEKEND_GOAL_MINUTES = 240;
 export const MIN_DAILY_GOAL_MINUTES = 15;
 export const MAX_DAILY_GOAL_MINUTES = 720;
 export const DEFAULT_DAILY_FATIGUE_MINUTES = 360;
 export const MIN_DAILY_FATIGUE_MINUTES = 180;
 export const MAX_DAILY_FATIGUE_MINUTES = 720;
+export const DEFAULT_SHIELD_START_GRACE_SEC = 60;
+export const MIN_SHIELD_START_GRACE_SEC = 0;
+export const MAX_SHIELD_START_GRACE_SEC = 300;
+export const DEFAULT_MESSENGER_SNOOZE_LIMIT = 1;
+export const MAX_MESSENGER_SNOOZE_LIMIT = 5;
+export const MAX_MUSIC_WHITELIST_PATTERNS = 20;
+export const MAX_MUSIC_PATTERN_LENGTH = 120;
 export const MAX_CUSTOM_BREAK_IDEAS = 10;
 export const MAX_BREAK_IDEA_LENGTH = 80;
 export const DEFAULT_AMBIENT_SOUND: AmbientSoundId = 'off';
@@ -114,6 +124,119 @@ export function normalizeDailyGoalMinutes(value?: unknown): number {
     MIN_DAILY_GOAL_MINUTES,
     Math.min(MAX_DAILY_GOAL_MINUTES, Math.round(value)),
   );
+}
+
+export function normalizeWeekdayGoalMin(value?: unknown, fallbackDailyGoal?: number): number {
+  if (typeof value === 'number' && Number.isFinite(value)) {
+    return Math.max(
+      MIN_DAILY_GOAL_MINUTES,
+      Math.min(MAX_DAILY_GOAL_MINUTES, Math.round(value)),
+    );
+  }
+  return normalizeDailyGoalMinutes(fallbackDailyGoal);
+}
+
+export function normalizeWeekendGoalMin(value?: unknown): number {
+  if (typeof value !== 'number' || !Number.isFinite(value)) {
+    return DEFAULT_WEEKEND_GOAL_MINUTES;
+  }
+  return Math.max(
+    MIN_DAILY_GOAL_MINUTES,
+    Math.min(MAX_DAILY_GOAL_MINUTES, Math.round(value)),
+  );
+}
+
+export function normalizeShieldStartGraceSec(value?: unknown): number {
+  if (typeof value !== 'number' || !Number.isFinite(value)) {
+    return DEFAULT_SHIELD_START_GRACE_SEC;
+  }
+  return Math.max(
+    MIN_SHIELD_START_GRACE_SEC,
+    Math.min(MAX_SHIELD_START_GRACE_SEC, Math.round(value)),
+  );
+}
+
+export function normalizeMessengerSnoozeLimit(value?: unknown): number {
+  if (typeof value !== 'number' || !Number.isFinite(value)) {
+    return DEFAULT_MESSENGER_SNOOZE_LIMIT;
+  }
+  return Math.max(0, Math.min(MAX_MESSENGER_SNOOZE_LIMIT, Math.round(value)));
+}
+
+export function normalizeMusicWhitelistPatterns(raw?: unknown): string[] {
+  if (!Array.isArray(raw)) {
+    return [];
+  }
+  const seen = new Set<string>();
+  const result: string[] = [];
+  for (const item of raw) {
+    if (typeof item !== 'string') continue;
+    const trimmed = item.trim().slice(0, MAX_MUSIC_PATTERN_LENGTH).trim();
+    if (!trimmed) continue;
+    const key = trimmed.toLocaleLowerCase('ru-RU');
+    if (seen.has(key)) continue;
+    seen.add(key);
+    result.push(trimmed);
+    if (result.length >= MAX_MUSIC_WHITELIST_PATTERNS) break;
+  }
+  return result;
+}
+
+export function isRealDistractionEvent(
+  evt: Pick<DistractionEvent, 'action' | 'classification'>,
+): boolean {
+  return evt.action !== 'false_positive_music' && evt.classification !== 'false_positive_music';
+}
+
+const MESSENGER_KEYWORDS: readonly string[] = [
+  'telegram',
+  'ayugram',
+  'kotatogram',
+  'whatsapp',
+  'discord',
+  'vk messenger',
+  'vkmessenger',
+  'com.vk.im',
+  'org.telegram.messenger',
+  'com.whatsapp',
+  'com.discord',
+  'viber',
+  'signal',
+];
+
+export function isMessengerTarget(
+  processName: string,
+  ruleLabel = '',
+  rulePattern = '',
+): boolean {
+  const combined = `${processName} ${ruleLabel} ${rulePattern}`.toLowerCase();
+  return MESSENGER_KEYWORDS.some((kw) => combined.includes(kw));
+}
+
+export function matchesMusicWhitelist(
+  titleOrTarget: string,
+  patterns?: readonly string[],
+): boolean {
+  if (!patterns || patterns.length === 0) return false;
+  const hay = titleOrTarget.trim().toLocaleLowerCase('ru-RU');
+  if (!hay) return false;
+  return patterns.some((raw) => {
+    const needle = raw.trim().toLocaleLowerCase('ru-RU');
+    return needle.length > 0 && hay.includes(needle);
+  });
+}
+
+const BROWSER_TITLE_SUFFIX_RE =
+  /\s*[-—–|]\s*(?:youtube\s*[-—–|]\s*)?(?:mozilla firefox|google chrome|microsoft edge|yandex(?:\s+browser)?|opera|brave|vivaldi|arc|waterfox|zen browser)\s*$/i;
+const YOUTUBE_TAIL_RE = /\s*[-—–|]\s*youtube\s*$/i;
+
+export function extractMusicPatternFromTitle(windowTitle: string): string {
+  const raw = windowTitle.trim();
+  if (!raw) return '';
+  let cleaned = raw.replace(BROWSER_TITLE_SUFFIX_RE, '').trim();
+  cleaned = cleaned.replace(YOUTUBE_TAIL_RE, '').trim();
+  cleaned = cleaned.replace(/^\(\d+\)\s*/, '').trim();
+  return (cleaned || raw).slice(0, 80).trim();
 }
 
 export function normalizeDailyFatigueMinutes(value?: unknown): number {
@@ -241,12 +364,17 @@ export function createDefaultSettings(nowIso = new Date().toISOString()): Synced
     themeId: 'new-year',
     colorScheme: 'light',
     dailyGoalMinutes: DEFAULT_DAILY_GOAL_MINUTES,
+    weekdayGoalMin: DEFAULT_WEEKDAY_GOAL_MINUTES,
+    weekendGoalMin: DEFAULT_WEEKEND_GOAL_MINUTES,
     dailyFatigueMinutes: DEFAULT_DAILY_FATIGUE_MINUTES,
     ambientSound: DEFAULT_AMBIENT_SOUND,
     ambientVolume: DEFAULT_AMBIENT_VOLUME,
     antiDistractionEnabled: true,
     snoozeMinutes: 5,
     minimizeOnReturn: true,
+    shieldStartGraceSec: DEFAULT_SHIELD_START_GRACE_SEC,
+    musicWhitelistPatterns: [],
+    messengerSnoozeLimitPerBlock: DEFAULT_MESSENGER_SNOOZE_LIMIT,
     distractionRules: DEFAULT_DISTRACTION_RULES.map((rule) => ({ ...rule })),
     customBreakIdeas: [],
     updatedAt: nowIso,
@@ -261,10 +389,16 @@ export function normalizeSyncedSettings(
   if (!raw || typeof raw !== 'object') {
     return defaults;
   }
+  const dailyGoalMinutes = normalizeDailyGoalMinutes(
+    raw.dailyGoalMinutes ?? raw.weekdayGoalMin,
+  );
+  const weekdayGoalMin = normalizeWeekdayGoalMin(raw.weekdayGoalMin, dailyGoalMinutes);
   return {
     themeId: normalizeThemeId(raw.themeId),
     colorScheme: normalizeColorScheme(raw.colorScheme),
-    dailyGoalMinutes: normalizeDailyGoalMinutes(raw.dailyGoalMinutes),
+    dailyGoalMinutes,
+    weekdayGoalMin,
+    weekendGoalMin: normalizeWeekendGoalMin(raw.weekendGoalMin),
     dailyFatigueMinutes: normalizeDailyFatigueMinutes(raw.dailyFatigueMinutes),
     ambientSound: normalizeAmbientSound(raw.ambientSound),
     ambientVolume: normalizeAmbientVolume(raw.ambientVolume),
@@ -280,6 +414,11 @@ export function normalizeSyncedSettings(
       typeof raw.minimizeOnReturn === 'boolean'
         ? raw.minimizeOnReturn
         : defaults.minimizeOnReturn,
+    shieldStartGraceSec: normalizeShieldStartGraceSec(raw.shieldStartGraceSec),
+    musicWhitelistPatterns: normalizeMusicWhitelistPatterns(raw.musicWhitelistPatterns),
+    messengerSnoozeLimitPerBlock: normalizeMessengerSnoozeLimit(
+      raw.messengerSnoozeLimitPerBlock,
+    ),
     distractionRules: Array.isArray(raw.distractionRules)
       ? raw.distractionRules.map((rule) => ({ ...rule }))
       : defaults.distractionRules,
@@ -300,6 +439,8 @@ export function createInitialSyncState(nowIso = new Date().toISOString()): SyncS
     customSounds: [],
     settings: createDefaultSettings(nowIso),
     resolveQueue: [],
+    lastAuditExportAt: null,
+    lastNotebookExportAt: null,
     updatedAt: nowIso,
     appliedMutationIds: [],
   };

@@ -501,6 +501,13 @@ export function usePixelFocus() {
     [dispatchMutation],
   );
 
+  const markExportTimestamp = useCallback(
+    async (kind: 'audit' | 'notebook', exportedAt = new Date().toISOString()) => {
+      await dispatchMutation('export:markTimestamp', { kind, exportedAt });
+    },
+    [dispatchMutation],
+  );
+
   const completeBreakPhase = useCallback(
     async (sessionId: string) => {
       await dispatchMutation('session:breakComplete', {
@@ -750,6 +757,7 @@ export function usePixelFocus() {
     addResolveQueueItem,
     attemptResolveQueueItem,
     deleteResolveQueueItem,
+    markExportTimestamp,
     completeBreakPhase,
     extendBreak,
     startNextRound,

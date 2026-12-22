@@ -9,14 +9,23 @@ import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonObject
 
-const val APP_VERSION = "1.5.0"
+const val APP_VERSION = "1.6.0"
 const val DEFAULT_SERVER_URL = "https://focus.mark-kun.ru"
 const val DEFAULT_DAILY_GOAL_MINUTES = 120
+const val DEFAULT_WEEKDAY_GOAL_MINUTES = 120
+const val DEFAULT_WEEKEND_GOAL_MINUTES = 240
 const val MIN_DAILY_GOAL_MINUTES = 15
 const val MAX_DAILY_GOAL_MINUTES = 720
 const val DEFAULT_DAILY_FATIGUE_MINUTES = 360
 const val MIN_DAILY_FATIGUE_MINUTES = 180
 const val MAX_DAILY_FATIGUE_MINUTES = 720
+const val DEFAULT_SHIELD_START_GRACE_SEC = 60
+const val MIN_SHIELD_START_GRACE_SEC = 0
+const val MAX_SHIELD_START_GRACE_SEC = 300
+const val DEFAULT_MESSENGER_SNOOZE_LIMIT = 1
+const val MAX_MESSENGER_SNOOZE_LIMIT = 5
+const val MAX_MUSIC_WHITELIST_PATTERNS = 20
+const val MAX_MUSIC_PATTERN_LENGTH = 120
 const val MAX_CUSTOM_BREAK_IDEAS = 10
 const val MAX_BREAK_IDEA_LENGTH = 80
 const val DEFAULT_AMBIENT_SOUND = "off"
@@ -155,6 +164,7 @@ data class DistractionEvent(
     val windowTitle: String,
     val action: String,
     val occurredAt: String,
+    val classification: String? = null,
 )
 
 @Immutable
@@ -163,12 +173,17 @@ data class SyncedSettings(
     val themeId: String = "new-year",
     val colorScheme: String = "light",
     val dailyGoalMinutes: Int = DEFAULT_DAILY_GOAL_MINUTES,
+    val weekdayGoalMin: Int? = null,
+    val weekendGoalMin: Int = DEFAULT_WEEKEND_GOAL_MINUTES,
     val dailyFatigueMinutes: Int = DEFAULT_DAILY_FATIGUE_MINUTES,
     val ambientSound: String = DEFAULT_AMBIENT_SOUND,
     val ambientVolume: Double = DEFAULT_AMBIENT_VOLUME,
     val antiDistractionEnabled: Boolean = true,
     val snoozeMinutes: Int = 5,
     val minimizeOnReturn: Boolean = true,
+    val shieldStartGraceSec: Int = DEFAULT_SHIELD_START_GRACE_SEC,
+    val musicWhitelistPatterns: List<String> = emptyList(),
+    val messengerSnoozeLimitPerBlock: Int = DEFAULT_MESSENGER_SNOOZE_LIMIT,
     val distractionRules: List<DistractionRule> = defaultDistractionRules(),
     val customBreakIdeas: List<String> = emptyList(),
     val updatedAt: String = Instant.now().toString(),
@@ -198,6 +213,50 @@ fun normalizeColorScheme(value: String?): String =
 
 fun normalizeDailyGoalMinutes(value: Int?): Int =
     (value ?: DEFAULT_DAILY_GOAL_MINUTES).coerceIn(MIN_DAILY_GOAL_MINUTES, MAX_DAILY_GOAL_MINUTES)
+
+fun normalizeWeekdayGoalMin(value: Int?, fallbackDailyGoal: Int? = null): Int =
+    if (value != null) {
+        value.coerceIn(MIN_DAILY_GOAL_MINUTES, MAX_DAILY_GOAL_MINUTES)
+    } else {
+        normalizeDailyGoalMinutes(fallbackDailyGoal)
+    }
+
+fun normalizeWeekendGoalMin(value: Int?): Int =
+    (value ?: DEFAULT_WEEKEND_GOAL_MINUTES).coerceIn(MIN_DAILY_GOAL_MINUTES, MAX_DAILY_GOAL_MINUTES)
+
+fun normalizeShieldStartGraceSec(value: Int?): Int =
+    (value ?: DEFAULT_SHIELD_START_GRACE_SEC).coerceIn(MIN_SHIELD_START_GRACE_SEC, MAX_SHIELD_START_GRACE_SEC)
+
+fun normalizeMessengerSnoozeLimit(value: Int?): Int =
+    (value ?: DEFAULT_MESSENGER_SNOOZE_LIMIT).coerceIn(0, MAX_MESSENGER_SNOOZE_LIMIT)
+
+fun normalizeMusicWhitelistPatterns(raw: List<String>?): List<String> {
+    if (raw == null) return emptyList()
+    val seen = mutableSetOf<String>()
+    val result = mutableListOf<String>()
+    for (item in raw) {
+        val trimmed = item.trim().take(MAX_MUSIC_PATTERN_LENGTH).trim()
+        if (trimmed.isEmpty()) continue
+        val key = trimmed.lowercase()
+        if (!seen.add(key)) continue
+        result.add(trimmed)
+        if (result.size >= MAX_MUSIC_WHITELIST_PATTERNS) break
+    }
+    return result
+}
+
+fun isRealDistractionEvent(evt: DistractionEvent): Boolean =
+    evt.action != "false_positive_music" && evt.classification != "false_positive_music"
+
+fun matchesMusicWhitelist(titleOrTarget: String, patterns: List<String>): Boolean {
+    if (patterns.isEmpty()) return false
+    val hay = titleOrTarget.trim().lowercase()
+    if (hay.isEmpty()) return false
+    return patterns.any { raw ->
+        val needle = raw.trim().lowercase()
+        needle.isNotEmpty() && hay.contains(needle)
+    }
+}
 
 fun normalizeDailyFatigueMinutes(value: Int?): Int =
     (value ?: DEFAULT_DAILY_FATIGUE_MINUTES).coerceIn(MIN_DAILY_FATIGUE_MINUTES, MAX_DAILY_FATIGUE_MINUTES)
@@ -265,16 +324,23 @@ fun normalizeFocusQuality(value: Int?): Int? =
 
 fun normalizeSyncedSettings(raw: SyncedSettings?, fallbackUpdatedAt: String = Instant.now().toString()): SyncedSettings {
     if (raw == null) return SyncedSettings(updatedAt = fallbackUpdatedAt)
+    val dailyGoal = normalizeDailyGoalMinutes(raw.dailyGoalMinutes)
+    val weekdayGoal = normalizeWeekdayGoalMin(raw.weekdayGoalMin, dailyGoal)
     return SyncedSettings(
         themeId = normalizeThemeId(raw.themeId),
         colorScheme = normalizeColorScheme(raw.colorScheme),
-        dailyGoalMinutes = normalizeDailyGoalMinutes(raw.dailyGoalMinutes),
+        dailyGoalMinutes = dailyGoal,
+        weekdayGoalMin = weekdayGoal,
+        weekendGoalMin = normalizeWeekendGoalMin(raw.weekendGoalMin),
         dailyFatigueMinutes = normalizeDailyFatigueMinutes(raw.dailyFatigueMinutes),
         ambientSound = normalizeAmbientSound(raw.ambientSound),
         ambientVolume = normalizeAmbientVolume(raw.ambientVolume),
         antiDistractionEnabled = raw.antiDistractionEnabled,
         snoozeMinutes = raw.snoozeMinutes.coerceIn(1, 60),
         minimizeOnReturn = raw.minimizeOnReturn,
+        shieldStartGraceSec = normalizeShieldStartGraceSec(raw.shieldStartGraceSec),
+        musicWhitelistPatterns = normalizeMusicWhitelistPatterns(raw.musicWhitelistPatterns),
+        messengerSnoozeLimitPerBlock = normalizeMessengerSnoozeLimit(raw.messengerSnoozeLimitPerBlock),
         distractionRules = raw.distractionRules.ifEmpty { defaultDistractionRules() },
         customBreakIdeas = normalizeCustomBreakIdeas(raw.customBreakIdeas),
         updatedAt = raw.updatedAt.ifBlank { fallbackUpdatedAt },
@@ -292,6 +358,8 @@ data class PublicSyncState(
     val settings: SyncedSettings = SyncedSettings(),
     val mobileScreenTime: MobileScreenTimeSnapshot? = null,
     val resolveQueue: List<ResolveQueueItem> = emptyList(),
+    val lastAuditExportAt: String? = null,
+    val lastNotebookExportAt: String? = null,
     val updatedAt: String = Instant.now().toString(),
 )
 
@@ -306,6 +374,8 @@ data class SyncState(
     val settings: SyncedSettings = SyncedSettings(),
     val mobileScreenTime: MobileScreenTimeSnapshot? = null,
     val resolveQueue: List<ResolveQueueItem> = emptyList(),
+    val lastAuditExportAt: String? = null,
+    val lastNotebookExportAt: String? = null,
     val updatedAt: String = Instant.now().toString(),
     val appliedMutationIds: List<String> = emptyList(),
 )
@@ -319,6 +389,8 @@ fun SyncState.toPublicSyncState(): PublicSyncState = PublicSyncState(
     settings = normalizeSyncedSettings(settings, updatedAt),
     mobileScreenTime = normalizeMobileScreenTime(mobileScreenTime),
     resolveQueue = resolveQueue,
+    lastAuditExportAt = lastAuditExportAt,
+    lastNotebookExportAt = lastNotebookExportAt,
     updatedAt = updatedAt,
 )
 
@@ -331,6 +403,8 @@ fun PublicSyncState.toSyncState(appliedMutationIds: List<String> = emptyList()):
     settings = normalizeSyncedSettings(settings, updatedAt),
     mobileScreenTime = normalizeMobileScreenTime(mobileScreenTime),
     resolveQueue = resolveQueue,
+    lastAuditExportAt = lastAuditExportAt,
+    lastNotebookExportAt = lastNotebookExportAt,
     updatedAt = updatedAt,
     appliedMutationIds = appliedMutationIds,
 )

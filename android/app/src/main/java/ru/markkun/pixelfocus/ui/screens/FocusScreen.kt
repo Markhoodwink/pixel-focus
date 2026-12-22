@@ -61,7 +61,6 @@ import ru.markkun.pixelfocus.ui.components.GlassButton
 import ru.markkun.pixelfocus.ui.components.GlassButtonVariant
 import ru.markkun.pixelfocus.ui.components.GlassCard
 import ru.markkun.pixelfocus.ui.components.GlassCircularTimer
-import ru.markkun.pixelfocus.ui.components.InsightBanner
 import ru.markkun.pixelfocus.ui.components.PhysiologicalSighDialog
 import ru.markkun.pixelfocus.ui.components.ProtocolSelectorSection
 import ru.markkun.pixelfocus.ui.components.QuietPauseDialog
@@ -107,14 +106,6 @@ fun FocusScreen(
     var showFinishNoteDialog by remember { mutableStateOf(false) }
     var recoveryModalMode by remember { mutableStateOf("none") }
 
-    val uiPrefs = remember(context) {
-        context.getSharedPreferences("pixelfocus_ui_prefs", Context.MODE_PRIVATE)
-    }
-    val todayKey = remember { java.time.LocalDate.now().toString() }
-    var dismissedInsightToken by remember(uiPrefs) {
-        mutableStateOf(uiPrefs.getString("dismissed_insight", null))
-    }
-
     val selectedMode = modes.find { it.id == selectedModeId } ?: modes.firstOrNull()
 
     LaunchedEffect(selectedMode?.id) {
@@ -146,8 +137,6 @@ fun FocusScreen(
     val isStandaloneBreak = active?.isStandaloneBreak == true && phase == "break"
     val isShieldActive = StudyCycles.isFocusShieldActive(active)
     val isOvertime = StudyCycles.isFocusOvertime(active)
-    val topInsight = uiState.insights.firstOrNull()
-    val showTopInsight = topInsight != null && dismissedInsightToken != "${topInsight.id}|$todayKey"
 
     LaunchedEffect(active?.id, phase) {
         if (active == null || phase != "break") {
@@ -160,21 +149,6 @@ fun FocusScreen(
         contentPadding = PaddingValues(horizontal = 16.dp, vertical = 12.dp),
         verticalArrangement = Arrangement.spacedBy(12.dp),
     ) {
-        if (showTopInsight) {
-            val bannerInsight = topInsight!!
-            item(key = "insight_banner", contentType = "insight_banner") {
-                InsightBanner(
-                    insight = bannerInsight,
-                    onOpenStats = onGoToStats,
-                    onDismiss = {
-                        val token = "${bannerInsight.id}|$todayKey"
-                        uiPrefs.edit().putString("dismissed_insight", token).apply()
-                        dismissedInsightToken = token
-                    },
-                )
-            }
-        }
-
         item(key = "hero_timer", contentType = "hero_timer") {
             GlassCard(active = isShieldActive) {
                 Row(
@@ -457,14 +431,14 @@ fun FocusScreen(
                 }
                 GlassCard(modifier = Modifier.weight(1f)) {
                     Text(
-                        text = "Серия",
+                        text = "Серия (акт. / цель)",
                         color = g.textMuted,
                         fontFamily = GlassFontFamily,
                         fontSize = 12.sp,
                     )
                     Spacer(Modifier.height(4.dp))
                     Text(
-                        text = "${uiState.stats.currentStreakDays} ${Formatters.pluralizeRu(uiState.stats.currentStreakDays, "день", "дня", "дней")}",
+                        text = "${uiState.honestAnalytics.streaks.activityStreakDays} / ${uiState.honestAnalytics.streaks.goalStreakDays} дн",
                         color = g.text,
                         fontFamily = GlassFontFamily,
                         fontWeight = FontWeight.SemiBold,
@@ -473,7 +447,7 @@ fun FocusScreen(
                         overflow = TextOverflow.Ellipsis,
                     )
                     Text(
-                        text = "Рекорд: ${uiState.stats.bestStreakDays}",
+                        text = "≥30м · рек. ${uiState.honestAnalytics.streaks.bestActivityStreakDays}/${uiState.honestAnalytics.streaks.bestGoalStreakDays}",
                         color = g.textMuted,
                         fontFamily = GlassFontFamily,
                         fontSize = 11.sp,

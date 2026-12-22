@@ -2,12 +2,18 @@ import crypto from 'node:crypto';
 import {
   computeActiveElapsedSec,
   DistractionAction,
+  extractMusicPatternFromTitle,
   isFocusShieldActive,
+  isMessengerTarget,
+  normalizeMessengerSnoozeLimit,
+  normalizeMusicWhitelistPatterns,
+  normalizeShieldStartGraceSec,
   PublicSyncState,
   SyncMutation,
 } from '@pixel-focus/shared';
 import {
   ForegroundWindowInfo,
+  isBrowserProcess,
   isBrowserTabDistraction,
   isSelfWindow,
   matchDistractionRule,
@@ -46,6 +52,8 @@ export interface DistractionControllerDeps {
 export class DistractionController {
   private activeAlert: DistractionAlert | null = null;
   private readonly snoozedUntilByRule = new Map<string, number>();
+  private readonly messengerSnoozesByBlock = new Map<string, number>();
+  private lastBlockKey: string | null = null;
   private transitionGuard: {
     hwnd: number;
     windowTitle: string;
@@ -129,6 +137,23 @@ export class DistractionController {
       return;
     }
 
+    const blockKey = `${active.id}:r${active.roundIndex ?? 1}`;
+    if (this.lastBlockKey !== blockKey) {
+      this.messengerSnoozesByBlock.clear();
+      this.lastBlockKey = blockKey;
+    }
+
+    const graceSec = normalizeShieldStartGraceSec(state.settings.shieldStartGraceSec);
+    if (graceSec > 0 && computeActiveElapsedSec(active, nowMs) < graceSec) {
+      if (this.activeAlert !== null) {
+        this.activeAlert = null;
+        this.deps.overlayHost.hideOverlay();
+        this.deps.onAlertChanged(null);
+        this.deps.onStateBroadcast();
+      }
+      return;
+    }
+
     const selfContext = {
       ownPid: this.deps.ownPid,
       ownHwnds: this.deps.overlayHost.getOwnWindowHwnds(),
@@ -155,6 +180,7 @@ export class DistractionController {
       this.snoozedUntilByRule,
       nowMs,
       selfContext,
+      state.settings.musicWhitelistPatterns,
     );
 
     if (!matchedRule) {
@@ -166,6 +192,18 @@ export class DistractionController {
       }
       return;
     }
+
+    const isBrowserTab = isBrowserTabDistraction(info, matchedRule);
+    const isMessenger = isMessengerTarget(info.processName, matchedRule.label, matchedRule.pattern);
+    const messengerSnoozeLimit = normalizeMessengerSnoozeLimit(
+      state.settings.messengerSnoozeLimitPerBlock,
+    );
+    const messengerSnoozesUsed = this.messengerSnoozesByBlock.get(blockKey) ?? 0;
+    const canSnooze = !isMessenger || messengerSnoozesUsed < messengerSnoozeLimit;
+    const canMarkAsMusic =
+      isBrowserTab ||
+      isBrowserProcess(info.processName) ||
+      /youtube/i.test(matchedRule.pattern);
 
     if (
       this.activeAlert &&
@@ -190,7 +228,12 @@ export class DistractionController {
           windowTitle: info.windowTitle,
           bounds: nextBounds,
           isMaximized: info.isMaximized ?? false,
-          isBrowserTab: isBrowserTabDistraction(info, matchedRule),
+          isBrowserTab,
+          isMessenger,
+          canSnooze,
+          messengerSnoozesUsed,
+          messengerSnoozeLimit,
+          canMarkAsMusic,
         };
         this.deps.overlayHost.showOverlay({
           bounds: info.bounds,
@@ -210,7 +253,12 @@ export class DistractionController {
       hwnd: info.hwnd,
       bounds: info.bounds ?? null,
       isMaximized: info.isMaximized ?? false,
-      isBrowserTab: isBrowserTabDistraction(info, matchedRule),
+      isBrowserTab,
+      isMessenger,
+      canSnooze,
+      messengerSnoozesUsed,
+      messengerSnoozeLimit,
+      canMarkAsMusic,
       snoozeMinutes: state.settings.snoozeMinutes,
     };
 
@@ -242,6 +290,17 @@ export class DistractionController {
     const active = state.activeSession;
     const nowIso = new Date(nowMs).toISOString();
     const clientId = this.deps.getClientId();
+    const blockKey = active ? `${active.id}:r${active.roundIndex ?? 1}` : currentAlert.sessionId;
+
+    if (
+      action === 'snoozed' &&
+      currentAlert.isMessenger &&
+      currentAlert.canSnooze === false
+    ) {
+      return;
+    }
+
+    const isFalsePositiveMusic = action === 'false_positive_music';
 
     this.deps.enqueueMutation({
       id: crypto.randomUUID(),
@@ -257,12 +316,32 @@ export class DistractionController {
           processName: currentAlert.processName,
           windowTitle: currentAlert.windowTitle,
           action,
+          classification: isFalsePositiveMusic ? 'false_positive_music' : 'real',
           occurredAt: nowIso,
         },
       },
     });
 
-    if (action === 'resisted') {
+    if (isFalsePositiveMusic) {
+      const pattern = extractMusicPatternFromTitle(currentAlert.windowTitle);
+      if (pattern) {
+        const nextPatterns = normalizeMusicWhitelistPatterns([
+          ...(state.settings.musicWhitelistPatterns ?? []),
+          pattern,
+        ]);
+        this.deps.enqueueMutation({
+          id: crypto.randomUUID(),
+          timestamp: nowIso,
+          clientId,
+          type: 'settings:update',
+          payload: {
+            musicWhitelistPatterns: nextPatterns,
+            updatedAt: nowIso,
+          },
+        });
+      }
+      this.deps.watcher.resetLastSignature?.();
+    } else if (action === 'resisted') {
       this.transitionGuard = {
         hwnd: currentAlert.hwnd,
         windowTitle: currentAlert.windowTitle,
@@ -278,6 +357,10 @@ export class DistractionController {
       }
       this.deps.watcher.resetLastSignature?.();
     } else if (action === 'snoozed') {
+      if (currentAlert.isMessenger) {
+        const used = this.messengerSnoozesByBlock.get(blockKey) ?? 0;
+        this.messengerSnoozesByBlock.set(blockKey, used + 1);
+      }
       const snoozeMs = Math.max(1, state.settings.snoozeMinutes) * 60 * 1000;
       this.snoozedUntilByRule.set(currentAlert.ruleId, nowMs + snoozeMs);
       this.deps.watcher.resetLastSignature?.();

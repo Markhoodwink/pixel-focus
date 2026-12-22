@@ -27,6 +27,15 @@ export const OverlayView: React.FC<OverlayViewProps> = ({ controller }) => {
 
   const isPreview = Boolean(activeAlert?.isPreview);
   const isBrowserTab = Boolean(activeAlert?.isBrowserTab);
+  const isMessenger = Boolean(activeAlert?.isMessenger);
+  const canSnooze = activeAlert?.canSnooze !== false;
+  const canMarkAsMusic = Boolean(activeAlert?.canMarkAsMusic);
+
+  const handlePauseSession = () => {
+    if (!activeSession) return;
+    const elapsedSec = computeActiveElapsedSec(activeSession, controller.nowMs);
+    void controller.pauseSession(activeSession.id, elapsedSec);
+  };
 
   return (
     <div
@@ -105,67 +114,134 @@ export const OverlayView: React.FC<OverlayViewProps> = ({ controller }) => {
                 Закрыть проверку
               </PixelButton>
             </div>
+          ) : isMessenger ? (
+            <div className="space-y-2">
+              {!canSnooze ? (
+                <div
+                  className="rounded-[8px] border px-3 py-1.5 text-center text-[12px]"
+                  style={{
+                    borderColor: 'var(--pf-hairline)',
+                    backgroundColor: 'var(--pf-bg)',
+                    color: 'var(--pf-text-muted)',
+                  }}
+                >
+                  Лимит «Отложить» за блок исчерпан
+                </div>
+              ) : null}
+              <div
+                className={`grid grid-cols-1 gap-2 ${canSnooze ? 'sm:grid-cols-3' : 'sm:grid-cols-2'}`}
+              >
+                <PixelButton
+                  size="md"
+                  variant="primary"
+                  className="w-full"
+                  onClick={() => void controller.resolveDistraction('resisted', 'minimize')}
+                >
+                  Отбить (закрыть до перерыва)
+                </PixelButton>
+                {canSnooze ? (
+                  <PixelButton
+                    size="md"
+                    variant="secondary"
+                    className="w-full"
+                    onClick={() => void controller.resolveDistraction('snoozed')}
+                  >
+                    Отложить ({snoozeMinutes} мин)
+                  </PixelButton>
+                ) : null}
+                <PixelButton
+                  size="md"
+                  variant="neutral"
+                  className="w-full"
+                  onClick={handlePauseSession}
+                >
+                  Пауза сессии
+                </PixelButton>
+              </div>
+            </div>
           ) : isBrowserTab ? (
-            <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
+            <div className="space-y-2">
+              <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
+                <PixelButton
+                  size="md"
+                  variant="primary"
+                  className="w-full"
+                  onClick={() => void controller.resolveDistraction('resisted', 'close-tab')}
+                >
+                  Закрыть вкладку
+                </PixelButton>
+                <PixelButton
+                  size="md"
+                  variant="secondary"
+                  className="w-full"
+                  onClick={() => void controller.resolveDistraction('resisted', 'minimize')}
+                >
+                  Свернуть браузер
+                </PixelButton>
+                <PixelButton
+                  size="md"
+                  variant="secondary"
+                  className="w-full"
+                  onClick={() => void controller.resolveDistraction('snoozed')}
+                >
+                  Ещё {snoozeMinutes} мин
+                </PixelButton>
+                <PixelButton
+                  size="md"
+                  variant="danger"
+                  className="w-full"
+                  onClick={() => void controller.resolveDistraction('broken')}
+                >
+                  Завершить фокус
+                </PixelButton>
+              </div>
               <PixelButton
-                size="md"
-                variant="primary"
+                size="sm"
+                variant="neutral"
                 className="w-full"
-                onClick={() => void controller.resolveDistraction('resisted', 'close-tab')}
+                onClick={() => void controller.resolveDistraction('false_positive_music')}
               >
-                Закрыть вкладку
-              </PixelButton>
-              <PixelButton
-                size="md"
-                variant="secondary"
-                className="w-full"
-                onClick={() => void controller.resolveDistraction('resisted', 'minimize')}
-              >
-                Свернуть браузер
-              </PixelButton>
-              <PixelButton
-                size="md"
-                variant="secondary"
-                className="w-full"
-                onClick={() => void controller.resolveDistraction('snoozed')}
-              >
-                Ещё {snoozeMinutes} мин
-              </PixelButton>
-              <PixelButton
-                size="md"
-                variant="danger"
-                className="w-full"
-                onClick={() => void controller.resolveDistraction('broken')}
-              >
-                Завершить фокус
+                Это фоновая музыка
               </PixelButton>
             </div>
           ) : (
-            <div className="grid grid-cols-1 gap-2 sm:grid-cols-3">
-              <PixelButton
-                size="md"
-                variant="primary"
-                className="w-full"
-                onClick={() => void controller.resolveDistraction('resisted', 'minimize')}
-              >
-                Свернуть окно
-              </PixelButton>
-              <PixelButton
-                size="md"
-                variant="secondary"
-                className="w-full"
-                onClick={() => void controller.resolveDistraction('snoozed')}
-              >
-                Ещё {snoozeMinutes} мин
-              </PixelButton>
-              <PixelButton
-                size="md"
-                variant="danger"
-                className="w-full"
-                onClick={() => void controller.resolveDistraction('broken')}
-              >
-                Завершить фокус
-              </PixelButton>
+            <div className="space-y-2">
+              <div className="grid grid-cols-1 gap-2 sm:grid-cols-3">
+                <PixelButton
+                  size="md"
+                  variant="primary"
+                  className="w-full"
+                  onClick={() => void controller.resolveDistraction('resisted', 'minimize')}
+                >
+                  Свернуть окно
+                </PixelButton>
+                <PixelButton
+                  size="md"
+                  variant="secondary"
+                  className="w-full"
+                  onClick={() => void controller.resolveDistraction('snoozed')}
+                >
+                  Ещё {snoozeMinutes} мин
+                </PixelButton>
+                <PixelButton
+                  size="md"
+                  variant="danger"
+                  className="w-full"
+                  onClick={() => void controller.resolveDistraction('broken')}
+                >
+                  Завершить фокус
+                </PixelButton>
+              </div>
+              {canMarkAsMusic ? (
+                <PixelButton
+                  size="sm"
+                  variant="neutral"
+                  className="w-full"
+                  onClick={() => void controller.resolveDistraction('false_positive_music')}
+                >
+                  Это фоновая музыка
+                </PixelButton>
+              ) : null}
             </div>
           )}
         </div>

@@ -634,6 +634,7 @@ class PixelFocusRepository(private val appContext: Context) {
         appLabel: String,
         action: String,
         nowMs: Long = System.currentTimeMillis(),
+        classification: String? = null,
     ) {
         val active = _state.value.activeSession ?: return
         val now = Instant.now().toString()
@@ -647,6 +648,7 @@ class PixelFocusRepository(private val appContext: Context) {
             processName = packageName,
             windowTitle = appLabel,
             action = action,
+            classification = classification ?: if (action == "false_positive_music") "false_positive_music" else "real",
             occurredAt = now,
         )
         val evtMutation = SyncMutationFactory.distractionLog(
@@ -665,16 +667,34 @@ class PixelFocusRepository(private val appContext: Context) {
         }
     }
 
+    fun markExportTimestamp(kind: String, exportedAt: String = Instant.now().toString()) {
+        val now = Instant.now().toString()
+        dispatchMutation(
+            SyncMutationFactory.exportMarkTimestamp(
+                id = UUID.randomUUID().toString(),
+                timestamp = now,
+                clientId = _localConfig.value.clientId,
+                kind = kind,
+                exportedAt = exportedAt,
+            ),
+        )
+    }
+
     fun updateSettings(
         themeId: String? = null,
         colorScheme: String? = null,
         dailyGoalMinutes: Int? = null,
+        weekdayGoalMin: Int? = null,
+        weekendGoalMin: Int? = null,
         dailyFatigueMinutes: Int? = null,
         ambientSound: String? = null,
         ambientVolume: Double? = null,
         antiDistractionEnabled: Boolean? = null,
         snoozeMinutes: Int? = null,
         minimizeOnReturn: Boolean? = null,
+        shieldStartGraceSec: Int? = null,
+        musicWhitelistPatterns: List<String>? = null,
+        messengerSnoozeLimitPerBlock: Int? = null,
         customBreakIdeas: List<String>? = null,
     ) {
         val now = Instant.now().toString()
@@ -687,12 +707,17 @@ class PixelFocusRepository(private val appContext: Context) {
                 themeId = themeId,
                 colorScheme = colorScheme,
                 dailyGoalMinutes = dailyGoalMinutes,
+                weekdayGoalMin = weekdayGoalMin,
+                weekendGoalMin = weekendGoalMin,
                 dailyFatigueMinutes = dailyFatigueMinutes,
                 ambientSound = ambientSound,
                 ambientVolume = ambientVolume,
                 antiDistractionEnabled = antiDistractionEnabled,
                 snoozeMinutes = snoozeMinutes,
                 minimizeOnReturn = minimizeOnReturn,
+                shieldStartGraceSec = shieldStartGraceSec,
+                musicWhitelistPatterns = musicWhitelistPatterns,
+                messengerSnoozeLimitPerBlock = messengerSnoozeLimitPerBlock,
                 customBreakIdeas = customBreakIdeas,
             ),
         )

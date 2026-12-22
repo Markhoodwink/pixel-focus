@@ -17,6 +17,7 @@ import {
   FocusMode,
   FocusSession,
   PublicSyncState,
+  SyncedSettings,
   SyncState,
 } from './types.js';
 
@@ -36,6 +37,8 @@ export function toPublicSyncState(state: SyncState): PublicSyncState {
     settings: normalizeSyncedSettings(state.settings, state.updatedAt),
     ...(mobileScreenTime ? { mobileScreenTime } : {}),
     resolveQueue: normalizeResolveQueue(state.resolveQueue),
+    lastAuditExportAt: state.lastAuditExportAt ?? null,
+    lastNotebookExportAt: state.lastNotebookExportAt ?? null,
     updatedAt: state.updatedAt,
   };
 }
@@ -228,4 +231,57 @@ export function withStatePatch(
     applied: true,
     state: { ...state, ...patch, updatedAt: nextUpdatedAt, appliedMutationIds: nextIds },
   };
+}
+
+export function applySettingsUpdate(
+  state: SyncState,
+  payload: Partial<Omit<SyncedSettings, 'updatedAt'>> & { updatedAt: string },
+  nextUpdatedAt: string,
+  nextIds: string[],
+): { state: SyncState; applied: boolean } {
+  const hasRulesUpdate = Array.isArray(payload.distractionRules);
+  const hasIdeasUpdate = Array.isArray(payload.customBreakIdeas);
+  const hasMusicUpdate = Array.isArray(payload.musicWhitelistPatterns);
+  const syncGoalPatch: Partial<SyncedSettings> = {};
+  if (payload.weekdayGoalMin !== undefined && payload.dailyGoalMinutes === undefined) {
+    syncGoalPatch.dailyGoalMinutes = payload.weekdayGoalMin;
+  } else if (payload.dailyGoalMinutes !== undefined && payload.weekdayGoalMin === undefined) {
+    syncGoalPatch.weekdayGoalMin = payload.dailyGoalMinutes;
+  }
+  const mergedRaw = {
+    ...state.settings,
+    ...payload,
+    ...syncGoalPatch,
+    distractionRules: hasRulesUpdate
+      ? payload.distractionRules!.map((rule) => ({ ...rule }))
+      : state.settings.distractionRules,
+    customBreakIdeas: hasIdeasUpdate
+      ? [...payload.customBreakIdeas!]
+      : state.settings.customBreakIdeas,
+    musicWhitelistPatterns: hasMusicUpdate
+      ? [...payload.musicWhitelistPatterns!]
+      : state.settings.musicWhitelistPatterns,
+  };
+  const settings = normalizeSyncedSettings(mergedRaw, payload.updatedAt);
+  return withStatePatch(state, nextUpdatedAt, nextIds, { settings });
+}
+
+export function applyExportMarkTimestamp(
+  state: SyncState,
+  payload: { kind: 'audit' | 'notebook'; exportedAt: string },
+  timestamp: string,
+  nextUpdatedAt: string,
+  nextIds: string[],
+): { state: SyncState; applied: boolean } {
+  const iso =
+    typeof payload.exportedAt === 'string' && payload.exportedAt.length > 0
+      ? payload.exportedAt
+      : timestamp;
+  if (payload.kind === 'audit') {
+    return withStatePatch(state, nextUpdatedAt, nextIds, { lastAuditExportAt: iso });
+  }
+  if (payload.kind === 'notebook') {
+    return withStatePatch(state, nextUpdatedAt, nextIds, { lastNotebookExportAt: iso });
+  }
+  return withStatePatch(state, nextUpdatedAt, nextIds);
 }

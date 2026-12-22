@@ -93,7 +93,7 @@ function createBaseSnapshot(): AppSnapshot {
 }
 
 function createBridge(initial: AppSnapshot, dispatchMutation = vi.fn().mockResolvedValue(initial)): PixelFocusBridge {
-  const upd: AppUpdateState = { status: 'dev', currentVersion: '1.5.0' };
+  const upd: AppUpdateState = { status: 'dev', currentVersion: '1.6.0' };
   return {
     getSnapshot: vi.fn().mockResolvedValue(initial),
     dispatchMutation,

@@ -66,6 +66,11 @@ export interface DistractionAlert {
   bounds?: WindowBounds | null;
   isMaximized?: boolean;
   isBrowserTab?: boolean;
+  isMessenger?: boolean;
+  canSnooze?: boolean;
+  messengerSnoozesUsed?: number;
+  messengerSnoozeLimit?: number;
+  canMarkAsMusic?: boolean;
   snoozeMinutes: number;
   isPreview?: boolean;
 }

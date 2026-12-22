@@ -266,4 +266,86 @@ class DistractionShieldTrackerTest {
         assertEquals(ShieldDecision.Dismiss, shieldOff)
         assertFalse(tracker.isOverlayShowing())
     }
+
+    @Test
+    fun `enforces 60s start grace buffer, music whitelist, and messenger snooze cap per block`() {
+        val tracker = DistractionShieldTracker(selfPkg)
+        val blockKey = "sess-1:r1"
+
+        // During 60s start grace window -> suppressed
+        val graceDecision = tracker.evaluatePoll(
+            polledPackage = telegramPkg,
+            nowMs = 10_000L,
+            shieldEnabled = true,
+            blockedPackages = blocked,
+            launcherPackages = launchers,
+            sessionElapsedSec = 25,
+            shieldStartGraceSec = 60,
+        )
+        assertEquals(ShieldDecision.KeepCurrent, graceDecision)
+        assertFalse(tracker.isOverlayShowing())
+
+        // After 60s grace window -> Telegram allowed 1 snooze per block
+        assertTrue(tracker.canSnoozePackage(telegramPkg, blockKey, messengerSnoozeLimitPerBlock = 1))
+        val afterGrace = tracker.evaluatePoll(
+            polledPackage = telegramPkg,
+            nowMs = 70_000L,
+            shieldEnabled = true,
+            blockedPackages = blocked,
+            launcherPackages = launchers,
+            sessionElapsedSec = 70,
+            shieldStartGraceSec = 60,
+        )
+        assertEquals(ShieldDecision.ShowOrUpdate(telegramPkg, isNewEpisode = true), afterGrace)
+
+        assertTrue(
+            tracker.onExplicitAction(
+                packageName = telegramPkg,
+                action = "snoozed",
+                nowMs = 71_000L,
+                snoozeMinutes = 5,
+                sessionBlockKey = blockKey,
+                messengerSnoozeLimitPerBlock = 1,
+            ),
+        )
+        // Limit reached for this block
+        assertFalse(tracker.canSnoozePackage(telegramPkg, blockKey, messengerSnoozeLimitPerBlock = 1))
+
+        // After snooze expires, second snooze attempt is REJECTED
+        tracker.evaluatePoll(
+            polledPackage = telegramPkg,
+            nowMs = 71_000L + 6 * 60_000L,
+            shieldEnabled = true,
+            blockedPackages = blocked,
+            launcherPackages = launchers,
+            sessionElapsedSec = 430,
+            shieldStartGraceSec = 60,
+        )
+        assertFalse(
+            tracker.onExplicitAction(
+                packageName = telegramPkg,
+                action = "snoozed",
+                nowMs = 72_000L + 6 * 60_000L,
+                snoozeMinutes = 5,
+                sessionBlockKey = blockKey,
+                messengerSnoozeLimitPerBlock = 1,
+            ),
+        )
+        assertTrue(tracker.isOverlayShowing())
+
+        // Whitelisted music package/label is skipped
+        val ytPkg = "com.google.android.youtube"
+        val musicDecision = tracker.evaluatePoll(
+            polledPackage = ytPkg,
+            nowMs = 500_000L,
+            shieldEnabled = true,
+            blockedPackages = setOf(ytPkg),
+            launcherPackages = launchers,
+            sessionElapsedSec = 500,
+            shieldStartGraceSec = 60,
+            musicWhitelistPatterns = listOf("YouTube Music", "Lofi"),
+            appLabelResolver = { "YouTube Music" },
+        )
+        assertEquals(ShieldDecision.KeepCurrent, musicDecision)
+    }
 }
