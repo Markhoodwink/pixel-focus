@@ -5,6 +5,7 @@ import {
   createInitialSyncState,
   normalizeCustomSounds,
   normalizeMobileScreenTime,
+  normalizeResolveQueue,
   normalizeSyncedSettings,
   SyncMutation,
   SyncState,
@@ -41,6 +42,7 @@ export class JsonFileStore {
         customSounds: normalizeCustomSounds(parsed.customSounds),
         settings: normalizeSyncedSettings(parsed.settings, fallback.settings.updatedAt),
         ...(mobileScreenTime ? { mobileScreenTime } : {}),
+        resolveQueue: normalizeResolveQueue(parsed.resolveQueue),
         updatedAt: typeof parsed.updatedAt === 'string' ? parsed.updatedAt : fallback.updatedAt,
         appliedMutationIds: Array.isArray(parsed.appliedMutationIds)
           ? parsed.appliedMutationIds

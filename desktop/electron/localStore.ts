@@ -9,6 +9,7 @@ import {
   LocalDesktopConfig,
   normalizeCustomSounds,
   normalizeMobileScreenTime,
+  normalizeResolveQueue,
   normalizeSyncedSettings,
   PublicSyncState,
   SyncMutation,
@@ -42,6 +43,10 @@ const VALID_MUTATION_TYPES = new Set<string>([
   'session:extendBreak',
   'session:startNextRound',
   'session:updateNote',
+  'session:updateReview',
+  'resolveQueue:add',
+  'resolveQueue:attempt',
+  'resolveQueue:delete',
   'session:cancel',
   'distraction:log',
   'settings:update',
@@ -98,6 +103,7 @@ export class LocalDesktopStore {
                 fallbackState.settings.updatedAt,
               ),
               ...(parsedScreenTime ? { mobileScreenTime: parsedScreenTime } : {}),
+              resolveQueue: normalizeResolveQueue(parsedState.resolveQueue),
               updatedAt:
                 typeof parsedState.updatedAt === 'string'
                   ? parsedState.updatedAt
@@ -198,6 +204,7 @@ export class LocalDesktopStore {
       customSounds: normalizeCustomSounds(remoteState.customSounds),
       settings: remoteSettings,
       ...(remoteScreenTime ? { mobileScreenTime: remoteScreenTime } : {}),
+      resolveQueue: normalizeResolveQueue(remoteState.resolveQueue),
       updatedAt:
         typeof remoteState.updatedAt === 'string'
           ? remoteState.updatedAt

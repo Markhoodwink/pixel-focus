@@ -79,6 +79,15 @@ data class RecentSessionItem(
     val protocol: String? = null,
     val cycleGoal: String? = null,
     val focusQuality: Int? = null,
+    val workType: String? = null,
+    val isDraft: Boolean = false,
+    val topic: String? = null,
+    val olympiadMeta: OlympiadMeta? = null,
+    val checkFormat: String? = null,
+    val fatigueAfter: Int? = null,
+    val breakContext: String? = null,
+    val nextStep: String? = null,
+    val problemsCount: Int = 0,
 )
 
 object StatsCalculator {
@@ -343,6 +352,15 @@ object StatsCalculator {
                     protocol = session.protocol,
                     cycleGoal = normalizeCycleGoal(session.cycleGoal),
                     focusQuality = normalizeFocusQuality(session.focusQuality),
+                    workType = session.workType,
+                    isDraft = session.isDraft == true,
+                    topic = session.topic,
+                    olympiadMeta = session.olympiadMeta,
+                    checkFormat = session.checkFormat,
+                    fatigueAfter = session.fatigueAfter,
+                    breakContext = session.breakContext,
+                    nextStep = session.nextStep,
+                    problemsCount = session.problems?.size ?: 0,
                 )
             }
     }

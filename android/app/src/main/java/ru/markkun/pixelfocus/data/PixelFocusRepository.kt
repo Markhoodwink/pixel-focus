@@ -131,6 +131,9 @@ class PixelFocusRepository(private val appContext: Context) {
         defaultDurationMinutes: Int,
         defaultProtocol: String? = null,
         customCycle: CustomCycleConfig? = null,
+        workType: String? = null,
+        physicsSubkind: String? = null,
+        perProblemEnabled: Boolean? = null,
     ): FocusMode {
         val now = Instant.now().toString()
         val resolvedProtocol = defaultProtocol?.let { StudyCycles.normalizeProtocolId(it, defaultTimerKind) }
@@ -143,6 +146,9 @@ class PixelFocusRepository(private val appContext: Context) {
             defaultDurationMinutes = defaultDurationMinutes.coerceIn(1, 480),
             defaultProtocol = resolvedProtocol,
             customCycle = resolvedCycle,
+            workType = workType ?: OlympiadHelpers.inferWorkType(null, physicsSubkind, name),
+            physicsSubkind = physicsSubkind,
+            perProblemEnabled = perProblemEnabled,
             order = _state.value.modes.size,
             createdAt = now,
             updatedAt = now,
@@ -158,6 +164,23 @@ class PixelFocusRepository(private val appContext: Context) {
         return mode
     }
 
+    fun addMissingPhysicsTemplates(): Int {
+        val missing = OlympiadHelpers.getMissingPhysicsTemplates(_state.value.modes)
+        for (tpl in missing) {
+            createMode(
+                name = tpl.name,
+                icon = tpl.icon,
+                defaultTimerKind = tpl.defaultTimerKind,
+                defaultDurationMinutes = tpl.defaultDurationMinutes,
+                defaultProtocol = tpl.defaultProtocol,
+                workType = tpl.workType,
+                physicsSubkind = tpl.physicsSubkind,
+                perProblemEnabled = tpl.perProblemEnabled,
+            )
+        }
+        return missing.size
+    }
+
     fun updateMode(
         id: String,
         name: String,
@@ -166,6 +189,9 @@ class PixelFocusRepository(private val appContext: Context) {
         defaultDurationMinutes: Int,
         defaultProtocol: String? = null,
         customCycle: CustomCycleConfig? = null,
+        workType: String? = null,
+        physicsSubkind: String? = null,
+        perProblemEnabled: Boolean? = null,
     ) {
         val now = Instant.now().toString()
         val resolvedProtocol = defaultProtocol?.let { StudyCycles.normalizeProtocolId(it, defaultTimerKind) }
@@ -182,6 +208,9 @@ class PixelFocusRepository(private val appContext: Context) {
                 defaultDurationMinutes = defaultDurationMinutes.coerceIn(1, 480),
                 defaultProtocol = resolvedProtocol,
                 customCycle = resolvedCycle,
+                workType = workType,
+                physicsSubkind = physicsSubkind,
+                perProblemEnabled = perProblemEnabled,
             ),
         )
     }
@@ -260,6 +289,7 @@ class PixelFocusRepository(private val appContext: Context) {
             completedFocusRounds = 0,
             overtimeAddedSec = 0,
             lastSavedRoundSessionId = null,
+            workType = OlympiadHelpers.inferWorkType(mode),
         )
         dispatchMutation(
             SyncMutationFactory.sessionStart(
@@ -331,6 +361,79 @@ class PixelFocusRepository(private val appContext: Context) {
                 hadBrokenDistraction = status == "broken",
                 note = note,
                 focusQuality = focusQuality,
+            ),
+        )
+    }
+
+    fun finishActiveSessionWithReview(
+        review: SessionReviewInput,
+        nowMs: Long = System.currentTimeMillis(),
+    ) {
+        val active = _state.value.activeSession ?: return
+        val recordId = StateReducer.resolveRoundRecordId(active)
+        val phase = StudyCycles.resolveSessionPhase(active)
+        finishActiveSession(
+            status = if (phase == "focus") "completed_early" else "completed",
+            nowMs = nowMs,
+            note = review.note ?: review.topic,
+            focusQuality = review.focusQuality,
+        )
+        updateSessionReview(recordId, review)
+    }
+
+    fun updateSessionReview(sessionId: String, review: SessionReviewInput) {
+        val now = Instant.now().toString()
+        dispatchMutation(
+            OlympiadMutationFactory.sessionUpdateReview(
+                id = UUID.randomUUID().toString(),
+                timestamp = now,
+                clientId = _localConfig.value.clientId,
+                sessionId = sessionId,
+                review = review,
+            ),
+        )
+    }
+
+    fun addResolveQueueItem(item: ResolveQueueItem) {
+        val now = Instant.now().toString()
+        dispatchMutation(
+            OlympiadMutationFactory.resolveQueueAdd(
+                id = UUID.randomUUID().toString(),
+                timestamp = now,
+                clientId = _localConfig.value.clientId,
+                item = item,
+            ),
+        )
+    }
+
+    fun attemptResolveQueueItem(
+        itemId: String,
+        result: String,
+        nextDelayDays: Int = 7,
+        note: String? = null,
+    ) {
+        val now = Instant.now().toString()
+        dispatchMutation(
+            OlympiadMutationFactory.resolveQueueAttempt(
+                id = UUID.randomUUID().toString(),
+                timestamp = now,
+                clientId = _localConfig.value.clientId,
+                itemId = itemId,
+                result = result,
+                nextDelayDays = nextDelayDays,
+                note = note,
+            ),
+        )
+    }
+
+    fun deleteResolveQueueItem(itemId: String) {
+        val now = Instant.now().toString()
+        dispatchMutation(
+            OlympiadMutationFactory.resolveQueueDelete(
+                id = UUID.randomUUID().toString(),
+                timestamp = now,
+                clientId = _localConfig.value.clientId,
+                itemId = itemId,
             ),
         )
     }

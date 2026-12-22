@@ -1,16 +1,18 @@
 import React from 'react';
 import {
   formatFocusQualityLabel,
+  formatOlympiadLabel,
   formatProtocolShortLabel,
   RecentSessionItem,
 } from '@pixel-focus/shared';
 import { formatShortDurationRu } from '../../utils/formatters';
 import { ChevronRightIcon, FocusIcon } from '../Icons';
-import { PixelCard } from '../PixelUI';
+import { PixelBadge, PixelCard } from '../PixelUI';
 
 interface RecentSessionsCardProps {
   sessions: RecentSessionItem[];
   onOpenStats?: () => void;
+  onEditSession?: (sessionId: string) => void;
 }
 
 function formatTimeShortRu(iso: string): string {
@@ -29,6 +31,7 @@ function formatTimeShortRu(iso: string): string {
 export const RecentSessionsCard: React.FC<RecentSessionsCardProps> = ({
   sessions,
   onOpenStats,
+  onEditSession,
 }) => {
   return (
     <PixelCard alt className="flex flex-col gap-3 p-4">
@@ -94,25 +97,45 @@ export const RecentSessionsCard: React.FC<RecentSessionsCardProps> = ({
                       {formatProtocolShortLabel(item.protocol)}
                     </span>
                   ) : null}
+                  {item.isDraft ? (
+                    <PixelBadge tone="warning" className="px-1.5 py-0 text-[10px]">Черновик</PixelBadge>
+                  ) : null}
                   {item.focusQuality ? (
                     <span className="text-[11px]" style={{ color: 'var(--pf-text-secondary)' }}>
                       · {formatFocusQualityLabel(item.focusQuality)}
                     </span>
                   ) : null}
                 </div>
-                <span
-                  className="font-mono-meta shrink-0 text-[11px]"
-                  style={{ color: 'var(--pf-text-muted)' }}
-                >
-                  {formatShortDurationRu(item.elapsedSec)} · {formatTimeShortRu(item.endedAt)}
-                </span>
+                <div className="flex shrink-0 items-center gap-2">
+                  {onEditSession && item.isDraft ? (
+                    <button
+                      type="button"
+                      onClick={() => onEditSession(item.id)}
+                      className="text-[11px] font-medium transition-colors hover:opacity-80"
+                      style={{ color: 'var(--pf-accent)' }}
+                    >
+                      Заполнить
+                    </button>
+                  ) : null}
+                  <span
+                    className="font-mono-meta text-[11px]"
+                    style={{ color: 'var(--pf-text-muted)' }}
+                  >
+                    {formatShortDurationRu(item.elapsedSec)} · {formatTimeShortRu(item.endedAt)}
+                  </span>
+                </div>
               </div>
+              {item.olympiadMeta || item.topic ? (
+                <div className="truncate text-[12px]" style={{ color: 'var(--pf-text-secondary)' }}>
+                  {formatOlympiadLabel(item.olympiadMeta) || item.topic}
+                </div>
+              ) : null}
               {item.cycleGoal ? (
                 <div className="truncate text-[12px]" style={{ color: 'var(--pf-text-muted)' }}>
                   Цель: {item.cycleGoal}
                 </div>
               ) : null}
-              {item.note ? (
+              {item.note && item.note !== item.topic ? (
                 <div className="truncate text-[12px]" style={{ color: 'var(--pf-text-secondary)' }}>
                   «{item.note}»
                 </div>

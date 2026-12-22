@@ -1,11 +1,16 @@
 import React from 'react';
-import { RecentSessionItem } from '@pixel-focus/shared';
+import {
+  formatOlympiadLabel,
+  formatWorkTypeLabel,
+  RecentSessionItem,
+} from '@pixel-focus/shared';
 import { formatShortDurationRu } from '../../utils/formatters';
 import { FocusIcon } from '../Icons';
-import { PixelCard } from '../PixelUI';
+import { PixelBadge, PixelButton, PixelCard } from '../PixelUI';
 
 interface SessionJournalCardProps {
   recentSessions: RecentSessionItem[];
+  onEditSession?: (sessionId: string) => void;
 }
 
 function formatEndedAtRu(iso: string): string {
@@ -23,6 +28,7 @@ function formatEndedAtRu(iso: string): string {
 
 export const SessionJournalCard: React.FC<SessionJournalCardProps> = ({
   recentSessions,
+  onEditSession,
 }) => {
   return (
     <PixelCard alt className="p-5">
@@ -68,16 +74,58 @@ export const SessionJournalCard: React.FC<SessionJournalCardProps> = ({
                     />
                     <span>{item.isClean ? 'Чисто' : 'Срыв'}</span>
                   </span>
+                  {item.workType ? (
+                    <span className="text-[11px]" style={{ color: 'var(--pf-text-muted)' }}>
+                      {formatWorkTypeLabel(item.workType)}
+                    </span>
+                  ) : null}
+                  {item.isDraft ? (
+                    <PixelBadge tone="warning" className="px-1.5 py-0 text-[10px]">
+                      Черновик
+                    </PixelBadge>
+                  ) : null}
+                  {item.problemsCount ? (
+                    <span className="font-mono-meta text-[11px]" style={{ color: 'var(--pf-text-muted)' }}>
+                      · Задач: {item.problemsCount}
+                    </span>
+                  ) : null}
                 </div>
-                <div className="font-mono-meta flex items-center gap-2 text-[12px]" style={{ color: 'var(--pf-text-muted)' }}>
-                  <span style={{ color: 'var(--pf-text)' }}>
-                    {formatShortDurationRu(item.elapsedSec)}
-                  </span>
-                  <span>·</span>
-                  <span>{formatEndedAtRu(item.endedAt)}</span>
+                <div className="flex items-center gap-2">
+                  {onEditSession ? (
+                    <PixelButton
+                      size="xs"
+                      variant={item.isDraft ? 'secondary' : 'neutral'}
+                      onClick={() => onEditSession(item.id)}
+                    >
+                      {item.isDraft ? 'Заполнить' : 'Изменить'}
+                    </PixelButton>
+                  ) : null}
+                  <div className="font-mono-meta flex items-center gap-2 text-[12px]" style={{ color: 'var(--pf-text-muted)' }}>
+                    <span style={{ color: 'var(--pf-text)' }}>
+                      {formatShortDurationRu(item.elapsedSec)}
+                    </span>
+                    <span>·</span>
+                    <span>{formatEndedAtRu(item.endedAt)}</span>
+                  </div>
                 </div>
               </div>
-              {item.note ? (
+              {item.olympiadMeta || item.topic ? (
+                <p
+                  className="pl-6 text-[13px] font-medium leading-snug"
+                  style={{ color: 'var(--pf-text-secondary)' }}
+                >
+                  {formatOlympiadLabel(item.olympiadMeta) || item.topic}
+                </p>
+              ) : null}
+              {item.nextStep ? (
+                <p
+                  className="pl-6 text-[12px] leading-snug"
+                  style={{ color: 'var(--pf-text-muted)' }}
+                >
+                  Дальше: {item.nextStep}
+                </p>
+              ) : null}
+              {item.note && item.note !== item.topic && item.note !== item.nextStep ? (
                 <p
                   className="pl-6 text-[13px] leading-snug"
                   style={{ color: 'var(--pf-text-secondary)' }}

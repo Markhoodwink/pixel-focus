@@ -1,4 +1,4 @@
-import React, { useMemo } from 'react';
+import React, { useMemo, useState } from 'react';
 import {
   computeAchievements,
   computeDailyGoalProgress,
@@ -8,7 +8,8 @@ import {
 } from '@pixel-focus/shared';
 import { FocusIcon } from '../components/Icons';
 import { InsightsSection } from '../components/insights/InsightsSection';
-import { PixelCard } from '../components/PixelUI';
+import { PixelCard, PixelModal } from '../components/PixelUI';
+import { SessionReviewForm } from '../components/review/SessionReviewForm';
 import { AchievementsGrid } from '../components/stats/AchievementsGrid';
 import { AiExportCard } from '../components/stats/AiExportCard';
 import { MobileScreenTimeCard } from '../components/stats/MobileScreenTimeCard';
@@ -28,6 +29,7 @@ interface StatsViewProps {
 
 export const StatsView: React.FC<StatsViewProps> = ({ controller }) => {
   const { sessions, distractionEvents, modes, settings, mobileScreenTime } = controller.snapshot.state;
+  const [editingSessionId, setEditingSessionId] = useState<string | null>(null);
   const stats = useMemo(
     () => computeFocusStats(sessions, distractionEvents, modes),
     [sessions, distractionEvents, modes],
@@ -401,7 +403,54 @@ export const StatsView: React.FC<StatsViewProps> = ({ controller }) => {
 
       <AchievementsGrid achievements={achievements} />
 
-      <SessionJournalCard recentSessions={recentSessions} />
+      <SessionJournalCard
+        recentSessions={recentSessions}
+        onEditSession={(id) => setEditingSessionId(id)}
+      />
+
+      {(() => {
+        const editingSession = editingSessionId
+          ? sessions.find((s) => s.id === editingSessionId) ?? null
+          : null;
+        const editingMode = editingSession
+          ? modes.find((m) => m.id === editingSession.modeId) ?? { name: editingSession.modeName }
+          : null;
+        return (
+          <PixelModal
+            open={Boolean(editingSession)}
+            size="lg"
+            title={editingSession?.isDraft ? 'Заполнить черновик сессии' : 'Редактировать итог сессии'}
+            onClose={() => setEditingSessionId(null)}
+          >
+            {editingSession ? (
+              <SessionReviewForm
+                mode={editingMode}
+                initial={editingSession}
+                modeLabel={`${editingSession.modeName} · ${formatDurationRu(editingSession.elapsedSec)}`}
+                secondaryLabel={editingSession.isDraft ? 'Оставить черновиком' : 'Отмена'}
+                onSave={async (review) => {
+                  await controller.updateSessionReview({
+                    sessionId: editingSession.id,
+                    ...review,
+                    isDraft: false,
+                  });
+                  setEditingSessionId(null);
+                }}
+                onSaveDraft={async (partial) => {
+                  if (editingSession.isDraft) {
+                    await controller.updateSessionReview({
+                      sessionId: editingSession.id,
+                      ...partial,
+                      isDraft: true,
+                    });
+                  }
+                  setEditingSessionId(null);
+                }}
+              />
+            ) : null}
+          </PixelModal>
+        );
+      })()}
     </div>
   );
 };

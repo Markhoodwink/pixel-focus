@@ -1,4 +1,16 @@
-export const APP_VERSION = '1.4.0';
+import type {
+  BreakContext,
+  CheckFormat,
+  FatigueLevel,
+  OlympiadMeta,
+  PhysicsSubkind,
+  ResolveQueueItem,
+  SessionProblemEntry,
+  SessionReviewPayload,
+  WorkType,
+} from './olympiad.js';
+
+export const APP_VERSION = '1.5.0';
 
 export type ThemeId = 'new-year' | 'tropical-forest' | 'midnight-aurora';
 export type ColorScheme = 'light' | 'dark';
@@ -62,6 +74,9 @@ export interface FocusMode {
   defaultDurationMinutes: number;
   defaultProtocol?: StudyProtocolId;
   customCycle?: CustomCycleConfig;
+  workType?: WorkType;
+  physicsSubkind?: PhysicsSubkind | null;
+  perProblemEnabled?: boolean;
   order: number;
   createdAt: string;
   updatedAt: string;
@@ -95,6 +110,7 @@ export interface ActiveSession {
   overtimeAddedSec?: number;
   lastSavedRoundSessionId?: string | null;
   isStandaloneBreak?: boolean;
+  workType?: WorkType;
 }
 
 export type CompletedSessionStatus =
@@ -121,6 +137,15 @@ export interface FocusSession {
   protocol?: StudyProtocolId;
   cycleGoal?: string;
   focusQuality?: FocusQuality;
+  workType?: WorkType;
+  isDraft?: boolean;
+  topic?: string;
+  olympiadMeta?: OlympiadMeta | null;
+  checkFormat?: CheckFormat | null;
+  fatigueAfter?: FatigueLevel | null;
+  breakContext?: BreakContext | null;
+  nextStep?: string;
+  problems?: SessionProblemEntry[];
 }
 
 export type DistractionMatchTarget = 'process' | 'title' | 'both';
@@ -203,6 +228,7 @@ export interface PublicSyncState {
   customSounds: CustomSoundTrack[];
   settings: SyncedSettings;
   mobileScreenTime?: MobileScreenTimeSnapshot | null;
+  resolveQueue?: ResolveQueueItem[];
   updatedAt: string;
 }
 
@@ -231,6 +257,9 @@ export type SyncMutation =
         defaultDurationMinutes: number;
         defaultProtocol?: StudyProtocolId;
         customCycle?: CustomCycleConfig;
+        workType?: WorkType;
+        physicsSubkind?: PhysicsSubkind | null;
+        perProblemEnabled?: boolean;
       };
     }
   | {
@@ -398,6 +427,39 @@ export type SyncMutation =
         note: string;
         focusQuality?: FocusQuality;
       };
+    }
+  | {
+      id: string;
+      timestamp: string;
+      clientId: string;
+      type: 'session:updateReview';
+      payload: SessionReviewPayload;
+    }
+  | {
+      id: string;
+      timestamp: string;
+      clientId: string;
+      type: 'resolveQueue:add';
+      payload: { item: ResolveQueueItem };
+    }
+  | {
+      id: string;
+      timestamp: string;
+      clientId: string;
+      type: 'resolveQueue:attempt';
+      payload: {
+        itemId: string;
+        result: 'solved_self' | 'failed';
+        nextDelayDays?: 7 | 14;
+        note?: string;
+      };
+    }
+  | {
+      id: string;
+      timestamp: string;
+      clientId: string;
+      type: 'resolveQueue:delete';
+      payload: { itemId: string };
     }
   | {
       id: string;

@@ -40,6 +40,8 @@ import androidx.compose.ui.window.Dialog
 import ru.markkun.pixelfocus.data.CustomCycleConfig
 import ru.markkun.pixelfocus.data.FOCUS_ICON_CATALOG
 import ru.markkun.pixelfocus.data.FocusMode
+import ru.markkun.pixelfocus.data.OlympiadConstants
+import ru.markkun.pixelfocus.data.OlympiadHelpers
 import ru.markkun.pixelfocus.data.StudyCycles
 import ru.markkun.pixelfocus.ui.MainUiState
 import ru.markkun.pixelfocus.ui.components.FocusIcon
@@ -54,12 +56,14 @@ import ru.markkun.pixelfocus.ui.theme.LocalGlassColors
 @Composable
 fun ModesScreen(
     uiState: MainUiState,
-    onCreateMode: (String, String, String, Int, String?, CustomCycleConfig?) -> Unit,
-    onUpdateMode: (String, String, String, String, Int, String?, CustomCycleConfig?) -> Unit,
+    onCreateMode: (String, String, String, Int, String?, CustomCycleConfig?, String?, String?, Boolean?) -> Unit,
+    onUpdateMode: (String, String, String, String, Int, String?, CustomCycleConfig?, String?, String?, Boolean?) -> Unit,
+    onAddPhysicsTemplates: () -> Unit,
     onDeleteMode: (String) -> Unit,
 ) {
     val g = LocalGlassColors.current
     val modes = uiState.syncState.modes
+    val missingTemplates = remember(modes) { OlympiadHelpers.getMissingPhysicsTemplates(modes) }
     var showCreate by remember { mutableStateOf(false) }
     var editingMode by remember { mutableStateOf<FocusMode?>(null) }
 
@@ -105,6 +109,22 @@ fun ModesScreen(
                         )
                     }
                 }
+                if (missingTemplates.isNotEmpty()) {
+                    Spacer(Modifier.height(10.dp))
+                    GlassButton(
+                        onClick = onAddPhysicsTemplates,
+                        variant = GlassButtonVariant.SECONDARY,
+                        minHeight = 36.dp,
+                        modifier = Modifier.fillMaxWidth(),
+                    ) {
+                        Text(
+                            text = "Добавить шаблоны физики (${missingTemplates.size})",
+                            fontFamily = GlassFontFamily,
+                            fontWeight = FontWeight.Medium,
+                            fontSize = 12.sp,
+                        )
+                    }
+                }
             }
         }
 
@@ -136,11 +156,12 @@ fun ModesScreen(
                 val resolved = StudyCycles.resolveProtocolFromMode(mode)
                 val protoShort = StudyCycles.formatProtocolShortLabel(resolved.protocol)
                 val protoFull = StudyCycles.formatProtocolFullLabel(resolved.protocol)
+                val workLabel = OlympiadHelpers.formatWorkTypeLabel(OlympiadHelpers.inferWorkType(mode))
                 val subtitle = when (resolved.protocol) {
                     "custom_cycle" ->
-                        "$protoFull · ${resolved.customCycle.focusMin}/${resolved.customCycle.shortBreakMin} мин"
-                    "flowmodoro", "stopwatch" -> protoFull
-                    else -> "$protoFull · ${resolved.durationMinutes} мин"
+                        "$workLabel · $protoFull · ${resolved.customCycle.focusMin}/${resolved.customCycle.shortBreakMin} мин"
+                    "flowmodoro", "stopwatch" -> "$workLabel · $protoFull"
+                    else -> "$workLabel · $protoFull · ${resolved.durationMinutes} мин"
                 }
 
                 GlassCard {
@@ -223,8 +244,8 @@ fun ModesScreen(
             title = "Создать режим",
             initialMode = null,
             onDismiss = { showCreate = false },
-            onSave = { name, icon, kind, mins, proto, customCycle ->
-                onCreateMode(name, icon, kind, mins, proto, customCycle)
+            onSave = { name, icon, kind, mins, proto, customCycle, workType, subkind, perProblem ->
+                onCreateMode(name, icon, kind, mins, proto, customCycle, workType, subkind, perProblem)
                 showCreate = false
             },
         )
@@ -236,8 +257,8 @@ fun ModesScreen(
             title = "Редактировать режим",
             initialMode = target,
             onDismiss = { editingMode = null },
-            onSave = { name, icon, kind, mins, proto, customCycle ->
-                onUpdateMode(target.id, name, icon, kind, mins, proto, customCycle)
+            onSave = { name, icon, kind, mins, proto, customCycle, workType, subkind, perProblem ->
+                onUpdateMode(target.id, name, icon, kind, mins, proto, customCycle, workType, subkind, perProblem)
                 editingMode = null
             },
         )
@@ -250,7 +271,7 @@ fun ModeEditorDialog(
     title: String,
     initialMode: FocusMode?,
     onDismiss: () -> Unit,
-    onSave: (String, String, String, Int, String?, CustomCycleConfig?) -> Unit,
+    onSave: (String, String, String, Int, String?, CustomCycleConfig?, String?, String?, Boolean?) -> Unit,
 ) {
     val g = LocalGlassColors.current
     val initialResolved = remember(initialMode) {
@@ -267,6 +288,18 @@ fun ModeEditorDialog(
     }
     var minutes by remember(initialMode) {
         mutableIntStateOf(initialResolved?.durationMinutes ?: 25)
+    }
+    var workType by remember(initialMode) {
+        mutableStateOf(OlympiadHelpers.inferWorkType(initialMode))
+    }
+    var perProblemEnabled by remember(initialMode) {
+        mutableStateOf(
+            OlympiadHelpers.supportsPerProblemInput(
+                initialMode?.name,
+                initialMode?.physicsSubkind,
+                initialMode?.perProblemEnabled,
+            ),
+        )
     }
     var error by remember { mutableStateOf<String?>(null) }
 
@@ -346,6 +379,61 @@ fun ModeEditorDialog(
 
                 Spacer(Modifier.height(12.dp))
                 Text(
+                    text = "Тип нагрузки",
+                    color = g.text,
+                    fontFamily = GlassFontFamily,
+                    fontWeight = FontWeight.Medium,
+                    fontSize = 13.sp,
+                )
+                Spacer(Modifier.height(6.dp))
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(6.dp),
+                ) {
+                    for (opt in OlympiadConstants.WORK_TYPE_OPTIONS) {
+                        val sel = workType == opt.id
+                        Box(
+                            modifier = Modifier
+                                .weight(1f)
+                                .clip(iconShape)
+                                .background(if (sel) g.chipActiveBg else g.surfaceRaised, iconShape)
+                                .border(1.dp, if (sel) g.chipActiveBorder else g.hairline, iconShape)
+                                .clickable { workType = opt.id }
+                                .padding(horizontal = 4.dp, vertical = 8.dp),
+                            contentAlignment = Alignment.Center,
+                        ) {
+                            Text(
+                                text = opt.shortLabel,
+                                color = if (sel) g.chipActiveText else g.textSecondary,
+                                fontFamily = GlassFontFamily,
+                                fontWeight = FontWeight.Medium,
+                                fontSize = 12.sp,
+                                maxLines = 1,
+                            )
+                        }
+                    }
+                }
+
+                Spacer(Modifier.height(8.dp))
+                Box(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .clip(iconShape)
+                        .background(if (perProblemEnabled) g.chipActiveBg else g.surfaceRaised, iconShape)
+                        .border(1.dp, if (perProblemEnabled) g.chipActiveBorder else g.hairline, iconShape)
+                        .clickable { perProblemEnabled = !perProblemEnabled }
+                        .padding(horizontal = 10.dp, vertical = 8.dp),
+                ) {
+                    Text(
+                        text = if (perProblemEnabled) "✓ Позадачный ввод физики включён" else "Позадачный ввод физики (выкл.)",
+                        color = if (perProblemEnabled) g.chipActiveText else g.textSecondary,
+                        fontFamily = GlassFontFamily,
+                        fontSize = 12.sp,
+                    )
+                }
+
+                Spacer(Modifier.height(12.dp))
+                Text(
                     text = "Учебный протокол",
                     color = g.text,
                     fontFamily = GlassFontFamily,
@@ -410,7 +498,17 @@ fun ModeEditorDialog(
                                 } else {
                                     StudyCycles.resolveCycleConfig(protocol, customCycle)?.focusMin ?: minutes
                                 }
-                                onSave(trimmed, icon, timerKind, finalMinutes, protocol, finalCycle)
+                                onSave(
+                                    trimmed,
+                                    icon,
+                                    timerKind,
+                                    finalMinutes,
+                                    protocol,
+                                    finalCycle,
+                                    workType,
+                                    initialMode?.physicsSubkind,
+                                    perProblemEnabled,
+                                )
                             }
                         },
                         variant = GlassButtonVariant.PRIMARY,

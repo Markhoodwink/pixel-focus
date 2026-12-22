@@ -48,6 +48,7 @@ import java.io.File
 import java.time.LocalDate
 import ru.markkun.pixelfocus.data.ExportPeriod
 import ru.markkun.pixelfocus.data.Formatters
+import ru.markkun.pixelfocus.data.SessionReviewInput
 import ru.markkun.pixelfocus.data.StatsExporter
 import ru.markkun.pixelfocus.domain.ScreenTimeReport
 import ru.markkun.pixelfocus.ui.MainUiState
@@ -62,6 +63,7 @@ import ru.markkun.pixelfocus.ui.components.InsightRowCard
 import ru.markkun.pixelfocus.ui.components.ScreenTimeCard
 import ru.markkun.pixelfocus.ui.components.SessionExplorerCard
 import ru.markkun.pixelfocus.ui.components.SessionJournalRow
+import ru.markkun.pixelfocus.ui.components.SessionReviewDialog
 import ru.markkun.pixelfocus.ui.theme.GlassFontFamily
 import ru.markkun.pixelfocus.ui.theme.LocalGlassColors
 
@@ -71,6 +73,7 @@ fun StatsScreen(
     screenTimeReport: ScreenTimeReport? = null,
     onRefreshScreenTime: (Boolean) -> Unit = {},
     onAddPackageToShield: (String) -> Unit = {},
+    onUpdateSessionReview: (String, SessionReviewInput) -> Unit = { _, _ -> },
 ) {
     val g = LocalGlassColors.current
     val context = LocalContext.current
@@ -97,6 +100,7 @@ fun StatsScreen(
 
     var exportPeriod by remember { mutableStateOf(ExportPeriod.DAYS_30) }
     var achievementFilter by remember { mutableStateOf(AchievementStatusFilter.ALL) }
+    var editingSessionId by remember { mutableStateOf<String?>(null) }
     val unlockedCount = remember(uiState.achievements) { uiState.achievements.count { it.unlocked } }
     val filteredAchievements = remember(uiState.achievements, achievementFilter) {
         val base = when (achievementFilter) {
@@ -685,9 +689,34 @@ fun StatsScreen(
                 key = { "sess_${it.id}" },
                 contentType = { "journal_row" },
             ) { sessionItem ->
-                SessionJournalRow(item = sessionItem)
+                SessionJournalRow(
+                    item = sessionItem,
+                    onEdit = { editingSessionId = it },
+                )
             }
         }
+    }
+
+    val editingSession = editingSessionId?.let { id -> uiState.syncState.sessions.find { it.id == id } }
+    if (editingSession != null) {
+        val editingMode = uiState.syncState.modes.find { it.id == editingSession.modeId }
+        SessionReviewDialog(
+            mode = editingMode,
+            modeNameFallback = editingSession.modeName,
+            initial = editingSession,
+            secondaryLabel = if (editingSession.isDraft == true) "Оставить черновиком" else "Отмена",
+            onDismiss = { editingSessionId = null },
+            onSave = { review ->
+                onUpdateSessionReview(editingSession.id, review.copy(isDraft = false))
+                editingSessionId = null
+            },
+            onSaveDraft = { partial ->
+                if (editingSession.isDraft == true) {
+                    onUpdateSessionReview(editingSession.id, partial.copy(isDraft = true))
+                }
+                editingSessionId = null
+            },
+        )
     }
 }
 

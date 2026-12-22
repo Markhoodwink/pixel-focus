@@ -6,14 +6,19 @@ import {
   FocusIconId,
   FocusMode,
   getStudyProtocolPreset,
+  inferWorkType,
   normalizeCustomCycleConfig,
+  PhysicsSubkind,
   resolveCycleConfig,
   resolveProtocolFromMode,
   StudyProtocolId,
+  supportsPerProblemInput,
   TimerKind,
+  WORK_TYPE_OPTIONS,
+  WorkType,
 } from '@pixel-focus/shared';
 import { FocusIcon } from './Icons';
-import { PixelButton, PixelModal } from './PixelUI';
+import { PixelButton, PixelModal, PixelToggle } from './PixelUI';
 import { StudyProtocolPicker } from './StudyProtocolPicker';
 
 interface ModeFormModalProps {
@@ -27,6 +32,9 @@ interface ModeFormModalProps {
     defaultDurationMinutes: number;
     defaultProtocol?: StudyProtocolId;
     customCycle?: CustomCycleConfig;
+    workType?: WorkType;
+    physicsSubkind?: PhysicsSubkind | null;
+    perProblemEnabled?: boolean;
   }) => Promise<void> | void;
 }
 
@@ -40,6 +48,8 @@ export const ModeFormModal: React.FC<ModeFormModalProps> = ({
   const [icon, setIcon] = useState<FocusIconId>('book');
   const [protocol, setProtocol] = useState<StudyProtocolId>('pomodoro_25_5');
   const [customCycle, setCustomCycle] = useState<CustomCycleConfig>({ ...DEFAULT_CUSTOM_CYCLE });
+  const [workType, setWorkType] = useState<WorkType>('active');
+  const [perProblemEnabled, setPerProblemEnabled] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
   useEffect(() => {
@@ -50,11 +60,15 @@ export const ModeFormModal: React.FC<ModeFormModalProps> = ({
       const resolved = resolveProtocolFromMode(editingMode);
       setProtocol(resolved.protocol);
       setCustomCycle(resolved.customCycle);
+      setWorkType(inferWorkType(editingMode));
+      setPerProblemEnabled(supportsPerProblemInput(editingMode));
     } else {
       setName('');
       setIcon('book');
       setProtocol('pomodoro_25_5');
       setCustomCycle({ ...DEFAULT_CUSTOM_CYCLE });
+      setWorkType('active');
+      setPerProblemEnabled(false);
     }
     setError(null);
   }, [open, editingMode]);
@@ -83,6 +97,11 @@ export const ModeFormModal: React.FC<ModeFormModalProps> = ({
       defaultDurationMinutes: durationMinutes,
       defaultProtocol: protocol,
       ...(protocol === 'custom_cycle' ? { customCycle: normalizedCustom } : {}),
+      workType,
+      ...(editingMode?.physicsSubkind !== undefined
+        ? { physicsSubkind: editingMode.physicsSubkind }
+        : {}),
+      perProblemEnabled,
     });
     onClose();
   };
@@ -133,6 +152,38 @@ export const ModeFormModal: React.FC<ModeFormModalProps> = ({
             })}
           </div>
         </div>
+
+        <div>
+          <div className="mb-1.5 text-[13px] font-medium">Тип нагрузки</div>
+          <div className="grid grid-cols-3 gap-1.5" role="group" aria-label="Тип нагрузки">
+            {WORK_TYPE_OPTIONS.map((opt) => {
+              const selected = workType === opt.id;
+              return (
+                <button
+                  key={opt.id}
+                  type="button"
+                  onClick={() => setWorkType(opt.id)}
+                  title={opt.hint}
+                  className="pf-glass-btn h-8 rounded-[8px] px-2 text-[12px] font-medium"
+                  style={{
+                    backgroundColor: selected ? 'var(--pf-surface-raised)' : 'transparent',
+                    borderColor: selected ? 'var(--pf-accent)' : 'var(--pf-hairline)',
+                    color: selected ? 'var(--pf-text)' : 'var(--pf-text-secondary)',
+                  }}
+                >
+                  {opt.label}
+                </button>
+              );
+            })}
+          </div>
+        </div>
+
+        <PixelToggle
+          checked={perProblemEnabled}
+          onChange={setPerProblemEnabled}
+          label="Позадачный ввод физики"
+          description="Показывать таблицу задач варианта при завершении сессии"
+        />
 
         <div>
           <div className="mb-1.5 text-[13px] font-medium">Учебный цикл по умолчанию</div>

@@ -81,7 +81,7 @@ describe('PixelFocus sync server integration', () => {
       connectedClients: number;
     };
     expect(health.ok).toBe(true);
-    expect(APP_VERSION).toBe('1.4.0');
+    expect(APP_VERSION).toBe('1.5.0');
     expect(health.version).toBe(APP_VERSION);
 
     // 2. Protected state endpoint rejects missing or wrong token
@@ -347,6 +347,48 @@ describe('PixelFocus sync server integration', () => {
     };
     expect(stState.mobileScreenTime?.todayTotalSec).toBe(5400);
     expect(stState.mobileScreenTime?.topApps[0]?.appName).toBe('TikTok');
+
+    // 8. Verify session:updateReview and resolveQueue:attempt persist across requests
+    const revRes = await fetch(`http://127.0.0.1:${bound2.port}/api/sync/events`, {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+        Authorization: 'Bearer secret-token-123',
+      },
+      body: JSON.stringify({
+        mutations: [
+          {
+            id: 'm-review-srv-1',
+            timestamp: '2026-12-22T12:00:00.000Z',
+            clientId: 'pc-1',
+            type: 'session:updateReview',
+            payload: {
+              sessionId: 'sess-1',
+              topic: 'Электростатика',
+              focusQuality: 3,
+              problems: [
+                {
+                  id: 'srv-p1',
+                  number: '4',
+                  status: 'unsolved',
+                  errorTags: ['unknown_model'],
+                  check30sPassed: false,
+                  addToResolveQueue: true,
+                  resolveDelayDays: 7,
+                },
+              ],
+              isDraft: false,
+            },
+          },
+        ],
+      }),
+    });
+    expect(revRes.status).toBe(200);
+    const revJson = (await revRes.json()) as {
+      state: { resolveQueue: Array<{ id: string; problemNumber: string; status: string }> };
+    };
+    expect(revJson.state.resolveQueue).toHaveLength(1);
+    expect(revJson.state.resolveQueue[0]?.problemNumber).toBe('4');
   });
 
   it('allows unauthenticated local dev mode only when SYNC_TOKEN is unset and NODE_ENV !== production', async () => {

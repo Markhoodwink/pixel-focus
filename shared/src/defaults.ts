@@ -299,6 +299,7 @@ export function createInitialSyncState(nowIso = new Date().toISOString()): SyncS
     distractionEvents: [],
     customSounds: [],
     settings: createDefaultSettings(nowIso),
+    resolveQueue: [],
     updatedAt: nowIso,
     appliedMutationIds: [],
   };

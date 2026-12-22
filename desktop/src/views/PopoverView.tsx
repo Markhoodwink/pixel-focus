@@ -20,8 +20,10 @@ import {
   resolveProtocolFromMode,
   resolveSessionPhase,
   resolveSessionProtocol,
+  SessionReviewPayload,
   STUDY_PROTOCOL_PRESETS,
   StudyProtocolId,
+  supportsPerProblemInput,
 } from '@pixel-focus/shared';
 import { PopoverSessionNoteCard } from '../components/bento/PopoverSessionNoteCard';
 import { BreakQuickStart } from '../components/BreakQuickStart';
@@ -93,7 +95,7 @@ export const PopoverView: React.FC<PopoverViewProps> = ({ controller }) => {
       const latestCountable = sessions.find((s) => isCountableSession(s));
       if (
         latestCountable &&
-        !latestCountable.note &&
+        (latestCountable.isDraft === true || (!latestCountable.note && !latestCountable.topic && !latestCountable.focusQuality)) &&
         !handledPopoverNoteSessionIds.has(latestCountable.id) &&
         (!seenSessionIdsRef.current.has(latestCountable.id) || armedNotePromptRef.current)
       ) {
@@ -111,17 +113,21 @@ export const PopoverView: React.FC<PopoverViewProps> = ({ controller }) => {
     if (!pendingNoteSessionId) return null;
     if (handledPopoverNoteSessionIds.has(pendingNoteSessionId)) return null;
     const found = sessions.find((s) => s.id === pendingNoteSessionId);
-    if (!found || found.note) return null;
+    if (!found) return null;
+    if (found.isDraft === false) return null;
+    if (found.isDraft === undefined && (found.note || found.topic || found.focusQuality)) return null;
     return found;
   }, [pendingNoteSessionId, sessions]);
 
-  const handleSavePopoverNote = (note: string) => {
+  const handleSavePopoverReview = (review: Omit<SessionReviewPayload, 'sessionId'>) => {
     if (!pendingNoteSession) return;
     handledPopoverNoteSessionIds.add(pendingNoteSession.id);
     setPendingNoteSessionId(null);
-    if (note.trim()) {
-      void controller.updateSessionNote(pendingNoteSession.id, note.trim());
-    }
+    void controller.updateSessionReview({
+      sessionId: pendingNoteSession.id,
+      ...review,
+      isDraft: false,
+    });
   };
 
   const handleSkipPopoverNote = () => {
@@ -473,7 +479,13 @@ export const PopoverView: React.FC<PopoverViewProps> = ({ controller }) => {
               <PopoverSessionNoteCard
                 modeName={pendingNoteSession.modeName}
                 elapsedSec={pendingNoteSession.elapsedSec}
-                onSave={handleSavePopoverNote}
+                showFullWindowProblemsHint={supportsPerProblemInput(
+                  modes.find((m) => m.id === pendingNoteSession.modeId) ?? {
+                    name: pendingNoteSession.modeName,
+                  },
+                )}
+                onOpenFullWindow={() => void controller.windowAction('open-main')}
+                onSave={handleSavePopoverReview}
                 onSkip={handleSkipPopoverNote}
               />
             ) : null}

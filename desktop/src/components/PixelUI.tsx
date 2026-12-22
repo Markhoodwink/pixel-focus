@@ -155,6 +155,7 @@ export const SchemeToggleButton: React.FC<{
 interface PixelModalProps {
   open: boolean;
   title: string;
+  size?: 'md' | 'lg';
   onClose: () => void;
   children: React.ReactNode;
 }
@@ -162,6 +163,7 @@ interface PixelModalProps {
 export const PixelModal: React.FC<PixelModalProps> = ({
   open,
   title,
+  size = 'md',
   onClose,
   children,
 }) => {
@@ -179,7 +181,7 @@ export const PixelModal: React.FC<PixelModalProps> = ({
       aria-label={title}
     >
       <div
-        className="max-h-[90vh] w-full max-w-md overflow-y-auto rounded-[14px] border"
+        className={`max-h-[90vh] w-full ${size === 'lg' ? 'max-w-2xl' : 'max-w-md'} overflow-y-auto rounded-[14px] border`}
         style={{
           backgroundColor: 'var(--pf-surface)',
           borderColor: 'var(--pf-hairline-strong)',

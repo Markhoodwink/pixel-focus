@@ -6,6 +6,7 @@ import {
   normalizeSyncedSettings,
 } from './defaults.js';
 import { normalizeMobileScreenTime } from './mobileScreenTime.js';
+import { inferWorkType, normalizeResolveQueue } from './olympiad.js';
 import {
   computeBreakDurationSec,
   resolveSessionPhase,
@@ -13,6 +14,7 @@ import {
 } from './studyCycles.js';
 import {
   ActiveSession,
+  FocusMode,
   FocusSession,
   PublicSyncState,
   SyncState,
@@ -33,6 +35,7 @@ export function toPublicSyncState(state: SyncState): PublicSyncState {
     customSounds: normalizeCustomSounds(state.customSounds),
     settings: normalizeSyncedSettings(state.settings, state.updatedAt),
     ...(mobileScreenTime ? { mobileScreenTime } : {}),
+    resolveQueue: normalizeResolveQueue(state.resolveQueue),
     updatedAt: state.updatedAt,
   };
 }
@@ -132,12 +135,28 @@ export function buildRoundSessionRecord(params: {
   hadBrokenDistraction: boolean;
   note?: string;
   focusQuality?: FocusSession['focusQuality'];
+  modes?: FocusMode[];
 }): FocusSession {
   const { active, recordId, existing, elapsedSec, endedAt, status, hadBrokenDistraction } = params;
   const protocol = resolveSessionProtocol(active);
   const cycleGoal = normalizeCycleGoal(active.cycleGoal);
   const note = normalizeSessionNote(params.note) ?? existing?.note;
   const focusQuality = normalizeFocusQuality(params.focusQuality) ?? existing?.focusQuality;
+  const matchedMode = params.modes?.find((m) => m.id === active.modeId);
+  const workType =
+    active.workType ??
+    existing?.workType ??
+    inferWorkType(matchedMode ?? { name: active.modeName });
+  const hasFilledSummary = Boolean(
+    focusQuality &&
+      (note || existing?.topic || existing?.olympiadMeta || existing?.nextStep),
+  );
+  const isDraft =
+    existing?.isDraft === false
+      ? false
+      : elapsedSec >= 60 && status !== 'cancelled'
+        ? !hasFilledSummary
+        : existing?.isDraft;
   return {
     id: recordId,
     modeId: active.modeId,
@@ -153,9 +172,18 @@ export function buildRoundSessionRecord(params: {
     snoozedDistractions: active.snoozedDistractions,
     hadBrokenDistraction,
     protocol,
+    workType,
+    ...(isDraft !== undefined ? { isDraft } : {}),
     ...(cycleGoal ? { cycleGoal } : {}),
     ...(note ? { note } : {}),
     ...(focusQuality ? { focusQuality } : {}),
+    ...(existing?.topic ? { topic: existing.topic } : {}),
+    ...(existing?.olympiadMeta ? { olympiadMeta: existing.olympiadMeta } : {}),
+    ...(existing?.checkFormat ? { checkFormat: existing.checkFormat } : {}),
+    ...(existing?.fatigueAfter ? { fatigueAfter: existing.fatigueAfter } : {}),
+    ...(existing?.breakContext ? { breakContext: existing.breakContext } : {}),
+    ...(existing?.nextStep ? { nextStep: existing.nextStep } : {}),
+    ...(existing?.problems ? { problems: existing.problems } : {}),
   };
 }
 

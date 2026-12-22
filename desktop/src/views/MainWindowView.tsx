@@ -19,6 +19,7 @@ import { useAmbientAudio } from '../hooks/useAmbientAudio';
 import { usePixelFocus } from '../hooks/usePixelFocus';
 import { FocusView } from './FocusView';
 import { ModesView } from './ModesView';
+import { ResolveQueueView } from './ResolveQueueView';
 import { SettingsView } from './SettingsView';
 import { StatsView } from './StatsView';
 
@@ -44,6 +45,9 @@ export const MainWindowView: React.FC<MainWindowViewProps> = ({ controller }) =>
     : null;
 
   const isShieldFocusing = isFocusShieldActive(activeSession);
+  const resolvePendingCount = (snapshot.state.resolveQueue ?? []).filter(
+    (item) => item.status === 'pending',
+  ).length;
 
   useAmbientAudio({
     sound: settings.ambientSound,
@@ -93,6 +97,7 @@ export const MainWindowView: React.FC<MainWindowViewProps> = ({ controller }) =>
           onToggleColorScheme={() => void controller.toggleColorScheme()}
           isFocusing={isShieldFocusing}
           isSoundActive={settings.ambientSound !== 'off'}
+          resolvePendingCount={resolvePendingCount}
           onToggleSound={() => {
             const nextSound = settings.ambientSound === 'off' ? 'fireplace' : 'off';
             if (nextSound === 'off') setSoundPreview(false);
@@ -155,6 +160,7 @@ export const MainWindowView: React.FC<MainWindowViewProps> = ({ controller }) =>
                   winterDecorActive={winterActive}
                 />
               ) : null}
+              {activeTab === 'resolve' ? <ResolveQueueView controller={controller} /> : null}
               {activeTab === 'stats' ? <StatsView controller={controller} /> : null}
               {activeTab === 'modes' ? <ModesView controller={controller} /> : null}
               {activeTab === 'settings' ? <SettingsView controller={controller} /> : null}

@@ -32,6 +32,8 @@ import ru.markkun.pixelfocus.data.FocusStatsSummary
 import ru.markkun.pixelfocus.data.LocalAndroidConfig
 import ru.markkun.pixelfocus.data.PublicSyncState
 import ru.markkun.pixelfocus.data.RecentSessionItem
+import ru.markkun.pixelfocus.data.ResolveQueueItem
+import ru.markkun.pixelfocus.data.SessionReviewInput
 import ru.markkun.pixelfocus.data.StateReducer
 import ru.markkun.pixelfocus.data.StatsCalculator
 import ru.markkun.pixelfocus.data.StudyCycles
@@ -190,7 +192,14 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
         durationMinutes: Int,
         defaultProtocol: String? = null,
         customCycle: CustomCycleConfig? = null,
-    ): FocusMode = repository.createMode(name, icon, timerKind, durationMinutes, defaultProtocol, customCycle)
+        workType: String? = null,
+        physicsSubkind: String? = null,
+        perProblemEnabled: Boolean? = null,
+    ): FocusMode = repository.createMode(
+        name, icon, timerKind, durationMinutes, defaultProtocol, customCycle, workType, physicsSubkind, perProblemEnabled,
+    )
+
+    fun addMissingPhysicsTemplates(): Int = repository.addMissingPhysicsTemplates()
 
     fun updateMode(
         id: String,
@@ -200,7 +209,12 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
         durationMinutes: Int,
         defaultProtocol: String? = null,
         customCycle: CustomCycleConfig? = null,
-    ) = repository.updateMode(id, name, icon, timerKind, durationMinutes, defaultProtocol, customCycle)
+        workType: String? = null,
+        physicsSubkind: String? = null,
+        perProblemEnabled: Boolean? = null,
+    ) = repository.updateMode(
+        id, name, icon, timerKind, durationMinutes, defaultProtocol, customCycle, workType, physicsSubkind, perProblemEnabled,
+    )
 
     fun deleteMode(id: String) = repository.deleteMode(id)
 
@@ -238,6 +252,19 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
 
     fun finishSessionEarly(note: String? = null, focusQuality: Int? = null) =
         repository.finishActiveSession("completed_early", System.currentTimeMillis(), note, focusQuality)
+
+    fun finishSessionWithReview(review: SessionReviewInput) =
+        repository.finishActiveSessionWithReview(review, System.currentTimeMillis())
+
+    fun updateSessionReview(sessionId: String, review: SessionReviewInput) =
+        repository.updateSessionReview(sessionId, review)
+
+    fun addResolveQueueItem(item: ResolveQueueItem) = repository.addResolveQueueItem(item)
+
+    fun attemptResolveQueueItem(itemId: String, result: String, nextDelayDays: Int = 7, note: String? = null) =
+        repository.attemptResolveQueueItem(itemId, result, nextDelayDays, note)
+
+    fun deleteResolveQueueItem(itemId: String) = repository.deleteResolveQueueItem(itemId)
 
     fun cancelSession() = repository.cancelActiveSession(System.currentTimeMillis())
 

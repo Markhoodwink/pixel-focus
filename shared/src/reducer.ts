@@ -10,6 +10,14 @@ import {
 } from './defaults.js';
 import { normalizeMobileScreenTime } from './mobileScreenTime.js';
 import {
+  applyResolveQueueAdd,
+  applyResolveQueueAttempt,
+  applyResolveQueueDelete,
+  applySessionUpdateReview,
+  normalizePhysicsSubkind,
+  normalizeWorkType,
+} from './olympiad.js';
+import {
   buildRoundSessionRecord,
   getRoundRecordId,
   MAX_CUSTOM_SOUNDS,
@@ -40,6 +48,7 @@ export {
   computePhaseElapsedSec,
   computePhaseRemainingSec,
   computeRemainingSec,
+  resolveRoundRecordId,
   toPublicSyncState,
 } from './reducerHelpers.js';
 
@@ -81,6 +90,15 @@ export function applyMutation(
                 : {}),
               ...(mutation.payload.customCycle !== undefined
                 ? { customCycle: normalizeCustomCycleConfig(mutation.payload.customCycle) }
+                : {}),
+              ...(mutation.payload.workType !== undefined
+                ? { workType: normalizeWorkType(mutation.payload.workType) ?? mode.workType }
+                : {}),
+              ...(mutation.payload.physicsSubkind !== undefined
+                ? { physicsSubkind: normalizePhysicsSubkind(mutation.payload.physicsSubkind) }
+                : {}),
+              ...(mutation.payload.perProblemEnabled !== undefined
+                ? { perProblemEnabled: Boolean(mutation.payload.perProblemEnabled) }
                 : {}),
               updatedAt: mutation.timestamp,
             }
@@ -277,6 +295,7 @@ export function applyMutation(
           mutation.payload.status === 'broken',
         note,
         focusQuality,
+        modes: state.modes,
       });
       const sessions = upsertSessionRecord(state.sessions, completed);
       return {
@@ -318,6 +337,7 @@ export function applyMutation(
           hadBrokenDistraction: false,
           note: mutation.payload.note,
           focusQuality: mutation.payload.focusQuality,
+          modes: state.modes,
         });
         sessions = upsertSessionRecord(state.sessions, completed);
         savedRecordId = recordId;
@@ -462,6 +482,7 @@ export function applyMutation(
           hadBrokenDistraction: false,
           note: mutation.payload.note,
           focusQuality: mutation.payload.focusQuality,
+          modes: state.modes,
         });
         sessions = upsertSessionRecord(state.sessions, completed);
         savedRecordId = recordId;
@@ -605,6 +626,36 @@ export function applyMutation(
       sessions[existingIdx] = updatedRecord;
       return withStatePatch(state, nextUpdatedAt, nextIds, { sessions });
     }
+
+    case 'session:updateReview':
+      return applySessionUpdateReview(
+        state,
+        mutation.payload,
+        mutation.timestamp,
+        nextUpdatedAt,
+        nextIds,
+      );
+
+    case 'resolveQueue:add':
+      return applyResolveQueueAdd(
+        state,
+        mutation.payload.item,
+        mutation.timestamp,
+        nextUpdatedAt,
+        nextIds,
+      );
+
+    case 'resolveQueue:attempt':
+      return applyResolveQueueAttempt(
+        state,
+        mutation.payload,
+        mutation.timestamp,
+        nextUpdatedAt,
+        nextIds,
+      );
+
+    case 'resolveQueue:delete':
+      return applyResolveQueueDelete(state, mutation.payload.itemId, nextUpdatedAt, nextIds);
 
     case 'session:extendBreak': {
       const active = state.activeSession;

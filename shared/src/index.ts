@@ -9,3 +9,4 @@ export * from './studyCycles.js';
 export * from './insights.js';
 export * from './sessionExplorer.js';
 export * from './mobileScreenTime.js';
+export * from './olympiad.js';

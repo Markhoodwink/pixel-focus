@@ -49,6 +49,7 @@ import ru.markkun.pixelfocus.ui.components.SunMoonIcon
 import ru.markkun.pixelfocus.ui.screens.FocusScreen
 import ru.markkun.pixelfocus.ui.screens.ModeEditorDialog
 import ru.markkun.pixelfocus.ui.screens.ModesScreen
+import ru.markkun.pixelfocus.ui.screens.ResolveQueueScreen
 import ru.markkun.pixelfocus.ui.screens.SettingsScreen
 import ru.markkun.pixelfocus.ui.screens.StatsScreen
 import ru.markkun.pixelfocus.ui.theme.GlassFontFamily
@@ -63,6 +64,7 @@ private data class NavTab(
 
 private val NAV_TABS = listOf(
     NavTab("focus", "Фокус", "target"),
+    NavTab("resolve", "Повтор", "repeat"),
     NavTab("stats", "Статистика", "stats"),
     NavTab("modes", "Режимы", "book"),
     NavTab("settings", "Настройки", "settings"),
@@ -81,6 +83,7 @@ fun PixelFocusApp(viewModel: MainViewModel = viewModel()) {
     var showQuickCreateMode by remember { mutableStateOf(false) }
 
     val isFocusing = StudyCycles.isFocusShieldActive(uiState.syncState.activeSession)
+    val resolvePendingCount = uiState.syncState.resolveQueue.count { it.status == "pending" }
 
     PixelFocusTheme(
         themeId = settings.themeId,
@@ -238,7 +241,11 @@ fun PixelFocusApp(viewModel: MainViewModel = viewModel()) {
                                     )
                                     Spacer(Modifier.height(3.dp))
                                     Text(
-                                        text = tab.label,
+                                        text = if (tab.route == "resolve" && resolvePendingCount > 0) {
+                                            "${tab.label} ($resolvePendingCount)"
+                                        } else {
+                                            tab.label
+                                        },
                                         color = if (selected) g.text else g.textMuted,
                                         fontFamily = GlassFontFamily,
                                         fontWeight = FontWeight.Medium,
@@ -274,6 +281,7 @@ fun PixelFocusApp(viewModel: MainViewModel = viewModel()) {
                             onExtendBreak = viewModel::extendBreak,
                             onStartNextRound = viewModel::startNextRound,
                             onFinishEarly = viewModel::finishSessionEarly,
+                            onFinishWithReview = viewModel::finishSessionWithReview,
                             onCancelSession = viewModel::cancelSession,
                             onOpenCreateMode = { showQuickCreateMode = true },
                             onSelectAmbientSound = viewModel::setAmbientSound,
@@ -288,19 +296,31 @@ fun PixelFocusApp(viewModel: MainViewModel = viewModel()) {
                             },
                         )
                     }
+                    composable("resolve") {
+                        ResolveQueueScreen(
+                            uiState = uiState,
+                            onAddManual = viewModel::addResolveQueueItem,
+                            onAttempt = { itemId, result, delayDays ->
+                                viewModel.attemptResolveQueueItem(itemId, result, delayDays)
+                            },
+                            onDelete = viewModel::deleteResolveQueueItem,
+                        )
+                    }
                     composable("stats") {
                         StatsScreen(
                             uiState = uiState,
                             screenTimeReport = screenTimeReport,
                             onRefreshScreenTime = viewModel::refreshScreenTime,
                             onAddPackageToShield = viewModel::addBlockedPackage,
+                            onUpdateSessionReview = viewModel::updateSessionReview,
                         )
                     }
                     composable("modes") {
                         ModesScreen(
                             uiState = uiState,
-                            onCreateMode = { n, i, k, m, p, c -> viewModel.createMode(n, i, k, m, p, c) },
+                            onCreateMode = { n, i, k, m, p, c, w, s, pp -> viewModel.createMode(n, i, k, m, p, c, w, s, pp) },
                             onUpdateMode = viewModel::updateMode,
+                            onAddPhysicsTemplates = { viewModel.addMissingPhysicsTemplates() },
                             onDeleteMode = viewModel::deleteMode,
                         )
                     }
@@ -336,8 +356,8 @@ fun PixelFocusApp(viewModel: MainViewModel = viewModel()) {
                 title = "Создать режим",
                 initialMode = null,
                 onDismiss = { showQuickCreateMode = false },
-                onSave = { name, icon, kind, mins, proto, customCycle ->
-                    viewModel.createMode(name, icon, kind, mins, proto, customCycle)
+                onSave = { name, icon, kind, mins, proto, customCycle, workType, subkind, perProblem ->
+                    viewModel.createMode(name, icon, kind, mins, proto, customCycle, workType, subkind, perProblem)
                     showQuickCreateMode = false
                 },
             )

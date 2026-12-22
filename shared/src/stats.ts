@@ -4,6 +4,13 @@ import {
   normalizeFocusQuality,
   normalizeSessionNote,
 } from './defaults.js';
+import type {
+  BreakContext,
+  CheckFormat,
+  FatigueLevel,
+  OlympiadMeta,
+  WorkType,
+} from './olympiad.js';
 import {
   CompletedSessionStatus,
   DistractionEvent,
@@ -78,6 +85,15 @@ export interface RecentSessionItem {
   protocol?: StudyProtocolId;
   cycleGoal?: string;
   focusQuality?: FocusQuality;
+  workType?: WorkType;
+  isDraft?: boolean;
+  topic?: string;
+  olympiadMeta?: OlympiadMeta | null;
+  checkFormat?: CheckFormat | null;
+  fatigueAfter?: FatigueLevel | null;
+  breakContext?: BreakContext | null;
+  nextStep?: string;
+  problemsCount?: number;
 }
 
 const WEEKDAYS_RU = ['Вс', 'Пн', 'Вт', 'Ср', 'Чт', 'Пт', 'Сб'] as const;
@@ -358,6 +374,17 @@ export function getRecentSessions(
         ...(session.protocol ? { protocol: session.protocol } : {}),
         ...(cycleGoal ? { cycleGoal } : {}),
         ...(focusQuality ? { focusQuality } : {}),
+        ...(session.workType ? { workType: session.workType } : {}),
+        ...(session.isDraft === true ? { isDraft: true } : {}),
+        ...(session.topic ? { topic: session.topic } : {}),
+        ...(session.olympiadMeta ? { olympiadMeta: session.olympiadMeta } : {}),
+        ...(session.checkFormat ? { checkFormat: session.checkFormat } : {}),
+        ...(session.fatigueAfter ? { fatigueAfter: session.fatigueAfter } : {}),
+        ...(session.breakContext ? { breakContext: session.breakContext } : {}),
+        ...(session.nextStep ? { nextStep: session.nextStep } : {}),
+        ...(session.problems && session.problems.length > 0
+          ? { problemsCount: session.problems.length }
+          : {}),
       };
     });
 }

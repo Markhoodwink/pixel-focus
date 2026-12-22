@@ -26,6 +26,7 @@ import java.time.Instant
 import java.time.ZoneId
 import java.time.format.DateTimeFormatter
 import ru.markkun.pixelfocus.data.Formatters
+import ru.markkun.pixelfocus.data.OlympiadHelpers
 import ru.markkun.pixelfocus.data.RecentSessionItem
 import ru.markkun.pixelfocus.data.StudyCycles
 import ru.markkun.pixelfocus.ui.theme.GlassFontFamily
@@ -85,6 +86,7 @@ fun SessionJournalSection(
 fun SessionJournalRow(
     item: RecentSessionItem,
     modifier: Modifier = Modifier,
+    onEdit: ((String) -> Unit)? = null,
 ) {
     val g = LocalGlassColors.current
     val shape = RoundedCornerShape(10.dp)
@@ -151,6 +153,61 @@ fun SessionJournalRow(
                 maxLines = 1,
             )
         }
+        if (item.isDraft || item.problemsCount > 0 || !item.workType.isNullOrBlank() || onEdit != null) {
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Row(
+                    horizontalArrangement = Arrangement.spacedBy(6.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    if (!item.workType.isNullOrBlank()) {
+                        Text(
+                            text = OlympiadHelpers.formatWorkTypeLabel(item.workType),
+                            color = g.textMuted,
+                            fontFamily = GlassFontFamily,
+                            fontSize = 11.sp,
+                        )
+                    }
+                    if (item.isDraft) {
+                        GlassBadge(text = "Черновик", tone = GlassBadgeTone.WARNING)
+                    }
+                    if (item.problemsCount > 0) {
+                        Text(
+                            text = "Задач: ${item.problemsCount}",
+                            color = g.textMuted,
+                            fontFamily = GlassFontFamily,
+                            fontSize = 11.sp,
+                        )
+                    }
+                }
+                if (onEdit != null) {
+                    GlassButton(
+                        onClick = { onEdit(item.id) },
+                        variant = if (item.isDraft) GlassButtonVariant.SECONDARY else GlassButtonVariant.NEUTRAL,
+                        minHeight = 28.dp,
+                    ) {
+                        Text(
+                            text = if (item.isDraft) "Заполнить" else "Изменить",
+                            fontFamily = GlassFontFamily,
+                            fontSize = 11.sp,
+                        )
+                    }
+                }
+            }
+        }
+        val olympiadTitle = OlympiadHelpers.formatOlympiadLabel(item.olympiadMeta).ifEmpty { item.topic.orEmpty() }
+        if (olympiadTitle.isNotBlank()) {
+            Text(
+                text = olympiadTitle,
+                color = g.textSecondary,
+                fontFamily = GlassFontFamily,
+                fontWeight = FontWeight.Medium,
+                fontSize = 12.sp,
+            )
+        }
         if (item.focusQuality != null || !item.cycleGoal.isNullOrBlank()) {
             val details = buildList {
                 item.focusQuality?.let { add("Фокус: ${StudyCycles.formatFocusQualityLabel(it)}") }
@@ -163,7 +220,15 @@ fun SessionJournalRow(
                 fontSize = 12.sp,
             )
         }
-        if (!item.note.isNullOrBlank()) {
+        if (!item.nextStep.isNullOrBlank()) {
+            Text(
+                text = "Дальше: ${item.nextStep}",
+                color = g.textMuted,
+                fontFamily = GlassFontFamily,
+                fontSize = 12.sp,
+            )
+        }
+        if (!item.note.isNullOrBlank() && item.note != item.topic && item.note != item.nextStep) {
             Text(
                 text = "«${item.note}»",
                 color = g.textSecondary,

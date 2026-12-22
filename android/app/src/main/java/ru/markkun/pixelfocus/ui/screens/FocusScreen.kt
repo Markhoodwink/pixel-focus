@@ -48,6 +48,7 @@ import ru.markkun.pixelfocus.data.CustomSoundTrack
 import ru.markkun.pixelfocus.data.DailyGoalProgress
 import ru.markkun.pixelfocus.data.FocusMode
 import ru.markkun.pixelfocus.data.Formatters
+import ru.markkun.pixelfocus.data.SessionReviewInput
 import ru.markkun.pixelfocus.data.StateReducer
 import ru.markkun.pixelfocus.data.StudyCycles
 import ru.markkun.pixelfocus.ui.MainUiState
@@ -64,7 +65,7 @@ import ru.markkun.pixelfocus.ui.components.InsightBanner
 import ru.markkun.pixelfocus.ui.components.PhysiologicalSighDialog
 import ru.markkun.pixelfocus.ui.components.ProtocolSelectorSection
 import ru.markkun.pixelfocus.ui.components.QuietPauseDialog
-import ru.markkun.pixelfocus.ui.components.SessionNoteDialog
+import ru.markkun.pixelfocus.ui.components.SessionReviewDialog
 import ru.markkun.pixelfocus.ui.theme.GlassFontFamily
 import ru.markkun.pixelfocus.ui.theme.LocalGlassColors
 
@@ -84,6 +85,7 @@ fun FocusScreen(
     onExtendBreak: (Int) -> Unit,
     onStartNextRound: (String?) -> Unit,
     onFinishEarly: (note: String?, focusQuality: Int?) -> Unit,
+    onFinishWithReview: (SessionReviewInput) -> Unit,
     onCancelSession: () -> Unit,
     onOpenCreateMode: () -> Unit,
     onSelectAmbientSound: (String) -> Unit,
@@ -546,11 +548,18 @@ fun FocusScreen(
     }
 
     if (showFinishNoteDialog) {
-        SessionNoteDialog(
+        val activeMode = active?.let { sess -> modes.find { it.id == sess.modeId } } ?: selectedMode
+        SessionReviewDialog(
+            mode = activeMode,
+            modeNameFallback = active?.modeName ?: selectedMode?.name ?: "",
             onDismiss = { showFinishNoteDialog = false },
-            onConfirm = { note, focusQuality ->
+            onSave = { review ->
                 showFinishNoteDialog = false
-                onFinishEarly(note, focusQuality)
+                onFinishWithReview(review)
+            },
+            onSaveDraft = { partial ->
+                showFinishNoteDialog = false
+                onFinishWithReview(partial.copy(isDraft = true))
             },
         )
     }

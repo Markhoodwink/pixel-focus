@@ -2,7 +2,7 @@ import React from 'react';
 import { ColorScheme } from '@pixel-focus/shared';
 import { SoundIcon, SunMoonIcon } from './Icons';
 
-export type MainTab = 'focus' | 'stats' | 'modes' | 'settings';
+export type MainTab = 'focus' | 'resolve' | 'stats' | 'modes' | 'settings';
 
 interface GlassSidebarRailProps {
   activeTab: MainTab;
@@ -12,6 +12,7 @@ interface GlassSidebarRailProps {
   isFocusing: boolean;
   isSoundActive?: boolean;
   onToggleSound?: () => void;
+  resolvePendingCount?: number;
 }
 
 const RAIL_TABS: ReadonlyArray<{
@@ -19,6 +20,7 @@ const RAIL_TABS: ReadonlyArray<{
   label: string;
 }> = [
   { id: 'focus', label: 'Фокус' },
+  { id: 'resolve', label: 'Перерешивание' },
   { id: 'stats', label: 'Статистика' },
   { id: 'modes', label: 'Режимы' },
   { id: 'settings', label: 'Настройки' },
@@ -31,6 +33,15 @@ function renderRailIcon(tab: MainTab): React.ReactNode {
         <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
           <circle cx="12" cy="12" r="9" />
           <polyline points="12 7 12 12 15.5 14" />
+        </svg>
+      );
+    case 'resolve':
+      return (
+        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+          <polyline points="17 2 21 6 17 10" />
+          <path d="M3 11v-1a4 4 0 0 1 4-4h14" />
+          <polyline points="7 22 3 18 7 14" />
+          <path d="M21 13v1a4 4 0 0 1-4 4H3" />
         </svg>
       );
     case 'stats':
@@ -69,6 +80,7 @@ export const GlassSidebarRail: React.FC<GlassSidebarRailProps> = ({
   isFocusing,
   isSoundActive = false,
   onToggleSound,
+  resolvePendingCount = 0,
 }) => {
   const isDark = colorScheme === 'dark';
 
@@ -131,6 +143,14 @@ export const GlassSidebarRail: React.FC<GlassSidebarRailProps> = ({
                   {renderRailIcon(tab.id)}
                 </span>
                 <span className="hidden truncate min-[440px]:inline">{tab.label}</span>
+                {tab.id === 'resolve' && resolvePendingCount > 0 ? (
+                  <span
+                    className="font-mono-meta ml-auto hidden text-[11px] font-medium min-[760px]:inline"
+                    style={{ color: 'var(--pf-text-muted)' }}
+                  >
+                    {resolvePendingCount}
+                  </span>
+                ) : null}
               </button>
             );
           })}

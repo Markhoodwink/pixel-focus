@@ -19,8 +19,10 @@ import {
   isTimedStudyCycle,
   resolveCycleConfig,
   resolveProtocolFromMode,
+  resolveRoundRecordId,
   resolveSessionPhase,
   resolveSessionProtocol,
+  SessionReviewPayload,
   StudyProtocolId,
   toLocalDateKey,
 } from '@pixel-focus/shared';
@@ -30,14 +32,14 @@ import { DisciplineMiniCard } from '../components/bento/DisciplineMiniCard';
 import { FocusKpiStrip } from '../components/bento/FocusKpiStrip';
 import { QuickModesCard } from '../components/bento/QuickModesCard';
 import { RecentSessionsCard } from '../components/bento/RecentSessionsCard';
-import { SessionNotePrompt } from '../components/bento/SessionNotePrompt';
 import { BreakQuickStart } from '../components/BreakQuickStart';
 import { GlassCircularTimer } from '../components/GlassCircularTimer';
 import { FocusIcon } from '../components/Icons';
 import { InsightBanner } from '../components/insights/InsightBanner';
 import { ModeFormModal } from '../components/ModeFormModal';
-import { PixelButton, PixelCard } from '../components/PixelUI';
+import { PixelButton, PixelCard, PixelModal } from '../components/PixelUI';
 import { BreakRecoveryPanel } from '../components/recovery/BreakRecoveryPanel';
+import { SessionReviewForm } from '../components/review/SessionReviewForm';
 import { StudyProtocolPicker } from '../components/StudyProtocolPicker';
 import { WinterCardSnowRim } from '../components/winter/WinterAtmosphere';
 import { usePixelFocus } from '../hooks/usePixelFocus';
@@ -71,6 +73,7 @@ export const FocusView: React.FC<FocusViewProps> = ({
   const [cycleGoal, setCycleGoal] = useState<string>('');
   const [modalOpen, setModalOpen] = useState(false);
   const [finishNoteOpen, setFinishNoteOpen] = useState(false);
+  const [editingSessionId, setEditingSessionId] = useState<string | null>(null);
   const [dismissedToken, setDismissedToken] = useState<string | null>(null);
 
   useEffect(() => {
@@ -393,17 +396,41 @@ export const FocusView: React.FC<FocusViewProps> = ({
                 />
               </div>
             ) : finishNoteOpen ? (
-              <SessionNotePrompt
-                onCancelPrompt={() => setFinishNoteOpen(false)}
-                onSave={(note, focusQuality) => {
+              <SessionReviewForm
+                mode={modes.find((m) => m.id === activeSession.modeId) ?? { name: activeSession.modeName }}
+                modeLabel={`${activeSession.modeName} · ${formatDurationRu(activeElapsed)}`}
+                onCancel={() => setFinishNoteOpen(false)}
+                onSave={async (review: Omit<SessionReviewPayload, 'sessionId'>) => {
+                  const targetSessionId = resolveRoundRecordId(activeSession);
                   setFinishNoteOpen(false);
-                  void controller.finishSession(
+                  await controller.finishSession(
                     activeSession.id,
                     activeElapsed,
                     phase === 'focus' ? 'completed_early' : 'completed',
-                    note,
-                    focusQuality,
+                    review.note ?? undefined,
+                    review.focusQuality ?? undefined,
                   );
+                  await controller.updateSessionReview({
+                    sessionId: targetSessionId,
+                    ...review,
+                    isDraft: false,
+                  });
+                }}
+                onSaveDraft={async (partial: Omit<SessionReviewPayload, 'sessionId'>) => {
+                  const targetSessionId = resolveRoundRecordId(activeSession);
+                  setFinishNoteOpen(false);
+                  await controller.finishSession(
+                    activeSession.id,
+                    activeElapsed,
+                    phase === 'focus' ? 'completed_early' : 'completed',
+                    partial.note ?? undefined,
+                    partial.focusQuality ?? undefined,
+                  );
+                  await controller.updateSessionReview({
+                    sessionId: targetSessionId,
+                    ...partial,
+                    isDraft: true,
+                  });
                 }}
               />
             ) : phase === 'awaiting_break' ? (
@@ -744,6 +771,7 @@ export const FocusView: React.FC<FocusViewProps> = ({
           <RecentSessionsCard
             sessions={recentThree}
             onOpenStats={onOpenStats}
+            onEditSession={(id) => setEditingSessionId(id)}
           />
         </div>
       </div>
@@ -770,6 +798,50 @@ export const FocusView: React.FC<FocusViewProps> = ({
           setCustomCycle(resolved.customCycle);
         }}
       />
+
+      {(() => {
+        const editingSession = editingSessionId
+          ? sessions.find((s) => s.id === editingSessionId) ?? null
+          : null;
+        const editingMode = editingSession
+          ? modes.find((m) => m.id === editingSession.modeId) ?? { name: editingSession.modeName }
+          : null;
+        return (
+          <PixelModal
+            open={Boolean(editingSession)}
+            size="lg"
+            title={editingSession?.isDraft ? 'Заполнить черновик сессии' : 'Редактировать итог сессии'}
+            onClose={() => setEditingSessionId(null)}
+          >
+            {editingSession ? (
+              <SessionReviewForm
+                mode={editingMode}
+                initial={editingSession}
+                modeLabel={`${editingSession.modeName} · ${formatDurationRu(editingSession.elapsedSec)}`}
+                secondaryLabel={editingSession.isDraft ? 'Оставить черновиком' : 'Отмена'}
+                onSave={async (review) => {
+                  await controller.updateSessionReview({
+                    sessionId: editingSession.id,
+                    ...review,
+                    isDraft: false,
+                  });
+                  setEditingSessionId(null);
+                }}
+                onSaveDraft={async (partial) => {
+                  if (editingSession.isDraft) {
+                    await controller.updateSessionReview({
+                      sessionId: editingSession.id,
+                      ...partial,
+                      isDraft: true,
+                    });
+                  }
+                  setEditingSessionId(null);
+                }}
+              />
+            ) : null}
+          </PixelModal>
+        );
+      })()}
     </div>
   );
 };

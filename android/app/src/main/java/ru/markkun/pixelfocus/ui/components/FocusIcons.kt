@@ -43,6 +43,34 @@ fun FocusIcon(
                 drawCircle(color = fg.copy(alpha = 0.72f), radius = w * 0.22f, center = c, style = stroke)
                 drawCircle(color = fg, radius = w * 0.075f, center = c)
             }
+            "repeat" -> {
+                val top = Path().apply {
+                    moveTo(w * 0.70f, h * 0.14f)
+                    lineTo(w * 0.86f, h * 0.30f)
+                    lineTo(w * 0.70f, h * 0.46f)
+                }
+                val topLine = Path().apply {
+                    moveTo(w * 0.16f, h * 0.48f)
+                    lineTo(w * 0.16f, h * 0.40f)
+                    quadraticTo(w * 0.16f, h * 0.30f, w * 0.28f, h * 0.30f)
+                    lineTo(w * 0.84f, h * 0.30f)
+                }
+                val bot = Path().apply {
+                    moveTo(w * 0.30f, h * 0.86f)
+                    lineTo(w * 0.14f, h * 0.70f)
+                    lineTo(w * 0.30f, h * 0.54f)
+                }
+                val botLine = Path().apply {
+                    moveTo(w * 0.84f, h * 0.52f)
+                    lineTo(w * 0.84f, h * 0.60f)
+                    quadraticTo(w * 0.84f, h * 0.70f, w * 0.72f, h * 0.70f)
+                    lineTo(w * 0.16f, h * 0.70f)
+                }
+                drawPath(topLine, color = fg, style = stroke)
+                drawPath(top, color = fg, style = stroke)
+                drawPath(botLine, color = fg, style = stroke)
+                drawPath(bot, color = fg, style = stroke)
+            }
             "stats" -> {
                 val baseY = h * 0.84f
                 drawLine(color = fg.copy(alpha = 0.55f), start = Offset(w * 0.14f, baseY), end = Offset(w * 0.86f, baseY), strokeWidth = sw, cap = StrokeCap.Round)

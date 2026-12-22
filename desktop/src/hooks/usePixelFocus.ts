@@ -11,15 +11,21 @@ import {
   FocusMode,
   FocusQuality,
   getStudyProtocolPreset,
+  getMissingPhysicsTemplates,
+  inferWorkType,
   LocalDesktopConfig,
   normalizeCustomCycleConfig,
   normalizeCycleGoal,
+  PhysicsSubkind,
   resolveCycleConfig,
+  ResolveQueueItem,
+  SessionReviewPayload,
   StudyProtocolId,
   SyncedSettings,
   SyncMutation,
   TimerKind,
   toPublicSyncState,
+  WorkType,
 } from '@pixel-focus/shared';
 import type {
   AppSnapshot,
@@ -178,6 +184,9 @@ export function usePixelFocus() {
       defaultDurationMinutes: number;
       defaultProtocol?: StudyProtocolId;
       customCycle?: CustomCycleConfig;
+      workType?: WorkType;
+      physicsSubkind?: PhysicsSubkind | null;
+      perProblemEnabled?: boolean;
     }) => {
       const now = new Date().toISOString();
       const mode: FocusMode = {
@@ -188,6 +197,9 @@ export function usePixelFocus() {
         defaultDurationMinutes: Math.max(1, Math.min(480, Math.round(input.defaultDurationMinutes))),
         ...(input.defaultProtocol ? { defaultProtocol: input.defaultProtocol } : {}),
         ...(input.customCycle ? { customCycle: normalizeCustomCycleConfig(input.customCycle) } : {}),
+        ...(input.workType ? { workType: input.workType } : {}),
+        ...(input.physicsSubkind !== undefined ? { physicsSubkind: input.physicsSubkind } : {}),
+        ...(input.perProblemEnabled !== undefined ? { perProblemEnabled: input.perProblemEnabled } : {}),
         order: snapshot.state.modes.length,
         createdAt: now,
         updatedAt: now,
@@ -198,6 +210,32 @@ export function usePixelFocus() {
     [dispatchMutation, snapshot.state.modes.length],
   );
 
+  const addMissingPhysicsTemplates = useCallback(async (): Promise<number> => {
+    const missing = getMissingPhysicsTemplates(snapshot.state.modes);
+    if (missing.length === 0) return 0;
+    const baseOrder = snapshot.state.modes.length;
+    for (let i = 0; i < missing.length; i += 1) {
+      const tpl = missing[i];
+      const now = new Date().toISOString();
+      const mode: FocusMode = {
+        id: makeUuid(),
+        name: tpl.name,
+        icon: tpl.icon,
+        defaultTimerKind: tpl.defaultTimerKind,
+        defaultDurationMinutes: tpl.defaultDurationMinutes,
+        defaultProtocol: tpl.defaultProtocol,
+        workType: tpl.workType,
+        physicsSubkind: tpl.physicsSubkind,
+        perProblemEnabled: tpl.perProblemEnabled,
+        order: baseOrder + i,
+        createdAt: now,
+        updatedAt: now,
+      };
+      await dispatchMutation('mode:create', { mode });
+    }
+    return missing.length;
+  }, [dispatchMutation, snapshot.state.modes]);
+
   const updateMode = useCallback(
     async (input: {
       id: string;
@@ -207,6 +245,9 @@ export function usePixelFocus() {
       defaultDurationMinutes: number;
       defaultProtocol?: StudyProtocolId;
       customCycle?: CustomCycleConfig;
+      workType?: WorkType;
+      physicsSubkind?: PhysicsSubkind | null;
+      perProblemEnabled?: boolean;
     }) => {
       await dispatchMutation('mode:update', {
         id: input.id,
@@ -216,6 +257,9 @@ export function usePixelFocus() {
         defaultDurationMinutes: Math.max(1, Math.min(480, Math.round(input.defaultDurationMinutes))),
         ...(input.defaultProtocol ? { defaultProtocol: input.defaultProtocol } : {}),
         ...(input.customCycle ? { customCycle: normalizeCustomCycleConfig(input.customCycle) } : {}),
+        ...(input.workType ? { workType: input.workType } : {}),
+        ...(input.physicsSubkind !== undefined ? { physicsSubkind: input.physicsSubkind } : {}),
+        ...(input.perProblemEnabled !== undefined ? { perProblemEnabled: input.perProblemEnabled } : {}),
       });
     },
     [dispatchMutation],
@@ -277,6 +321,7 @@ export function usePixelFocus() {
           completedFocusRounds: 0,
           overtimeAddedSec: 0,
           lastSavedRoundSessionId: null,
+          workType: inferWorkType(mode),
         },
       });
     },
@@ -419,6 +464,39 @@ export function usePixelFocus() {
         note: trimmedNote,
         ...(focusQuality ? { focusQuality } : {}),
       });
+    },
+    [dispatchMutation],
+  );
+
+  const updateSessionReview = useCallback(
+    async (payload: SessionReviewPayload) => {
+      await dispatchMutation('session:updateReview', payload);
+    },
+    [dispatchMutation],
+  );
+
+  const addResolveQueueItem = useCallback(
+    async (item: ResolveQueueItem) => {
+      await dispatchMutation('resolveQueue:add', { item });
+    },
+    [dispatchMutation],
+  );
+
+  const attemptResolveQueueItem = useCallback(
+    async (payload: {
+      itemId: string;
+      result: 'solved_self' | 'failed';
+      nextDelayDays?: 7 | 14;
+      note?: string;
+    }) => {
+      await dispatchMutation('resolveQueue:attempt', payload);
+    },
+    [dispatchMutation],
+  );
+
+  const deleteResolveQueueItem = useCallback(
+    async (itemId: string) => {
+      await dispatchMutation('resolveQueue:delete', { itemId });
     },
     [dispatchMutation],
   );
@@ -653,6 +731,7 @@ export function usePixelFocus() {
     updateState,
     nowMs,
     createMode,
+    addMissingPhysicsTemplates,
     updateMode,
     reorderModes,
     deleteMode,
@@ -667,6 +746,10 @@ export function usePixelFocus() {
     startStandaloneBreak,
     skipBreak,
     updateSessionNote,
+    updateSessionReview,
+    addResolveQueueItem,
+    attemptResolveQueueItem,
+    deleteResolveQueueItem,
     completeBreakPhase,
     extendBreak,
     startNextRound,

@@ -15,62 +15,17 @@ private const val MAX_STORED_SESSIONS = 5000
 private const val MAX_STORED_EVENTS = 5000
 
 object StateReducer {
-    fun computeActiveElapsedSec(session: ActiveSession, nowMs: Long = System.currentTimeMillis()): Int {
-        if (session.status != "running" || session.lastResumedAt.isNullOrBlank()) {
-            return maxOf(0, session.accumulatedElapsedSec)
-        }
-        val resumedMs = runCatching { Instant.parse(session.lastResumedAt).toEpochMilli() }.getOrNull()
-            ?: return maxOf(0, session.accumulatedElapsedSec)
-        val deltaSec = maxOf(0L, (nowMs - resumedMs) / 1000L).toInt()
-        return maxOf(0, maxOf(0, session.accumulatedElapsedSec) + deltaSec)
-    }
+    fun computeActiveElapsedSec(session: ActiveSession, nowMs: Long = System.currentTimeMillis()): Int =
+        SessionTimeMath.computeActiveElapsedSec(session, nowMs)
 
-    fun computeRemainingSec(session: ActiveSession, nowMs: Long = System.currentTimeMillis()): Int? {
-        if (session.timerKind != "timer" || session.targetDurationSec == null) {
-            return null
-        }
-        val elapsed = computeActiveElapsedSec(session, nowMs)
-        return maxOf(0, session.targetDurationSec - elapsed)
-    }
+    fun computeRemainingSec(session: ActiveSession, nowMs: Long = System.currentTimeMillis()): Int? =
+        SessionTimeMath.computeRemainingSec(session, nowMs)
 
-    fun computePhaseElapsedSec(session: ActiveSession, nowMs: Long = System.currentTimeMillis()): Int {
-        val phase = StudyCycles.resolveSessionPhase(session)
-        if (phase == "focus") {
-            return computeActiveElapsedSec(session, nowMs)
-        }
-        val baseAcc = maxOf(0, session.phaseAccumulatedSec ?: 0)
-        if (phase != "break") {
-            return maxOf(0, session.phaseAccumulatedSec ?: session.accumulatedElapsedSec)
-        }
-        val startedIso = session.phaseStartedAt ?: session.lastResumedAt
-        if (session.status != "running" || startedIso.isNullOrBlank()) {
-            return baseAcc
-        }
-        val startedMs = runCatching { Instant.parse(startedIso).toEpochMilli() }.getOrNull()
-            ?: return baseAcc
-        val deltaSec = maxOf(0L, (nowMs - startedMs) / 1000L).toInt()
-        return baseAcc + deltaSec
-    }
+    fun computePhaseElapsedSec(session: ActiveSession, nowMs: Long = System.currentTimeMillis()): Int =
+        SessionTimeMath.computePhaseElapsedSec(session, nowMs)
 
-    fun computePhaseRemainingSec(session: ActiveSession, nowMs: Long = System.currentTimeMillis()): Int? {
-        val phase = StudyCycles.resolveSessionPhase(session)
-        val protocol = StudyCycles.resolveSessionProtocol(session)
-        if (phase == "focus") {
-            if (protocol == "flowmodoro" || protocol == "stopwatch" || session.timerKind == "stopwatch") {
-                return null
-            }
-            val target = session.phaseTargetSec ?: session.targetDurationSec ?: return null
-            return maxOf(0, target - computeActiveElapsedSec(session, nowMs))
-        }
-        if (phase == "break") {
-            val target = session.phaseTargetSec ?: 300
-            return maxOf(0, target - computePhaseElapsedSec(session, nowMs))
-        }
-        if (phase == "awaiting_break") {
-            return session.phaseTargetSec ?: 300
-        }
-        return 0
-    }
+    fun computePhaseRemainingSec(session: ActiveSession, nowMs: Long = System.currentTimeMillis()): Int? =
+        SessionTimeMath.computePhaseRemainingSec(session, nowMs)
 
     fun getRoundRecordId(active: ActiveSession): String {
         val round = maxOf(1, active.roundIndex ?: 1)
@@ -91,9 +46,27 @@ object StateReducer {
         hadBrokenDistraction: Boolean,
         note: String? = null,
         focusQuality: Int? = null,
+        modes: List<FocusMode> = emptyList(),
     ): FocusSession {
         val protocol = StudyCycles.resolveSessionProtocol(active)
         val cycleGoal = normalizeCycleGoal(active.cycleGoal)
+        val cleanNote = normalizeSessionNote(note) ?: existing?.note
+        val cleanQuality = normalizeFocusQuality(focusQuality) ?: existing?.focusQuality
+        val matchedMode = modes.find { it.id == active.modeId }
+        val workType = active.workType
+            ?: existing?.workType
+            ?: OlympiadHelpers.inferWorkType(matchedMode?.workType, matchedMode?.physicsSubkind, active.modeName)
+        val hasSummary = cleanQuality != null && (
+            !cleanNote.isNullOrBlank() ||
+                !existing?.topic.isNullOrBlank() ||
+                existing?.olympiadMeta != null ||
+                !existing?.nextStep.isNullOrBlank()
+            )
+        val isDraft = when {
+            existing?.isDraft == false -> false
+            elapsedSec >= 60 && status != "cancelled" -> !hasSummary
+            else -> existing?.isDraft
+        }
         return FocusSession(
             id = recordId,
             modeId = active.modeId,
@@ -108,10 +81,19 @@ object StateReducer {
             resistedDistractions = active.resistedDistractions,
             snoozedDistractions = active.snoozedDistractions,
             hadBrokenDistraction = hadBrokenDistraction,
-            note = normalizeSessionNote(note) ?: existing?.note,
+            note = cleanNote,
             protocol = protocol,
             cycleGoal = cycleGoal,
-            focusQuality = normalizeFocusQuality(focusQuality) ?: existing?.focusQuality,
+            focusQuality = cleanQuality,
+            workType = workType,
+            isDraft = isDraft,
+            topic = existing?.topic,
+            olympiadMeta = existing?.olympiadMeta,
+            checkFormat = existing?.checkFormat,
+            fatigueAfter = existing?.fatigueAfter,
+            breakContext = existing?.breakContext,
+            nextStep = existing?.nextStep,
+            problems = existing?.problems,
         )
     }
 
@@ -182,6 +164,12 @@ object StateReducer {
                         StudyCycles.normalizeCustomCycle(AppJson.decodeFromJsonElement<CustomCycleConfig>(el))
                     }.getOrNull()
                 }
+                val workType = OlympiadHelpers.normalizeWorkType(p["workType"]?.jsonPrimitive?.contentOrNull)
+                val hasSubkind = p.containsKey("physicsSubkind")
+                val physicsSubkind = if (hasSubkind) {
+                    OlympiadHelpers.normalizePhysicsSubkind(p["physicsSubkind"]?.jsonPrimitive?.contentOrNull)
+                } else null
+                val perProblemEnabled = p["perProblemEnabled"]?.jsonPrimitive?.booleanOrNull
                 val modes = state.modes.map { m ->
                     if (m.id == targetId) {
                         m.copy(
@@ -191,6 +179,9 @@ object StateReducer {
                             defaultDurationMinutes = mins ?: m.defaultDurationMinutes,
                             defaultProtocol = defaultProtocol ?: m.defaultProtocol,
                             customCycle = customCycle ?: m.customCycle,
+                            workType = workType ?: m.workType,
+                            physicsSubkind = if (hasSubkind) physicsSubkind else m.physicsSubkind,
+                            perProblemEnabled = perProblemEnabled ?: m.perProblemEnabled,
                             updatedAt = mutation.timestamp,
                         )
                     } else {
@@ -379,6 +370,7 @@ object StateReducer {
                         hadBrokenDistraction = hadBroken,
                         note = note,
                         focusQuality = focusQuality,
+                        modes = state.modes,
                     )
                     val sessions = upsertSessionRecord(state.sessions, completed)
                     state.copy(
@@ -419,6 +411,7 @@ object StateReducer {
                             hadBrokenDistraction = false,
                             note = note,
                             focusQuality = focusQuality,
+                            modes = state.modes,
                         )
                         savedRecordId = recordId
                         upsertSessionRecord(state.sessions, completed)
@@ -539,6 +532,7 @@ object StateReducer {
                             hadBrokenDistraction = false,
                             note = note,
                             focusQuality = focusQuality,
+                            modes = state.modes,
                         )
                         savedRecordId = recordId
                         upsertSessionRecord(state.sessions, completed)
@@ -670,6 +664,18 @@ object StateReducer {
                     ) to true
                 }
             }
+
+            "session:updateReview" ->
+                OlympiadReducer.applySessionUpdateReview(state, p, mutation.timestamp, nextUpdatedAt, nextIds)
+
+            "resolveQueue:add" ->
+                OlympiadReducer.applyResolveQueueAdd(state, p, mutation.timestamp, nextUpdatedAt, nextIds)
+
+            "resolveQueue:attempt" ->
+                OlympiadReducer.applyResolveQueueAttempt(state, p, mutation.timestamp, nextUpdatedAt, nextIds)
+
+            "resolveQueue:delete" ->
+                OlympiadReducer.applyResolveQueueDelete(state, p, nextUpdatedAt, nextIds)
 
             "session:extendBreak" -> {
                 val sessionId = p["sessionId"]?.jsonPrimitive?.contentOrNull
