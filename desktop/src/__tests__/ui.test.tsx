@@ -9,7 +9,7 @@ function createMockBridge(
 ): PixelFocusBridge {
   const defaultUpdateState: AppUpdateState = {
     status: 'dev',
-    currentVersion: '1.6.0',
+    currentVersion: '1.7.0',
   };
   return {
     getSnapshot: vi.fn().mockResolvedValue(initial),
@@ -35,6 +35,7 @@ function createMockBridge(
     closeWindow: vi.fn().mockResolvedValue(undefined),
     getWindowMaximized: vi.fn().mockResolvedValue(false),
     onWindowMaximizedChanged: () => () => undefined,
+    onOpenDailyWrapUp: () => () => undefined,
     ...overrides,
   };
 }
@@ -271,7 +272,7 @@ describe('PixelFocus Desktop Pure Glassmorphism UI', () => {
     expect(screen.queryByText('Сотня часов')).toBeNull();
   });
 
-  it('switches to SettingsView, displays v1.6.0, weekday/weekend goals, shield grace/whitelist/snooze cap, and custom sound button', () => {
+  it('switches to SettingsView, displays v1.7.0, weekday/weekend goals, shield grace/whitelist/snooze cap, and custom sound button', () => {
     window.location.hash = '#/main';
     render(<App />);
 
@@ -285,10 +286,11 @@ describe('PixelFocus Desktop Pure Glassmorphism UI', () => {
     expect(document.documentElement.dataset.scheme).toBe('light');
 
     fireEvent.click(screen.getByRole('button', { name: 'Настройки' }));
-    expect(screen.getByText('v1.6.0')).toBeTruthy();
+    expect(screen.getByText('v1.7.0')).toBeTruthy();
     expect(screen.getByText('Оформление и палитра')).toBeTruthy();
     expect(screen.getByLabelText('Цель дня в будни в минутах')).toBeTruthy();
     expect(screen.getByLabelText('Цель дня в выходные в минутах')).toBeTruthy();
+    expect(screen.getByLabelText('Время напоминания')).toBeTruthy();
     expect(screen.getByLabelText('Буфер старта щита в секундах')).toBeTruthy();
     expect(screen.getByLabelText('Добавить в белый список музыки')).toBeTruthy();
     expect(screen.getByLabelText('Лимит откладывания мессенджеров')).toBeTruthy();
@@ -553,7 +555,7 @@ describe('PixelFocus Desktop Pure Glassmorphism UI', () => {
     const openReleaseMock = vi.fn().mockResolvedValue(undefined);
     const checkMock = vi.fn().mockResolvedValue({
       status: 'up-to-date',
-      currentVersion: '1.6.0',
+      currentVersion: '1.7.0',
     });
 
     const updateListeners = new Set<(st: AppUpdateState) => void>();
@@ -566,7 +568,7 @@ describe('PixelFocus Desktop Pure Glassmorphism UI', () => {
       checkForUpdates: checkMock,
       getUpdateState: vi.fn().mockResolvedValue({
         status: 'up-to-date',
-        currentVersion: '1.6.0',
+        currentVersion: '1.7.0',
       }),
       onUpdateStateChanged: (listener) => {
         updateListeners.add(listener);
@@ -596,43 +598,43 @@ describe('PixelFocus Desktop Pure Glassmorphism UI', () => {
     for (const listener of updateListeners) {
       listener({
         status: 'downloaded',
-        currentVersion: '1.6.0',
-        latestVersion: '1.7.0',
+        currentVersion: '1.7.0',
+        latestVersion: '1.8.0',
         progressPercent: 100,
       });
     }
 
-    expect(await screen.findByText('Готово обновление v1.7.0')).toBeTruthy();
+    expect(await screen.findByText('Готово обновление v1.8.0')).toBeTruthy();
     fireEvent.click(screen.getByRole('button', { name: 'Перезапустить и обновить' }));
     expect(installMock).toHaveBeenCalledTimes(1);
 
     // Dismissing hides the strip
     fireEvent.click(screen.getByRole('button', { name: 'Скрыть уведомление об обновлении' }));
-    expect(screen.queryByText('Готово обновление v1.7.0')).toBeNull();
+    expect(screen.queryByText('Готово обновление v1.8.0')).toBeNull();
 
     // SettingsView shows update status and action buttons
     fireEvent.click(screen.getByRole('button', { name: 'Настройки' }));
-    expect(screen.getByText('Обновление v1.7.0 готово к установке')).toBeTruthy();
+    expect(screen.getByText('Обновление v1.8.0 готово к установке')).toBeTruthy();
     fireEvent.click(screen.getByRole('button', { name: 'Перезапустить и обновить' }));
     expect(installMock).toHaveBeenCalledTimes(2);
     fireEvent.click(screen.getByRole('button', { name: 'Проверить обновления' }));
     expect(checkMock).toHaveBeenCalledTimes(1);
-    expect(await screen.findByText(/Установлена последняя версия \(v1\.6\.0\)/)).toBeTruthy();
+    expect(await screen.findByText(/Установлена последняя версия \(v1\.7\.0\)/)).toBeTruthy();
 
     // Error state with GitHub fallback releaseUrl renders «Открыть релиз» button
     for (const listener of updateListeners) {
       listener({
         status: 'error',
-        currentVersion: '1.6.0',
-        latestVersion: '1.7.1',
-        releaseUrl: 'https://github.com/Markhoodwink/pixel-focus/releases/tag/v1.7.1',
-        errorMessage: 'Доступна версия v1.7.1, но автообновление не сработало. Откройте релиз на GitHub.',
+        currentVersion: '1.7.0',
+        latestVersion: '1.8.1',
+        releaseUrl: 'https://github.com/Markhoodwink/pixel-focus/releases/tag/v1.8.1',
+        errorMessage: 'Доступна версия v1.8.1, но автообновление не сработало. Откройте релиз на GitHub.',
       });
     }
     const openBtn = await screen.findByRole('button', { name: 'Открыть релиз' });
     fireEvent.click(openBtn);
     expect(openReleaseMock).toHaveBeenCalledWith(
-      'https://github.com/Markhoodwink/pixel-focus/releases/tag/v1.7.1',
+      'https://github.com/Markhoodwink/pixel-focus/releases/tag/v1.8.1',
     );
   });
 

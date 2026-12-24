@@ -21,6 +21,7 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -39,8 +40,10 @@ import androidx.navigation.compose.NavHost
 import androidx.navigation.compose.composable
 import androidx.navigation.compose.currentBackStackEntryAsState
 import androidx.navigation.compose.rememberNavController
+import ru.markkun.pixelfocus.data.DailyWrapUpHelpers
 import ru.markkun.pixelfocus.data.StudyCycles
 import ru.markkun.pixelfocus.data.SyncConnectionStatus
+import ru.markkun.pixelfocus.ui.components.DailyWrapUpDialog
 import ru.markkun.pixelfocus.ui.components.FocusIcon
 import ru.markkun.pixelfocus.ui.components.GlassAmbientBackdrop
 import ru.markkun.pixelfocus.ui.components.GlassButton
@@ -71,7 +74,11 @@ private val NAV_TABS = listOf(
 )
 
 @Composable
-fun PixelFocusApp(viewModel: MainViewModel = viewModel()) {
+fun PixelFocusApp(
+    viewModel: MainViewModel = viewModel(),
+    requestedWrapUpDateKey: String? = null,
+    onConsumeWrapUpRequest: () -> Unit = {},
+) {
     val uiState by viewModel.uiState.collectAsStateWithLifecycle()
     val installedApps by viewModel.installedApps.collectAsStateWithLifecycle()
     val updateStatus by viewModel.updateStatus.collectAsStateWithLifecycle()
@@ -81,6 +88,16 @@ fun PixelFocusApp(viewModel: MainViewModel = viewModel()) {
     val backStackEntry by navController.currentBackStackEntryAsState()
     val currentRoute = backStackEntry?.destination?.route ?: "focus"
     var showQuickCreateMode by remember { mutableStateOf(false) }
+    var wrapUpDateKey by remember { mutableStateOf<String?>(null) }
+
+    LaunchedEffect(requestedWrapUpDateKey) {
+        if (!requestedWrapUpDateKey.isNullOrBlank()) {
+            wrapUpDateKey = requestedWrapUpDateKey
+            onConsumeWrapUpRequest()
+        }
+    }
+
+    val wrapUpStatus = DailyWrapUpHelpers.getStatus(uiState.syncState.dailyWrapUps)
 
     val isFocusing = StudyCycles.isFocusShieldActive(uiState.syncState.activeSession)
     val resolvePendingCount = uiState.syncState.resolveQueue.count { it.status == "pending" }
@@ -284,6 +301,7 @@ fun PixelFocusApp(viewModel: MainViewModel = viewModel()) {
                             onFinishWithReview = viewModel::finishSessionWithReview,
                             onCancelSession = viewModel::cancelSession,
                             onOpenCreateMode = { showQuickCreateMode = true },
+                            onOpenDailyWrapUp = { wrapUpDateKey = wrapUpStatus.todayKey },
                             onSelectAmbientSound = viewModel::setAmbientSound,
                             onChangeAmbientVolume = viewModel::setAmbientVolume,
                             onImportCustomSound = viewModel::importCustomSound,
@@ -314,6 +332,7 @@ fun PixelFocusApp(viewModel: MainViewModel = viewModel()) {
                             onAddPackageToShield = viewModel::addBlockedPackage,
                             onUpdateSessionReview = viewModel::updateSessionReview,
                             onMarkExportTimestamp = viewModel::markExportTimestamp,
+                            onOpenDailyWrapUp = { dateKey -> wrapUpDateKey = dateKey },
                         )
                     }
                     composable("modes") {
@@ -336,6 +355,8 @@ fun PixelFocusApp(viewModel: MainViewModel = viewModel()) {
                             onSetWeekendGoalMin = viewModel::setWeekendGoalMin,
                             onSetDailyFatigueMinutes = viewModel::setDailyFatigueMinutes,
                             onSetCustomBreakIdeas = viewModel::setCustomBreakIdeas,
+                            onSetDailyWrapUpEnabled = viewModel::setDailyWrapUpEnabled,
+                            onSetDailyWrapUpTime = viewModel::setDailyWrapUpTime,
                             onSelectAmbientSound = viewModel::setAmbientSound,
                             onChangeAmbientVolume = viewModel::setAmbientVolume,
                             onImportCustomSound = viewModel::importCustomSound,
@@ -364,6 +385,18 @@ fun PixelFocusApp(viewModel: MainViewModel = viewModel()) {
                     viewModel.createMode(name, icon, kind, mins, proto, customCycle, workType, subkind, perProblem)
                     showQuickCreateMode = false
                 },
+            )
+        }
+
+        val activeWrapUpDate = wrapUpDateKey
+        if (activeWrapUpDate != null) {
+            DailyWrapUpDialog(
+                initialDateKey = activeWrapUpDate,
+                modes = uiState.syncState.modes,
+                sessions = uiState.syncState.sessions,
+                dailyWrapUps = uiState.syncState.dailyWrapUps,
+                onDismiss = { wrapUpDateKey = null },
+                onSave = viewModel::upsertDailyWrapUp,
             )
         }
     }

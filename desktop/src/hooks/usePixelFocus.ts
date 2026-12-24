@@ -5,6 +5,7 @@ import {
   createDefaultLocalConfig,
   createInitialSyncState,
   CustomCycleConfig,
+  DailyWrapUpUpsertPayload,
   DistractionAction,
   DistractionRule,
   FocusIconId,
@@ -508,6 +509,13 @@ export function usePixelFocus() {
     [dispatchMutation],
   );
 
+  const upsertDailyWrapUp = useCallback(
+    async (payload: DailyWrapUpUpsertPayload) => {
+      await dispatchMutation('dailyWrapUp:upsert', payload);
+    },
+    [dispatchMutation],
+  );
+
   const completeBreakPhase = useCallback(
     async (sessionId: string) => {
       await dispatchMutation('session:breakComplete', {
@@ -758,6 +766,7 @@ export function usePixelFocus() {
     attemptResolveQueueItem,
     deleteResolveQueueItem,
     markExportTimestamp,
+    upsertDailyWrapUp,
     completeBreakPhase,
     extendBreak,
     startNextRound,

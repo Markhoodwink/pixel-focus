@@ -50,7 +50,7 @@ fun AuditExportCard(
         )
         Spacer(Modifier.height(4.dp))
         Text(
-            text = "6 фактических таблиц Markdown (Δ к прошлому периоду, задачи, ошибки, очередь и журнал)" +
+            text = "7 фактических таблиц Markdown (Δ к прошлому периоду, задачи, ошибки, очередь, журнал и итоги дня)" +
                 if (lastAuditDateHint != null) " · прошлый: $lastAuditDateHint" else " · экспорта не было (7 дн.)",
             color = g.textMuted,
             fontFamily = GlassFontFamily,

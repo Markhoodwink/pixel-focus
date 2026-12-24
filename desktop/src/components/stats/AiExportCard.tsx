@@ -3,6 +3,7 @@ import {
   AuditExportPeriod,
   buildAuditMarkdownExport,
   buildNotebookExport,
+  DailyWrapUp,
   DistractionEvent,
   FocusMode,
   FocusSession,
@@ -19,6 +20,7 @@ interface AiExportCardProps {
   distractionEvents: DistractionEvent[];
   modes: FocusMode[];
   resolveQueue: ResolveQueueItem[];
+  dailyWrapUps?: Record<string, DailyWrapUp>;
   settings: HonestGoalSettings;
   lastAuditExportAt?: string | null;
   lastNotebookExportAt?: string | null;
@@ -59,6 +61,7 @@ export const AiExportCard: React.FC<AiExportCardProps> = ({
   distractionEvents,
   modes,
   resolveQueue,
+  dailyWrapUps,
   settings,
   lastAuditExportAt,
   lastNotebookExportAt,
@@ -93,6 +96,7 @@ export const AiExportCard: React.FC<AiExportCardProps> = ({
       distractionEvents,
       modes,
       resolveQueue,
+      dailyWrapUps,
       settings,
       period,
       lastAuditExportAt,
@@ -146,7 +150,7 @@ export const AiExportCard: React.FC<AiExportCardProps> = ({
             {feedback ? <PixelBadge tone="success">{feedback}</PixelBadge> : null}
           </div>
           <p className="mt-0.5 text-[13px] leading-relaxed" style={{ color: 'var(--pf-text-muted)' }}>
-            6 фактических таблиц Markdown (Δ к прошлому периоду, задачи, ошибки, очередь и журнал)
+            7 фактических таблиц Markdown (Δ к прошлому периоду, задачи, ошибки, очередь, журнал и итоги дня)
             {lastAuditDateLabel ? ` · прошлый экспорт: ${lastAuditDateLabel}` : ' · экспорта ещё не было (7 дн.)'}
           </p>
         </div>

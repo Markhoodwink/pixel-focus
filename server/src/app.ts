@@ -37,6 +37,10 @@ const SESSION_MUTATION_TYPES = new Set([
   'session:startNextRound',
 ]);
 
+export const REGISTERED_WRAPUP_MUTATION_TYPES = new Set([
+  'dailyWrapUp:upsert',
+]);
+
 function isValidMutation(item: unknown): item is SyncMutation {
   if (!item || typeof item !== 'object') {
     return false;

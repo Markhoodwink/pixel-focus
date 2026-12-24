@@ -11,6 +11,7 @@ import {
   CustomCycleConfig,
   DEFAULT_CUSTOM_CYCLE,
   formatProtocolShortLabel,
+  getDailyWrapUpStatus,
   getGoalMinutesForDate,
   getRecentSessions,
   getStudyProtocolPreset,
@@ -42,6 +43,7 @@ import { BreakRecoveryPanel } from '../components/recovery/BreakRecoveryPanel';
 import { SessionReviewForm } from '../components/review/SessionReviewForm';
 import { StudyProtocolPicker } from '../components/StudyProtocolPicker';
 import { WinterCardSnowRim } from '../components/winter/WinterAtmosphere';
+import { DailyWrapUpMorningCue } from '../components/wrapup/DailyWrapUpMorningCue';
 import { usePixelFocus } from '../hooks/usePixelFocus';
 import { formatClock, formatDurationRu } from '../utils/formatters';
 
@@ -50,6 +52,7 @@ interface FocusViewProps {
   soundPreview?: boolean;
   onToggleSoundPreview?: () => void;
   onOpenStats?: () => void;
+  onOpenDailyWrapUp?: (dateKey?: string) => void;
   winterDecorActive?: boolean;
 }
 
@@ -58,10 +61,11 @@ export const FocusView: React.FC<FocusViewProps> = ({
   soundPreview = false,
   onToggleSoundPreview,
   onOpenStats,
+  onOpenDailyWrapUp,
   winterDecorActive = false,
 }) => {
   const { snapshot, nowMs } = controller;
-  const { activeSession, modes, sessions, distractionEvents, customSounds, settings } = snapshot.state;
+  const { activeSession, modes, sessions, distractionEvents, customSounds, settings, dailyWrapUps } = snapshot.state;
 
   const [selectedModeId, setSelectedModeId] = useState<string>('');
   const [protocol, setProtocol] = useState<StudyProtocolId>('pomodoro_25_5');
@@ -284,8 +288,13 @@ export const FocusView: React.FC<FocusViewProps> = ({
                 live: isShieldRunning,
               };
 
+  const wrapUpStatus = getDailyWrapUpStatus(dailyWrapUps, new Date(nowMs));
+
   return (
     <div className="flex flex-col gap-4">
+      {!activeSession ? (
+        <DailyWrapUpMorningCue dailyWrapUps={dailyWrapUps} nowMs={nowMs} />
+      ) : null}
       <div className="grid grid-cols-1 items-start gap-4 min-[880px]:grid-cols-12">
         <PixelCard
           active={isShieldRunning}
@@ -317,17 +326,46 @@ export const FocusView: React.FC<FocusViewProps> = ({
               </div>
             )}
 
-            <span
-              className="inline-flex items-center gap-1.5 text-[12px] font-medium"
-              style={{ color: headerStatus.color }}
-            >
+            <div className="flex items-center gap-2">
+              {onOpenDailyWrapUp ? (
+                <button
+                  type="button"
+                  onClick={() => onOpenDailyWrapUp(wrapUpStatus.todayKey)}
+                  className="inline-flex h-7 items-center gap-1.5 rounded-[7px] border px-2.5 text-[12px] font-medium transition-colors hover:bg-[var(--pf-surface-raised)]"
+                  style={{
+                    borderColor: 'var(--pf-hairline)',
+                    color: wrapUpStatus.isSavedToday
+                      ? 'var(--pf-success)'
+                      : 'var(--pf-text-secondary)',
+                  }}
+                >
+                  {wrapUpStatus.isSavedToday ? (
+                    <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.75" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+                      <polyline points="20 6 9 17 4 12" />
+                    </svg>
+                  ) : wrapUpStatus.showPendingDot ? (
+                    <span
+                      className="inline-block h-1.5 w-1.5 rounded-full"
+                      style={{ backgroundColor: 'var(--pf-text-secondary)' }}
+                      aria-hidden="true"
+                    />
+                  ) : null}
+                  <span>{wrapUpStatus.isSavedToday ? 'Итоги записаны' : 'Итоги дня'}</span>
+                </button>
+              ) : null}
+
               <span
-                className={`inline-block h-1.5 w-1.5 rounded-full ${headerStatus.live ? 'animate-pulse' : ''}`}
-                style={{ backgroundColor: headerStatus.color }}
-                aria-hidden="true"
-              />
-              <span>{headerStatus.label}</span>
-            </span>
+                className="inline-flex items-center gap-1.5 text-[12px] font-medium"
+                style={{ color: headerStatus.color }}
+              >
+                <span
+                  className={`inline-block h-1.5 w-1.5 rounded-full ${headerStatus.live ? 'animate-pulse' : ''}`}
+                  style={{ backgroundColor: headerStatus.color }}
+                  aria-hidden="true"
+                />
+                <span>{headerStatus.label}</span>
+              </span>
+            </div>
           </div>
 
           <div className="flex flex-col gap-4 p-5">

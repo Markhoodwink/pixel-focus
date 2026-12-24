@@ -93,7 +93,7 @@ function createBaseSnapshot(): AppSnapshot {
 }
 
 function createBridge(initial: AppSnapshot, dispatchMutation = vi.fn().mockResolvedValue(initial)): PixelFocusBridge {
-  const upd: AppUpdateState = { status: 'dev', currentVersion: '1.6.0' };
+  const upd: AppUpdateState = { status: 'dev', currentVersion: '1.7.0' };
   return {
     getSnapshot: vi.fn().mockResolvedValue(initial),
     dispatchMutation,
@@ -118,6 +118,7 @@ function createBridge(initial: AppSnapshot, dispatchMutation = vi.fn().mockResol
     closeWindow: vi.fn().mockResolvedValue(undefined),
     getWindowMaximized: vi.fn().mockResolvedValue(false),
     onWindowMaximizedChanged: () => () => undefined,
+    onOpenDailyWrapUp: () => () => undefined,
   };
 }
 

@@ -12,3 +12,4 @@ export * from './mobileScreenTime.js';
 export * from './olympiad.js';
 export * from './honestAnalytics.js';
 export * from './auditExport.js';
+export * from './dailyWrapUp.js';

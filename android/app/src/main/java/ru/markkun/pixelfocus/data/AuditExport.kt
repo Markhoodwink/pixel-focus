@@ -126,6 +126,7 @@ object AuditExport {
         settings: SyncedSettings,
         period: AuditExportPeriod,
         lastAuditExportAt: String? = null,
+        dailyWrapUps: Map<String, DailyWrapUp> = emptyMap(),
         today: LocalDate = LocalDate.now(),
         zoneId: ZoneId = ZoneId.systemDefault(),
         nowIso: String = Instant.now().toString(),
@@ -133,6 +134,10 @@ object AuditExport {
         val win = resolveWindow(period, lastAuditExportAt, today, zoneId)
         val cur = HonestAnalytics.compute(sessions, distractionEvents, modes, settings, win.from, win.to, today, zoneId)
         val prev = HonestAnalytics.compute(sessions, distractionEvents, modes, settings, win.prevFrom, win.prevTo, today, zoneId)
+        val curOff = DailyWrapUpHelpers.computeOffTimerPeriodSummary(dailyWrapUps, win.from, win.to)
+        val prevOff = DailyWrapUpHelpers.computeOffTimerPeriodSummary(dailyWrapUps, win.prevFrom, win.prevTo)
+        val curCombinedMin = cur.totalMinutes + curOff.offTimerTotalMin
+        val prevCombinedMin = prev.totalMinutes + prevOff.offTimerTotalMin
         val modeById = modes.associateBy { it.id }
 
         val periodSessions = sessions.filter { s ->
@@ -161,6 +166,9 @@ object AuditExport {
             "| Заполненные заметки/ревью (не черновики) | ${cur.reviewQuality.nonDraftPercent?.let { "$it% (${cur.reviewQuality.nonDraftCount}/${cur.sessionsCount})" } ?: "—"} | ${prev.reviewQuality.nonDraftPercent?.let { "$it% (${prev.reviewQuality.nonDraftCount}/${prev.sessionsCount})" } ?: "—"} | ${deltaPct(cur.reviewQuality.nonDraftPercent, prev.reviewQuality.nonDraftPercent)} |",
             "| Сессии с оценкой качества | ${cur.reviewQuality.qualityRatedPercent?.let { "$it% (${cur.reviewQuality.qualityRatedCount}/${cur.sessionsCount})" } ?: "—"} | ${prev.reviewQuality.qualityRatedPercent?.let { "$it% (${prev.reviewQuality.qualityRatedCount}/${prev.sessionsCount})" } ?: "—"} | ${deltaPct(cur.reviewQuality.qualityRatedPercent, prev.reviewQuality.qualityRatedPercent)} |",
             "| Варианты/физика по критериям | ${cur.physics.criteriaCheckedPercent?.let { "$it% (${cur.physics.criteriaCheckedCount}/${cur.physics.variantOrPhysicsCount})" } ?: "—"} | ${prev.physics.criteriaCheckedPercent?.let { "$it% (${prev.physics.criteriaCheckedCount}/${prev.physics.variantOrPhysicsCount})" } ?: "—"} | ${deltaPct(cur.physics.criteriaCheckedPercent, prev.physics.criteriaCheckedPercent)} |",
+            "| Время вне таймера (по памяти) | ${formatHm(curOff.offTimerTotalMin * 60)} (акт ${curOff.offTimerActiveMin}м / разб ${curOff.offTimerReviewMin}м / пасс ${curOff.offTimerPassiveMin}м) | ${formatHm(prevOff.offTimerTotalMin * 60)} (${prevOff.offTimerTotalMin} мин) | ${deltaMin(curOff.offTimerTotalMin, prevOff.offTimerTotalMin)} |",
+            "| Фактический итог (таймер + вне таймера) | ${formatHm(curCombinedMin * 60)} ($curCombinedMin мин) | ${formatHm(prevCombinedMin * 60)} ($prevCombinedMin мин) | ${deltaMin(curCombinedMin, prevCombinedMin)} |",
+            "| % дней с заполненными итогами дня | ${curOff.filledDaysPercent?.let { "$it% (${curOff.filledDaysCount}/${curOff.totalDaysInRange})" } ?: "—"} | ${prevOff.filledDaysPercent?.let { "$it% (${prevOff.filledDaysCount}/${prevOff.totalDaysInRange})" } ?: "—"} | ${deltaPct(curOff.filledDaysPercent, prevOff.filledDaysPercent)} |",
             "",
             "## 2. Продуктивность по времени суток и типам перерывов",
             "| Время суток | Мин | Сессий (n) | Ср. чистая длина | Ср. качество (n) | Реальных отвл./ч |",
@@ -313,6 +321,35 @@ object AuditExport {
                 s.nextStep?.takeIf { it.isNotBlank() }?.let { parts.add("Дальше: ${escapeCell(it)}") }
                 val details = if (parts.isNotEmpty()) parts.joinToString(" · ") else "—"
                 lines.add("| $dateTime | ${escapeCell(mode?.name ?: s.modeName)} | $wt | $mins | ${escapeCell(proto)} | $qual | ${escapeCell(fat)} | ${escapeCell(brk)} | $status | $details |")
+            }
+        }
+
+        lines.add("")
+        lines.add("## 7. Итоги дня и подходы вне таймера")
+        val timerByDay = mutableMapOf<String, Int>()
+        for (s in periodSessions) {
+            val dKey = parseInstant(s.endedAt.ifBlank { s.startedAt })?.atZone(zoneId)?.toLocalDate()?.toString() ?: today.toString()
+            timerByDay[dKey] = (timerByDay[dKey] ?: 0) + maxOf(0, s.elapsedSec)
+        }
+        if (curOff.wrapUps.isEmpty()) {
+            lines.add("_Итоги дня за период не заполнены._")
+        } else {
+            lines.add("| Дата | По таймеру | Вне таймера (по памяти) | Итог | Энергия | Затыки | Главный факт дня | Первый шаг на завтра |")
+            lines.add("| --- | ---: | ---: | --- | --- | --- | --- | --- |")
+            for (w in curOff.wrapUps) {
+                val tSec = timerByDay[w.dateKey] ?: 0
+                val offMin = w.offTimerEntries.sumOf { it.durationMin }
+                val blockersText = w.blockers.joinToString(", ") { DailyWrapUpHelpers.formatBlockerLabel(it) }
+                lines.add("| ${w.dateKey} | ${formatHm(tSec)} | ${if (offMin > 0) "$offMin мин" else "0 мин"} | ${escapeCell(DailyWrapUpHelpers.formatOutcomeShortLabel(w.dayOutcome))} | ${escapeCell(DailyWrapUpHelpers.formatEnergyLabel(w.energyEvening))} | ${escapeCell(blockersText)} | ${escapeCell(w.mainResult.ifEmpty { "—" })} | ${escapeCell(w.nextDayFirstStep ?: "—")} |")
+            }
+        }
+        if (curOff.offTimerRows.isNotEmpty()) {
+            lines.add("")
+            lines.add("### Подходы вне таймера (по памяти)")
+            lines.add("| Дата | Режим | Тип | Мин (память) | Конкретный результат |")
+            lines.add("| --- | --- | --- | ---: | --- |")
+            for ((dateKey, entry) in curOff.offTimerRows) {
+                lines.add("| $dateKey | ${escapeCell(entry.modeName)} | ${formatWorkTypeShort(entry.workType)} | ${entry.durationMin} | ${escapeCell(entry.artifact)} |")
             }
         }
 

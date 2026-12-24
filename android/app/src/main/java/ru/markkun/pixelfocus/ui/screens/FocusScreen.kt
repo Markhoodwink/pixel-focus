@@ -46,6 +46,7 @@ import ru.markkun.pixelfocus.data.ActiveSession
 import ru.markkun.pixelfocus.data.CustomCycleConfig
 import ru.markkun.pixelfocus.data.CustomSoundTrack
 import ru.markkun.pixelfocus.data.DailyGoalProgress
+import ru.markkun.pixelfocus.data.DailyWrapUpHelpers
 import ru.markkun.pixelfocus.data.FocusMode
 import ru.markkun.pixelfocus.data.Formatters
 import ru.markkun.pixelfocus.data.SessionReviewInput
@@ -87,6 +88,7 @@ fun FocusScreen(
     onFinishWithReview: (SessionReviewInput) -> Unit,
     onCancelSession: () -> Unit,
     onOpenCreateMode: () -> Unit,
+    onOpenDailyWrapUp: () -> Unit = {},
     onSelectAmbientSound: (String) -> Unit,
     onChangeAmbientVolume: (Double) -> Unit,
     onImportCustomSound: (Uri, (Result<CustomSoundTrack>) -> Unit) -> Unit,
@@ -144,11 +146,61 @@ fun FocusScreen(
         }
     }
 
+    val wrapUpStatus = DailyWrapUpHelpers.getStatus(uiState.syncState.dailyWrapUps)
+    val morningCue = remember(uiState.syncState.dailyWrapUps) {
+        DailyWrapUpHelpers.getMorningFirstStepCue(uiState.syncState.dailyWrapUps)
+    }
+    val cuePrefs = remember(context) {
+        context.getSharedPreferences("pixel_focus_wrapup_prefs", Context.MODE_PRIVATE)
+    }
+    var dismissedCueDate by remember {
+        mutableStateOf(cuePrefs.getString("dismissed_morning_cue_date", null))
+    }
+
     LazyColumn(
         modifier = Modifier.fillMaxSize(),
         contentPadding = PaddingValues(horizontal = 16.dp, vertical = 12.dp),
         verticalArrangement = Arrangement.spacedBy(12.dp),
     ) {
+        if (active == null && morningCue != null && dismissedCueDate != morningCue.first) {
+            item(key = "morning_cue", contentType = "morning_cue") {
+                val cueShape = remember { RoundedCornerShape(10.dp) }
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .clip(cueShape)
+                        .background(g.surface, cueShape)
+                        .border(1.dp, g.hairline, cueShape)
+                        .padding(horizontal = 12.dp, vertical = 9.dp),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    Text(
+                        text = "Первый шаг на сегодня: ${morningCue.second}",
+                        color = g.textSecondary,
+                        fontFamily = GlassFontFamily,
+                        fontSize = 12.sp,
+                        maxLines = 2,
+                        overflow = TextOverflow.Ellipsis,
+                        modifier = Modifier.weight(1f).padding(end = 8.dp),
+                    )
+                    Text(
+                        text = "×",
+                        color = g.textMuted,
+                        fontFamily = GlassFontFamily,
+                        fontWeight = FontWeight.Medium,
+                        fontSize = 16.sp,
+                        modifier = Modifier
+                            .clickable {
+                                dismissedCueDate = morningCue.first
+                                cuePrefs.edit().putString("dismissed_morning_cue_date", morningCue.first).apply()
+                            }
+                            .padding(horizontal = 4.dp),
+                    )
+                }
+            }
+        }
+
         item(key = "hero_timer", contentType = "hero_timer") {
             GlassCard(active = isShieldActive) {
                 Row(
@@ -193,23 +245,56 @@ fun FocusScreen(
                         else -> "На паузе" to g.warning
                     }
                     Row(
-                        horizontalArrangement = Arrangement.spacedBy(6.dp),
+                        horizontalArrangement = Arrangement.spacedBy(8.dp),
                         verticalAlignment = Alignment.CenterVertically,
                     ) {
-                        Box(
+                        val wrapShape = remember { RoundedCornerShape(7.dp) }
+                        Row(
                             modifier = Modifier
-                                .size(6.dp)
-                                .clip(CircleShape)
-                                .background(statusDotColor),
-                        )
-                        Text(
-                            text = statusLabel,
-                            color = if (active == null) g.textMuted else statusDotColor,
-                            fontFamily = GlassFontFamily,
-                            fontWeight = FontWeight.Medium,
-                            fontSize = 12.sp,
-                            maxLines = 1,
-                        )
+                                .clip(wrapShape)
+                                .border(1.dp, g.hairline, wrapShape)
+                                .clickable(onClick = onOpenDailyWrapUp)
+                                .padding(horizontal = 8.dp, vertical = 4.dp),
+                            horizontalArrangement = Arrangement.spacedBy(5.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                        ) {
+                            if (wrapUpStatus.showPendingDot) {
+                                Box(
+                                    modifier = Modifier
+                                        .size(5.dp)
+                                        .clip(CircleShape)
+                                        .background(g.textSecondary),
+                                )
+                            }
+                            Text(
+                                text = if (wrapUpStatus.isSavedToday) "Итоги ✓" else "Итоги дня",
+                                color = if (wrapUpStatus.isSavedToday) g.success else g.textSecondary,
+                                fontFamily = GlassFontFamily,
+                                fontWeight = FontWeight.Medium,
+                                fontSize = 11.sp,
+                                maxLines = 1,
+                            )
+                        }
+
+                        Row(
+                            horizontalArrangement = Arrangement.spacedBy(6.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                        ) {
+                            Box(
+                                modifier = Modifier
+                                    .size(6.dp)
+                                    .clip(CircleShape)
+                                    .background(statusDotColor),
+                            )
+                            Text(
+                                text = statusLabel,
+                                color = if (active == null) g.textMuted else statusDotColor,
+                                fontFamily = GlassFontFamily,
+                                fontWeight = FontWeight.Medium,
+                                fontSize = 12.sp,
+                                maxLines = 1,
+                            )
+                        }
                     }
                 }
 

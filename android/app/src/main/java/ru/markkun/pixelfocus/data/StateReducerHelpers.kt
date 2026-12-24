@@ -53,6 +53,10 @@ object StateReducerHelpers {
                 ?: cur.messengerSnoozeLimitPerBlock,
             distractionRules = rules,
             customBreakIdeas = ideas,
+            dailyWrapUpEnabled = p["dailyWrapUpEnabled"]?.jsonPrimitive?.booleanOrNull
+                ?: cur.dailyWrapUpEnabled,
+            dailyWrapUpTime = p["dailyWrapUpTime"]?.jsonPrimitive?.contentOrNull
+                ?: cur.dailyWrapUpTime,
             updatedAt = p["updatedAt"]?.jsonPrimitive?.contentOrNull ?: timestamp,
         )
         val updated = normalizeSyncedSettings(merged, timestamp)

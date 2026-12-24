@@ -1,15 +1,19 @@
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import {
   computeActiveElapsedSec,
   computePhaseRemainingSec,
+  getDailyWrapUpStatus,
   isFocusShieldActive,
   resolveSessionPhase,
   ThemeId,
+  toLocalDateKey,
 } from '@pixel-focus/shared';
 import { GlassSidebarRail, MainTab } from '../components/GlassSidebarRail';
 import { CloseIcon } from '../components/Icons';
-import { PixelButton } from '../components/PixelUI';
+import { PixelButton, PixelModal } from '../components/PixelUI';
+import { SessionReviewForm } from '../components/review/SessionReviewForm';
 import { WindowTitleBar } from '../components/WindowTitleBar';
+import { DailyWrapUpModal } from '../components/wrapup/DailyWrapUpModal';
 import {
   WinterBottomDrift,
   WinterSnowfallOverlay,
@@ -17,6 +21,7 @@ import {
 import { isWinterDecorActive } from '../components/winter/winterDecor';
 import { useAmbientAudio } from '../hooks/useAmbientAudio';
 import { usePixelFocus } from '../hooks/usePixelFocus';
+import { formatDurationRu } from '../utils/formatters';
 import { FocusView } from './FocusView';
 import { ModesView } from './ModesView';
 import { ResolveQueueView } from './ResolveQueueView';
@@ -33,8 +38,22 @@ export const MainWindowView: React.FC<MainWindowViewProps> = ({ controller }) =>
   const [activeTab, setActiveTab] = useState<MainTab>('focus');
   const [soundPreview, setSoundPreview] = useState(false);
   const [dismissedUpdateVersion, setDismissedUpdateVersion] = useState<string | null>(null);
+  const [wrapUpDateKey, setWrapUpDateKey] = useState<string | null>(null);
+  const [draftEditSessionId, setDraftEditSessionId] = useState<string | null>(null);
   const { snapshot, updateState, nowMs } = controller;
-  const { activeSession, settings } = snapshot.state;
+  const { activeSession, settings, dailyWrapUps, modes, sessions } = snapshot.state;
+
+  useEffect(() => {
+    const bridge = window.pixelFocus;
+    if (!bridge || typeof bridge.onOpenDailyWrapUp !== 'function') {
+      return;
+    }
+    return bridge.onOpenDailyWrapUp((requestedDateKey) => {
+      setWrapUpDateKey(requestedDateKey || toLocalDateKey(new Date()));
+    });
+  }, []);
+
+  const wrapUpStatus = getDailyWrapUpStatus(dailyWrapUps, new Date(nowMs));
 
   const phase = resolveSessionPhase(activeSession);
   const liveSeconds = activeSession
@@ -98,6 +117,9 @@ export const MainWindowView: React.FC<MainWindowViewProps> = ({ controller }) =>
           isFocusing={isShieldFocusing}
           isSoundActive={settings.ambientSound !== 'off'}
           resolvePendingCount={resolvePendingCount}
+          wrapUpSavedToday={wrapUpStatus.isSavedToday}
+          wrapUpShowPendingDot={wrapUpStatus.showPendingDot}
+          onOpenDailyWrapUp={() => setWrapUpDateKey(wrapUpStatus.todayKey)}
           onToggleSound={() => {
             const nextSound = settings.ambientSound === 'off' ? 'fireplace' : 'off';
             if (nextSound === 'off') setSoundPreview(false);
@@ -157,17 +179,78 @@ export const MainWindowView: React.FC<MainWindowViewProps> = ({ controller }) =>
                   soundPreview={soundPreview}
                   onToggleSoundPreview={() => setSoundPreview((prev) => !prev)}
                   onOpenStats={() => setActiveTab('stats')}
+                  onOpenDailyWrapUp={(dateKey) => setWrapUpDateKey(dateKey ?? wrapUpStatus.todayKey)}
                   winterDecorActive={winterActive}
                 />
               ) : null}
               {activeTab === 'resolve' ? <ResolveQueueView controller={controller} /> : null}
-              {activeTab === 'stats' ? <StatsView controller={controller} /> : null}
+              {activeTab === 'stats' ? (
+                <StatsView
+                  controller={controller}
+                  onOpenDailyWrapUp={(dateKey) => setWrapUpDateKey(dateKey)}
+                />
+              ) : null}
               {activeTab === 'modes' ? <ModesView controller={controller} /> : null}
               {activeTab === 'settings' ? <SettingsView controller={controller} /> : null}
             </main>
           </div>
         </div>
       </div>
+
+      <DailyWrapUpModal
+        open={wrapUpDateKey !== null}
+        initialDateKey={wrapUpDateKey ?? wrapUpStatus.todayKey}
+        modes={modes}
+        sessions={sessions}
+        dailyWrapUps={dailyWrapUps}
+        onClose={() => setWrapUpDateKey(null)}
+        onSave={controller.upsertDailyWrapUp}
+        onEditDraftSession={(sessionId) => setDraftEditSessionId(sessionId)}
+      />
+
+      {(() => {
+        const editingSession = draftEditSessionId
+          ? sessions.find((s) => s.id === draftEditSessionId) ?? null
+          : null;
+        const editingMode = editingSession
+          ? modes.find((m) => m.id === editingSession.modeId) ?? { name: editingSession.modeName }
+          : null;
+        return (
+          <PixelModal
+            open={Boolean(editingSession)}
+            size="lg"
+            title={editingSession?.isDraft ? 'Заполнить черновик сессии' : 'Редактировать итог сессии'}
+            onClose={() => setDraftEditSessionId(null)}
+          >
+            {editingSession ? (
+              <SessionReviewForm
+                mode={editingMode}
+                initial={editingSession}
+                modeLabel={`${editingSession.modeName} · ${formatDurationRu(editingSession.elapsedSec)}`}
+                secondaryLabel={editingSession.isDraft ? 'Оставить черновиком' : 'Отмена'}
+                onSave={async (review) => {
+                  await controller.updateSessionReview({
+                    sessionId: editingSession.id,
+                    ...review,
+                    isDraft: false,
+                  });
+                  setDraftEditSessionId(null);
+                }}
+                onSaveDraft={async (partial) => {
+                  if (editingSession.isDraft) {
+                    await controller.updateSessionReview({
+                      sessionId: editingSession.id,
+                      ...partial,
+                      isDraft: true,
+                    });
+                  }
+                  setDraftEditSessionId(null);
+                }}
+              />
+            ) : null}
+          </PixelModal>
+        );
+      })()}
     </div>
   );
 };

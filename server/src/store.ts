@@ -4,6 +4,7 @@ import {
   applyMutations,
   createInitialSyncState,
   normalizeCustomSounds,
+  normalizeDailyWrapUps,
   normalizeMobileScreenTime,
   normalizeResolveQueue,
   normalizeSyncedSettings,
@@ -32,9 +33,10 @@ export class JsonFileStore {
       const fallback = createInitialSyncState();
 
       const mobileScreenTime = normalizeMobileScreenTime(parsed.mobileScreenTime);
+      const parsedModes = Array.isArray(parsed.modes) ? parsed.modes : [];
       return {
         activeSession: parsed.activeSession ?? null,
-        modes: Array.isArray(parsed.modes) ? parsed.modes : [],
+        modes: parsedModes,
         sessions: Array.isArray(parsed.sessions) ? parsed.sessions : [],
         distractionEvents: Array.isArray(parsed.distractionEvents)
           ? parsed.distractionEvents
@@ -43,6 +45,7 @@ export class JsonFileStore {
         settings: normalizeSyncedSettings(parsed.settings, fallback.settings.updatedAt),
         ...(mobileScreenTime ? { mobileScreenTime } : {}),
         resolveQueue: normalizeResolveQueue(parsed.resolveQueue),
+        dailyWrapUps: normalizeDailyWrapUps(parsed.dailyWrapUps, parsedModes),
         lastAuditExportAt:
           typeof parsed.lastAuditExportAt === 'string' ? parsed.lastAuditExportAt : null,
         lastNotebookExportAt:

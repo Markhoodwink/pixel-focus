@@ -33,6 +33,7 @@ export const IPC_CHANNELS = {
   WINDOW_CLOSE: 'window:close',
   WINDOW_GET_MAXIMIZED: 'window:getMaximized',
   WINDOW_MAXIMIZED_CHANGED: 'window:maximizedChanged',
+  UI_OPEN_DAILY_WRAPUP: 'ui:openDailyWrapUp',
 } as const;
 
 export type AppUpdateStatus =
@@ -139,4 +140,5 @@ export interface PixelFocusBridge {
   closeWindow: () => Promise<void>;
   getWindowMaximized: () => Promise<boolean>;
   onWindowMaximizedChanged: (listener: (maximized: boolean) => void) => () => void;
+  onOpenDailyWrapUp: (listener: (dateKey?: string) => void) => () => void;
 }

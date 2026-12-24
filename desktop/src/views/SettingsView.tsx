@@ -22,6 +22,7 @@ import {
 } from '../components/PixelUI';
 import { AntiDistractionSettingsCard } from '../components/settings/AntiDistractionSettingsCard';
 import { DailyGoalsSettingsCard } from '../components/settings/DailyGoalsSettingsCard';
+import { DailyWrapUpSettingsCard } from '../components/settings/DailyWrapUpSettingsCard';
 import { usePixelFocus } from '../hooks/usePixelFocus';
 
 interface SettingsViewProps {
@@ -554,6 +555,17 @@ export const SettingsView: React.FC<SettingsViewProps> = ({ controller }) => {
           </div>
         </div>
       </PixelCard>
+
+      <DailyWrapUpSettingsCard
+        dailyWrapUpEnabled={settings.dailyWrapUpEnabled}
+        dailyWrapUpTime={settings.dailyWrapUpTime}
+        onUpdateEnabled={(enabled) =>
+          void controller.updateSettings({ dailyWrapUpEnabled: enabled })
+        }
+        onUpdateTime={(dailyWrapUpTime) =>
+          void controller.updateSettings({ dailyWrapUpTime })
+        }
+      />
 
       <AntiDistractionSettingsCard
         settings={settings}

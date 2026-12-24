@@ -58,6 +58,7 @@ import ru.markkun.pixelfocus.ui.components.AchievementFilterBar
 import ru.markkun.pixelfocus.ui.components.AchievementPairRow
 import ru.markkun.pixelfocus.ui.components.AchievementStatusFilter
 import ru.markkun.pixelfocus.ui.components.AuditExportCard
+import ru.markkun.pixelfocus.ui.components.DailyWrapUpCard
 import ru.markkun.pixelfocus.ui.components.FocusIcon
 import ru.markkun.pixelfocus.ui.components.GlassCard
 import ru.markkun.pixelfocus.ui.components.HonestMetricsSection
@@ -76,6 +77,7 @@ fun StatsScreen(
     onAddPackageToShield: (String) -> Unit = {},
     onUpdateSessionReview: (String, SessionReviewInput) -> Unit = { _, _ -> },
     onMarkExportTimestamp: (String) -> Unit = {},
+    onOpenDailyWrapUp: (String) -> Unit = {},
 ) {
     val g = LocalGlassColors.current
     val context = LocalContext.current
@@ -172,6 +174,7 @@ fun StatsScreen(
                         settings = settings,
                         period = exportPeriod,
                         lastAuditExportAt = uiState.syncState.lastAuditExportAt,
+                        dailyWrapUps = uiState.syncState.dailyWrapUps,
                     )
                     val clipboard = context.getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager
                     clipboard.setPrimaryClip(ClipData.newPlainText("PixelFocus ИИ-аудит", md))
@@ -188,6 +191,7 @@ fun StatsScreen(
                         settings = settings,
                         period = exportPeriod,
                         lastAuditExportAt = uiState.syncState.lastAuditExportAt,
+                        dailyWrapUps = uiState.syncState.dailyWrapUps,
                     )
                     shareExportFile(
                         context = context,
@@ -210,6 +214,14 @@ fun StatsScreen(
 
         item(key = "honest_metrics", contentType = "honest_metrics") {
             HonestMetricsSection(honest = uiState.honestAnalytics)
+        }
+
+        item(key = "daily_wrap_up", contentType = "daily_wrap_up") {
+            DailyWrapUpCard(
+                sessions = uiState.syncState.sessions,
+                dailyWrapUps = uiState.syncState.dailyWrapUps,
+                onOpenDate = onOpenDailyWrapUp,
+            )
         }
 
         item(key = "kpi_1", contentType = "kpi_pair") {

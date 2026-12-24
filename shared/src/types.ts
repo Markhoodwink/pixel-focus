@@ -1,3 +1,4 @@
+import type { DailyWrapUp, DailyWrapUpUpsertPayload } from './dailyWrapUp.js';
 import type {
   BreakContext,
   CheckFormat,
@@ -10,7 +11,7 @@ import type {
   WorkType,
 } from './olympiad.js';
 
-export const APP_VERSION = '1.6.0';
+export const APP_VERSION = '1.7.0';
 
 export type ThemeId = 'new-year' | 'tropical-forest' | 'midnight-aurora';
 export type ColorScheme = 'light' | 'dark';
@@ -191,6 +192,8 @@ export interface SyncedSettings {
   messengerSnoozeLimitPerBlock?: number;
   distractionRules: DistractionRule[];
   customBreakIdeas: string[];
+  dailyWrapUpEnabled?: boolean;
+  dailyWrapUpTime?: string;
   updatedAt: string;
 }
 
@@ -237,6 +240,7 @@ export interface PublicSyncState {
   settings: SyncedSettings;
   mobileScreenTime?: MobileScreenTimeSnapshot | null;
   resolveQueue?: ResolveQueueItem[];
+  dailyWrapUps?: Record<string, DailyWrapUp>;
   lastAuditExportAt?: string | null;
   lastNotebookExportAt?: string | null;
   updatedAt: string;
@@ -529,6 +533,13 @@ export type SyncMutation =
         kind: 'audit' | 'notebook';
         exportedAt: string;
       };
+    }
+  | {
+      id: string;
+      timestamp: string;
+      clientId: string;
+      type: 'dailyWrapUp:upsert';
+      payload: DailyWrapUpUpsertPayload;
     };
 
 export type WsClientMessage =

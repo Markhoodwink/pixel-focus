@@ -9,7 +9,7 @@ import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonObject
 
-const val APP_VERSION = "1.6.0"
+const val APP_VERSION = "1.7.0"
 const val DEFAULT_SERVER_URL = "https://focus.mark-kun.ru"
 const val DEFAULT_DAILY_GOAL_MINUTES = 120
 const val DEFAULT_WEEKDAY_GOAL_MINUTES = 120
@@ -186,6 +186,8 @@ data class SyncedSettings(
     val messengerSnoozeLimitPerBlock: Int = DEFAULT_MESSENGER_SNOOZE_LIMIT,
     val distractionRules: List<DistractionRule> = defaultDistractionRules(),
     val customBreakIdeas: List<String> = emptyList(),
+    val dailyWrapUpEnabled: Boolean = DEFAULT_DAILY_WRAPUP_ENABLED,
+    val dailyWrapUpTime: String = DEFAULT_DAILY_WRAPUP_TIME,
     val updatedAt: String = Instant.now().toString(),
 )
 
@@ -343,6 +345,8 @@ fun normalizeSyncedSettings(raw: SyncedSettings?, fallbackUpdatedAt: String = In
         messengerSnoozeLimitPerBlock = normalizeMessengerSnoozeLimit(raw.messengerSnoozeLimitPerBlock),
         distractionRules = raw.distractionRules.ifEmpty { defaultDistractionRules() },
         customBreakIdeas = normalizeCustomBreakIdeas(raw.customBreakIdeas),
+        dailyWrapUpEnabled = raw.dailyWrapUpEnabled,
+        dailyWrapUpTime = DailyWrapUpHelpers.normalizeTime(raw.dailyWrapUpTime),
         updatedAt = raw.updatedAt.ifBlank { fallbackUpdatedAt },
     )
 }
@@ -358,6 +362,7 @@ data class PublicSyncState(
     val settings: SyncedSettings = SyncedSettings(),
     val mobileScreenTime: MobileScreenTimeSnapshot? = null,
     val resolveQueue: List<ResolveQueueItem> = emptyList(),
+    val dailyWrapUps: Map<String, DailyWrapUp> = emptyMap(),
     val lastAuditExportAt: String? = null,
     val lastNotebookExportAt: String? = null,
     val updatedAt: String = Instant.now().toString(),
@@ -374,6 +379,7 @@ data class SyncState(
     val settings: SyncedSettings = SyncedSettings(),
     val mobileScreenTime: MobileScreenTimeSnapshot? = null,
     val resolveQueue: List<ResolveQueueItem> = emptyList(),
+    val dailyWrapUps: Map<String, DailyWrapUp> = emptyMap(),
     val lastAuditExportAt: String? = null,
     val lastNotebookExportAt: String? = null,
     val updatedAt: String = Instant.now().toString(),
@@ -389,6 +395,7 @@ fun SyncState.toPublicSyncState(): PublicSyncState = PublicSyncState(
     settings = normalizeSyncedSettings(settings, updatedAt),
     mobileScreenTime = normalizeMobileScreenTime(mobileScreenTime),
     resolveQueue = resolveQueue,
+    dailyWrapUps = DailyWrapUpHelpers.normalizeDailyWrapUps(dailyWrapUps, modes),
     lastAuditExportAt = lastAuditExportAt,
     lastNotebookExportAt = lastNotebookExportAt,
     updatedAt = updatedAt,
@@ -403,6 +410,7 @@ fun PublicSyncState.toSyncState(appliedMutationIds: List<String> = emptyList()):
     settings = normalizeSyncedSettings(settings, updatedAt),
     mobileScreenTime = normalizeMobileScreenTime(mobileScreenTime),
     resolveQueue = resolveQueue,
+    dailyWrapUps = DailyWrapUpHelpers.normalizeDailyWrapUps(dailyWrapUps, modes),
     lastAuditExportAt = lastAuditExportAt,
     lastNotebookExportAt = lastNotebookExportAt,
     updatedAt = updatedAt,
@@ -509,9 +517,12 @@ fun createInitialSyncState(nowIso: String = Instant.now().toString()): SyncState
         minimizeOnReturn = true,
         distractionRules = defaultDistractionRules(),
         customBreakIdeas = emptyList(),
+        dailyWrapUpEnabled = DEFAULT_DAILY_WRAPUP_ENABLED,
+        dailyWrapUpTime = DEFAULT_DAILY_WRAPUP_TIME,
         updatedAt = nowIso,
     ),
     resolveQueue = emptyList(),
+    dailyWrapUps = emptyMap(),
     updatedAt = nowIso,
     appliedMutationIds = emptyList(),
 )

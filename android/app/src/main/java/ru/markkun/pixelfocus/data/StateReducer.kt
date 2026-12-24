@@ -837,6 +837,9 @@ object StateReducer {
             "export:markTimestamp" ->
                 StateReducerHelpers.applyExportMarkTimestamp(state, p, mutation.timestamp, nextUpdatedAt, nextIds)
 
+            "dailyWrapUp:upsert" ->
+                DailyWrapUpReducer.applyUpsert(state, p, mutation.timestamp, nextUpdatedAt, nextIds)
+
             "sound:add" -> {
                 val soundEl = p["sound"] ?: return state.copy(updatedAt = nextUpdatedAt, appliedMutationIds = nextIds) to true
                 val candidate = runCatching { AppJson.decodeFromJsonElement<CustomSoundTrack>(soundEl) }.getOrNull()

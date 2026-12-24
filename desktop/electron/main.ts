@@ -10,7 +10,9 @@ import {
   isFocusShieldActive,
   LocalDesktopConfig,
   resolveSessionPhase,
+  shouldFireDailyWrapUpReminder,
   SyncMutation,
+  toLocalDateKey,
 } from '@pixel-focus/shared';
 import { DistractionController } from './distractionController.js';
 import {
@@ -37,9 +39,11 @@ let distractionController: DistractionController;
 let updater: AppUpdaterController | null = null;
 let tray: Tray | null = null;
 let tickInterval: NodeJS.Timeout | null = null;
+let dailyWrapUpInterval: NodeJS.Timeout | null = null;
 
 let lastTrayKey: string | null = null;
 let lastTrayMenuKey = '';
+let lastDailyWrapUpNotifiedDateKey: string | null = null;
 let pendingShowMainWindow = false;
 
 export function shouldStartHidden(argv: readonly string[]): boolean {
@@ -100,6 +104,10 @@ function prepareForQuitAndInstall(): void {
   if (tickInterval) {
     clearInterval(tickInterval);
     tickInterval = null;
+  }
+  if (dailyWrapUpInterval) {
+    clearInterval(dailyWrapUpInterval);
+    dailyWrapUpInterval = null;
   }
   watcher?.stop();
   syncClient?.stop();
@@ -163,6 +171,12 @@ function rebuildTrayMenu(): void {
       label: 'Открыть полное окно',
       click: () => {
         windowManager.showMainWindow();
+      },
+    },
+    {
+      label: 'Итоги дня',
+      click: () => {
+        openDailyWrapUpInMainWindow();
       },
     },
     { type: 'separator' },
@@ -246,6 +260,7 @@ function syncRuntimeEffects(): void {
   syncTickInterval();
   updateTrayPresentation();
   rebuildTrayMenu();
+  checkDailyWrapUpReminder();
   if (soundStore && state.customSounds.length > 0) {
     void soundStore.syncSoundsWithServer(state.customSounds, cfg.serverUrl, cfg.syncToken);
   }
@@ -255,6 +270,55 @@ function dispatchLocalAndSync(mutation: SyncMutation): void {
   store.enqueueAndApplyMutation(mutation);
   broadcastSnapshot();
   void syncClient.syncNow();
+}
+
+function openDailyWrapUpInMainWindow(dateKey?: string): void {
+  const win = windowManager.showMainWindow();
+  const payload = dateKey ?? toLocalDateKey(new Date());
+  const send = () => {
+    if (!win.isDestroyed()) {
+      win.webContents.send(IPC_CHANNELS.UI_OPEN_DAILY_WRAPUP, payload);
+    }
+  };
+  if (win.webContents.isLoading()) {
+    win.webContents.once('did-finish-load', send);
+  } else {
+    send();
+  }
+}
+
+function checkDailyWrapUpReminder(): void {
+  if (!store || !windowManager) return;
+  const state = store.getState();
+  const now = new Date();
+  if (
+    !shouldFireDailyWrapUpReminder({
+      settings: state.settings,
+      dailyWrapUps: state.dailyWrapUps,
+      activeSession: state.activeSession,
+      now,
+      lastNotifiedDateKey: lastDailyWrapUpNotifiedDateKey,
+    })
+  ) {
+    return;
+  }
+  const todayKey = toLocalDateKey(now);
+  lastDailyWrapUpNotifiedDateKey = todayKey;
+  try {
+    if (Notification.isSupported()) {
+      const notification = new Notification({
+        title: 'PixelFocus — Итоги дня',
+        body: 'Подведи итоги дня за 30 секунд (и зафиксируй подходы вне таймера, если были).',
+        silent: false,
+      });
+      notification.on('click', () => {
+        openDailyWrapUpInMainWindow(todayKey);
+      });
+      notification.show();
+    }
+  } catch {
+    // ignore notification failures on restricted desktops
+  }
 }
 
 function showPhaseNotification(title: string, body: string): void {
@@ -595,6 +659,11 @@ if (!gotSingleInstanceLock) {
 
     registerIpc();
     syncRuntimeEffects();
+    if (!dailyWrapUpInterval) {
+      dailyWrapUpInterval = setInterval(() => {
+        checkDailyWrapUpReminder();
+      }, 30_000);
+    }
     syncClient.start();
     updater.start();
 
@@ -611,6 +680,10 @@ if (!gotSingleInstanceLock) {
     if (tickInterval) {
       clearInterval(tickInterval);
       tickInterval = null;
+    }
+    if (dailyWrapUpInterval) {
+      clearInterval(dailyWrapUpInterval);
+      dailyWrapUpInterval = null;
     }
     watcher?.stop();
     syncClient?.stop();

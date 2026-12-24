@@ -1,3 +1,4 @@
+import { applyDailyWrapUpUpsert } from './dailyWrapUp.js';
 import {
   extractCustomSoundId,
   isRealDistractionEvent,
@@ -843,6 +844,15 @@ export function applyMutation(
 
     case 'export:markTimestamp':
       return applyExportMarkTimestamp(
+        state,
+        mutation.payload,
+        mutation.timestamp,
+        nextUpdatedAt,
+        nextIds,
+      );
+
+    case 'dailyWrapUp:upsert':
+      return applyDailyWrapUpUpsert(
         state,
         mutation.payload,
         mutation.timestamp,

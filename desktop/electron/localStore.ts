@@ -8,6 +8,7 @@ import {
   createInitialSyncState,
   LocalDesktopConfig,
   normalizeCustomSounds,
+  normalizeDailyWrapUps,
   normalizeMobileScreenTime,
   normalizeResolveQueue,
   normalizeSyncedSettings,
@@ -55,6 +56,7 @@ const VALID_MUTATION_TYPES = new Set<string>([
   'sound:delete',
   'screenTime:sync',
   'export:markTimestamp',
+  'dailyWrapUp:upsert',
 ]);
 
 export class LocalDesktopStore {
@@ -105,6 +107,10 @@ export class LocalDesktopStore {
               ),
               ...(parsedScreenTime ? { mobileScreenTime: parsedScreenTime } : {}),
               resolveQueue: normalizeResolveQueue(parsedState.resolveQueue),
+              dailyWrapUps: normalizeDailyWrapUps(
+                parsedState.dailyWrapUps,
+                Array.isArray(parsedState.modes) ? parsedState.modes : [],
+              ),
               lastAuditExportAt:
                 typeof parsedState.lastAuditExportAt === 'string'
                   ? parsedState.lastAuditExportAt
@@ -214,6 +220,10 @@ export class LocalDesktopStore {
       settings: remoteSettings,
       ...(remoteScreenTime ? { mobileScreenTime: remoteScreenTime } : {}),
       resolveQueue: normalizeResolveQueue(remoteState.resolveQueue),
+      dailyWrapUps: normalizeDailyWrapUps(
+        remoteState.dailyWrapUps,
+        Array.isArray(remoteState.modes) ? remoteState.modes : [],
+      ),
       lastAuditExportAt:
         typeof remoteState.lastAuditExportAt === 'string'
           ? remoteState.lastAuditExportAt

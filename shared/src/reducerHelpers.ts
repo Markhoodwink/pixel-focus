@@ -1,3 +1,4 @@
+import { normalizeDailyWrapUps } from './dailyWrapUp.js';
 import {
   normalizeCustomSounds,
   normalizeFocusQuality,
@@ -37,6 +38,7 @@ export function toPublicSyncState(state: SyncState): PublicSyncState {
     settings: normalizeSyncedSettings(state.settings, state.updatedAt),
     ...(mobileScreenTime ? { mobileScreenTime } : {}),
     resolveQueue: normalizeResolveQueue(state.resolveQueue),
+    dailyWrapUps: normalizeDailyWrapUps(state.dailyWrapUps, state.modes),
     lastAuditExportAt: state.lastAuditExportAt ?? null,
     lastNotebookExportAt: state.lastNotebookExportAt ?? null,
     updatedAt: state.updatedAt,

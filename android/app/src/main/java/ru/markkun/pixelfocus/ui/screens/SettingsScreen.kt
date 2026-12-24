@@ -64,6 +64,7 @@ import ru.markkun.pixelfocus.ui.MainUiState
 import ru.markkun.pixelfocus.ui.components.AboutAppCard
 import ru.markkun.pixelfocus.ui.components.AmbientSoundBar
 import ru.markkun.pixelfocus.ui.components.DailyGoalsSettingsCard
+import ru.markkun.pixelfocus.ui.components.DailyWrapUpSettingsCard
 import ru.markkun.pixelfocus.ui.components.FocusIcon
 import ru.markkun.pixelfocus.ui.components.GlassButton
 import ru.markkun.pixelfocus.ui.components.GlassButtonVariant
@@ -87,6 +88,8 @@ fun SettingsScreen(
     onSetWeekendGoalMin: (Int) -> Unit = {},
     onSetDailyFatigueMinutes: (Int) -> Unit,
     onSetCustomBreakIdeas: (List<String>) -> Unit,
+    onSetDailyWrapUpEnabled: (Boolean) -> Unit = {},
+    onSetDailyWrapUpTime: (String) -> Unit = {},
     onSelectAmbientSound: (String) -> Unit,
     onChangeAmbientVolume: (Double) -> Unit,
     onImportCustomSound: (Uri, (Result<CustomSoundTrack>) -> Unit) -> Unit,
@@ -378,6 +381,15 @@ fun SettingsScreen(
                 customBreakIdeas = settings.customBreakIdeas,
                 onSetDailyFatigueMinutes = onSetDailyFatigueMinutes,
                 onSetCustomBreakIdeas = onSetCustomBreakIdeas,
+            )
+        }
+
+        item(key = "daily_wrapup_settings", contentType = "daily_wrapup_settings") {
+            DailyWrapUpSettingsCard(
+                enabled = settings.dailyWrapUpEnabled,
+                timeHHmm = settings.dailyWrapUpTime,
+                onSetEnabled = onSetDailyWrapUpEnabled,
+                onSetTime = onSetDailyWrapUpTime,
             )
         }
 

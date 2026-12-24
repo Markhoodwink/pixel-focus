@@ -117,6 +117,9 @@ describe('auditExport', () => {
     expect(md).toContain('## 4. Варианты и задачи за период');
     expect(md).toContain('## 5. Срез ошибок и очередь перерешивания');
     expect(md).toContain('## 6. Сырой журнал сессий');
+    expect(md).toContain('## 7. Итоги дня и подходы вне таймера');
+    expect(md).toContain('Время вне таймера (по памяти)');
+    expect(md).toContain('% дней с заполненными итогами дня');
     expect(md).toContain('Исключено событий фоновой музыки (false_positive_music): 1.');
     expect(md).toContain('Физтех 2025 закл · В2');
     expect(md).toContain('Знак / перенос');
@@ -126,6 +129,65 @@ describe('auditExport', () => {
     expect(md).not.toContain('Отличный темп');
     expect(md).not.toContain('так держать');
     expect(md).not.toContain('Лучше всего работает');
+  });
+
+  it('includes structured Daily Wrap-Up table and separate off-timer memory entries', () => {
+    const now = new Date(2026, 11, 24, 22, 0, 0);
+    const sessions: FocusSession[] = [
+      {
+        id: 'st-1',
+        modeId: 'm-var',
+        modeName: 'физика — вариант',
+        modeIcon: 'target',
+        timerKind: 'timer',
+        targetDurationSec: 3600,
+        elapsedSec: 3600,
+        status: 'completed',
+        startedAt: new Date(2026, 11, 24, 16, 0).toISOString(),
+        endedAt: new Date(2026, 11, 24, 17, 0).toISOString(),
+        resistedDistractions: 0,
+        snoozedDistractions: 0,
+        hadBrokenDistraction: false,
+        workType: 'active',
+      },
+    ];
+    const md = buildAuditMarkdownExport({
+      sessions,
+      distractionEvents: [],
+      modes: MODES,
+      settings: { weekdayGoalMin: 120, weekendGoalMin: 240 },
+      period: 'today',
+      now,
+      dailyWrapUps: {
+        '2026-12-24': {
+          dateKey: '2026-12-24',
+          createdAt: '2026-12-24T21:35:00.000Z',
+          updatedAt: '2026-12-24T21:35:00.000Z',
+          dayOutcome: 'partial',
+          energyEvening: 2,
+          blockers: ['phone', 'fatigue'],
+          offTimerEntries: [
+            {
+              id: 'off-1',
+              modeId: 'm-var',
+              modeName: 'физика — вариант',
+              workType: 'review',
+              durationMin: 30,
+              artifact: 'разобрал 2 задачи ЗФТШ',
+            },
+          ],
+          mainResult: 'Закрыл первую половину варианта',
+          nextDayFirstStep: 'Добить №3 и №4',
+        },
+      },
+    });
+    expect(md).toContain('| Время вне таймера (по памяти) | 30 мин (акт 0м / разб 30м / пасс 0м) |');
+    expect(md).toContain('| Фактический итог (таймер + вне таймера) | 1 ч 30 мин (90 мин) |');
+    expect(md).toContain('| % дней с заполненными итогами дня | 100% (1/1) |');
+    expect(md).toContain('## 7. Итоги дня и подходы вне таймера');
+    expect(md).toContain('| 2026-12-24 | 1 ч | 30 мин | Частично | 2 · Норм | Телефон, Недосып / усталость | Закрыл первую половину варианта | Добить №3 и №4 |');
+    expect(md).toContain('### Подходы вне таймера (по памяти)');
+    expect(md).toContain('| 2026-12-24 | физика — вариант | разб | 30 | разобрал 2 задачи ЗФТШ |');
   });
 
   it('builds incremental Notebook export containing ONLY items after lastNotebookExportAt', () => {

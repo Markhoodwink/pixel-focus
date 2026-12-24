@@ -28,6 +28,7 @@ import ru.markkun.pixelfocus.data.AppUpdateChecker
 import ru.markkun.pixelfocus.data.CustomCycleConfig
 import ru.markkun.pixelfocus.data.CustomSoundTrack
 import ru.markkun.pixelfocus.data.DailyGoalProgress
+import ru.markkun.pixelfocus.data.DailyWrapUpInput
 import ru.markkun.pixelfocus.data.FocusMode
 import ru.markkun.pixelfocus.data.FocusStatsSummary
 import ru.markkun.pixelfocus.data.HonestAnalytics
@@ -300,6 +301,14 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
         repository.updateSettings(musicWhitelistPatterns = patterns)
 
     fun markExportTimestamp(kind: String) = repository.markExportTimestamp(kind)
+
+    fun upsertDailyWrapUp(input: DailyWrapUpInput) = repository.upsertDailyWrapUp(input)
+
+    fun setDailyWrapUpEnabled(enabled: Boolean) =
+        repository.updateSettings(dailyWrapUpEnabled = enabled)
+
+    fun setDailyWrapUpTime(timeHHmm: String) =
+        repository.updateSettings(dailyWrapUpTime = timeHHmm)
 
     fun setDailyFatigueMinutes(minutes: Int) = repository.updateSettings(dailyFatigueMinutes = minutes)
 

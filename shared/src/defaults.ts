@@ -1,4 +1,10 @@
 import {
+  DEFAULT_DAILY_WRAPUP_ENABLED,
+  DEFAULT_DAILY_WRAPUP_TIME,
+  normalizeDailyWrapUpEnabled,
+  normalizeDailyWrapUpTime,
+} from './dailyWrapUp.js';
+import {
   AmbientSoundId,
   BuiltInAmbientSoundId,
   ColorScheme,
@@ -377,6 +383,8 @@ export function createDefaultSettings(nowIso = new Date().toISOString()): Synced
     messengerSnoozeLimitPerBlock: DEFAULT_MESSENGER_SNOOZE_LIMIT,
     distractionRules: DEFAULT_DISTRACTION_RULES.map((rule) => ({ ...rule })),
     customBreakIdeas: [],
+    dailyWrapUpEnabled: DEFAULT_DAILY_WRAPUP_ENABLED,
+    dailyWrapUpTime: DEFAULT_DAILY_WRAPUP_TIME,
     updatedAt: nowIso,
   };
 }
@@ -423,6 +431,8 @@ export function normalizeSyncedSettings(
       ? raw.distractionRules.map((rule) => ({ ...rule }))
       : defaults.distractionRules,
     customBreakIdeas: normalizeCustomBreakIdeas(raw.customBreakIdeas),
+    dailyWrapUpEnabled: normalizeDailyWrapUpEnabled(raw.dailyWrapUpEnabled),
+    dailyWrapUpTime: normalizeDailyWrapUpTime(raw.dailyWrapUpTime),
     updatedAt:
       typeof raw.updatedAt === 'string' && raw.updatedAt.length > 0
         ? raw.updatedAt
@@ -439,6 +449,7 @@ export function createInitialSyncState(nowIso = new Date().toISOString()): SyncS
     customSounds: [],
     settings: createDefaultSettings(nowIso),
     resolveQueue: [],
+    dailyWrapUps: {},
     lastAuditExportAt: null,
     lastNotebookExportAt: null,
     updatedAt: nowIso,

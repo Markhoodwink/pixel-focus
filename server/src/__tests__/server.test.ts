@@ -81,7 +81,7 @@ describe('PixelFocus sync server integration', () => {
       connectedClients: number;
     };
     expect(health.ok).toBe(true);
-    expect(APP_VERSION).toBe('1.6.0');
+    expect(APP_VERSION).toBe('1.7.0');
     expect(health.version).toBe(APP_VERSION);
 
     // 2. Protected state endpoint rejects missing or wrong token
@@ -736,5 +736,89 @@ describe('PixelFocus sync server integration', () => {
     expect(afterDelRes.status).toBe(404);
 
     ws.close();
+  });
+
+  it('persists dailyWrapUp:upsert across reload and broadcasts via state:patch', async () => {
+    const tmpDir = fs.mkdtempSync(path.join(os.tmpdir(), 'pf-wrapup-'));
+    cleanupDirs.push(tmpDir);
+    const storeFile = path.join(tmpDir, 'store.json');
+
+    const server = createSyncServer({
+      port: 0,
+      host: '127.0.0.1',
+      syncToken: 'wrapup-secret',
+      nodeEnv: 'production',
+      dataFile: storeFile,
+    });
+    handles.push(server);
+
+    const bound = await server.listen();
+    const baseUrl = `http://127.0.0.1:${bound.port}`;
+
+    const ws = new WebSocket(`ws://127.0.0.1:${bound.port}/ws`);
+    await new Promise<void>((resolve) => ws.once('open', () => resolve()));
+    const authOk = waitForMessage(ws, (m) => m.type === 'auth:ok');
+    ws.send(JSON.stringify({ type: 'auth', token: 'wrapup-secret' }));
+    await authOk;
+
+    const patchPromise = waitForMessage(ws, (m) => m.type === 'state:patch');
+    const res = await fetch(`${baseUrl}/api/sync/events`, {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+        Authorization: 'Bearer wrapup-secret',
+      },
+      body: JSON.stringify({
+        mutations: [
+          {
+            id: 'wrap-m1',
+            timestamp: '2026-12-24T21:35:00.000Z',
+            clientId: 'pc-1',
+            type: 'dailyWrapUp:upsert',
+            payload: {
+              dateKey: '2026-12-24',
+              dayOutcome: 'done',
+              energyEvening: 2,
+              blockers: ['none'],
+              offTimerEntries: [
+                {
+                  id: 'off-1',
+                  modeId: 'm1',
+                  modeName: 'физика — задачи',
+                  workType: 'active',
+                  durationMin: 25,
+                  artifact: '3 задачи на кинематику',
+                },
+              ],
+              mainResult: 'Закрыл все задачи дня',
+              nextDayFirstStep: 'Начать с №2',
+            },
+          },
+        ],
+      }),
+    });
+    expect(res.status).toBe(200);
+    const json = (await res.json()) as {
+      appliedIds: string[];
+      state: { dailyWrapUps: Record<string, { mainResult: string; offTimerEntries: Array<{ durationMin: number }> }> };
+    };
+    expect(json.appliedIds).toEqual(['wrap-m1']);
+    expect(json.state.dailyWrapUps['2026-12-24'].mainResult).toBe('Закрыл все задачи дня');
+    expect(json.state.dailyWrapUps['2026-12-24'].offTimerEntries[0].durationMin).toBe(25);
+
+    const patch = await patchPromise;
+    expect(patch.type).toBe('state:patch');
+    ws.close();
+
+    // Verify reload from disk keeps dailyWrapUps intact
+    const server2 = createSyncServer({
+      port: 0,
+      host: '127.0.0.1',
+      syncToken: 'wrapup-secret',
+      nodeEnv: 'production',
+      dataFile: storeFile,
+    });
+    handles.push(server2);
+    expect(server2.store.getState().dailyWrapUps?.['2026-12-24']?.nextDayFirstStep).toBe('Начать с №2');
   });
 });

@@ -1,4 +1,11 @@
 import {
+  computeOffTimerPeriodSummary,
+  formatDailyWrapUpBlockerLabel,
+  formatDailyWrapUpEnergyLabel,
+  formatDailyWrapUpOutcomeShortLabel,
+  type DailyWrapUp,
+} from './dailyWrapUp.js';
+import {
   computeHonestAnalytics,
   HonestGoalSettings,
   MIN_HONEST_SAMPLE_SIZE,
@@ -27,6 +34,7 @@ export interface AuditExportInput {
   distractionEvents: DistractionEvent[];
   modes: FocusMode[];
   resolveQueue?: ResolveQueueItem[];
+  dailyWrapUps?: Record<string, DailyWrapUp>;
   settings: HonestGoalSettings;
   period: AuditExportPeriod;
   lastAuditExportAt?: string | null;
@@ -185,6 +193,18 @@ export function buildAuditMarkdownExport(input: AuditExportInput): string {
     toDateKey: win.prevToKey,
     now,
   });
+  const curOff = computeOffTimerPeriodSummary({
+    dailyWrapUps: input.dailyWrapUps,
+    fromDateKey: win.fromKey,
+    toDateKey: win.toKey,
+  });
+  const prevOff = computeOffTimerPeriodSummary({
+    dailyWrapUps: input.dailyWrapUps,
+    fromDateKey: win.prevFromKey,
+    toDateKey: win.prevToKey,
+  });
+  const curCombinedMin = cur.totalMinutes + curOff.offTimerTotalMin;
+  const prevCombinedMin = prev.totalMinutes + prevOff.offTimerTotalMin;
 
   const modeById = new Map(input.modes.map((m) => [m.id, m]));
   const periodSessions = input.sessions
@@ -217,6 +237,9 @@ export function buildAuditMarkdownExport(input: AuditExportInput): string {
     `| Заполненные заметки/ревью (не черновики) | ${cur.reviewQuality.nonDraftPercent !== null ? `${cur.reviewQuality.nonDraftPercent}% (${cur.reviewQuality.nonDraftCount}/${cur.sessionsCount})` : '—'} | ${prev.reviewQuality.nonDraftPercent !== null ? `${prev.reviewQuality.nonDraftPercent}% (${prev.reviewQuality.nonDraftCount}/${prev.sessionsCount})` : '—'} | ${formatDeltaPct(cur.reviewQuality.nonDraftPercent, prev.reviewQuality.nonDraftPercent)} |`,
     `| Сессии с оценкой качества | ${cur.reviewQuality.qualityRatedPercent !== null ? `${cur.reviewQuality.qualityRatedPercent}% (${cur.reviewQuality.qualityRatedCount}/${cur.sessionsCount})` : '—'} | ${prev.reviewQuality.qualityRatedPercent !== null ? `${prev.reviewQuality.qualityRatedPercent}% (${prev.reviewQuality.qualityRatedCount}/${prev.sessionsCount})` : '—'} | ${formatDeltaPct(cur.reviewQuality.qualityRatedPercent, prev.reviewQuality.qualityRatedPercent)} |`,
     `| Варианты/физика по критериям | ${cur.physics.criteriaCheckedPercent !== null ? `${cur.physics.criteriaCheckedPercent}% (${cur.physics.criteriaCheckedCount}/${cur.physics.variantOrPhysicsCount})` : '—'} | ${prev.physics.criteriaCheckedPercent !== null ? `${prev.physics.criteriaCheckedPercent}% (${prev.physics.criteriaCheckedCount}/${prev.physics.variantOrPhysicsCount})` : '—'} | ${formatDeltaPct(cur.physics.criteriaCheckedPercent, prev.physics.criteriaCheckedPercent)} |`,
+    `| Время вне таймера (по памяти) | ${formatHm(curOff.offTimerTotalMin * 60)} (акт ${curOff.offTimerActiveMin}м / разб ${curOff.offTimerReviewMin}м / пасс ${curOff.offTimerPassiveMin}м) | ${formatHm(prevOff.offTimerTotalMin * 60)} (${prevOff.offTimerTotalMin} мин) | ${formatDeltaMin(curOff.offTimerTotalMin, prevOff.offTimerTotalMin)} |`,
+    `| Фактический итог (таймер + вне таймера) | ${formatHm(curCombinedMin * 60)} (${curCombinedMin} мин) | ${formatHm(prevCombinedMin * 60)} (${prevCombinedMin} мин) | ${formatDeltaMin(curCombinedMin, prevCombinedMin)} |`,
+    `| % дней с заполненными итогами дня | ${curOff.filledDaysPercent !== null ? `${curOff.filledDaysPercent}% (${curOff.filledDaysCount}/${curOff.totalDaysInRange})` : '—'} | ${prevOff.filledDaysPercent !== null ? `${prevOff.filledDaysPercent}% (${prevOff.filledDaysCount}/${prevOff.totalDaysInRange})` : '—'} | ${formatDeltaPct(curOff.filledDaysPercent, prevOff.filledDaysPercent)} |`,
     '',
     '## 2. Продуктивность по времени суток и типам перерывов',
     '| Время суток | Мин | Сессий (n) | Ср. чистая длина | Ср. качество (n) | Реальных отвл./ч |',
@@ -393,6 +416,42 @@ export function buildAuditMarkdownExport(input: AuditExportInput): string {
       const details = detailParts.length > 0 ? detailParts.join(' · ') : '—';
       lines.push(
         `| ${dateTime} | ${escapeCell(mode?.name ?? s.modeName)} | ${wt} | ${mins} | ${escapeCell(proto)} | ${qual} | ${escapeCell(fat)} | ${escapeCell(brk)} | ${status} | ${details} |`,
+      );
+    }
+  }
+
+  lines.push('', '## 7. Итоги дня и подходы вне таймера');
+  const timerByDay = new Map<string, number>();
+  for (const s of periodSessions) {
+    const d = parseIso(s.endedAt || s.startedAt) ?? now;
+    const key = toLocalDateKey(d);
+    timerByDay.set(key, (timerByDay.get(key) ?? 0) + Math.max(0, Math.floor(s.elapsedSec)));
+  }
+
+  if (curOff.wrapUps.length === 0) {
+    lines.push('_Итоги дня за период не заполнены._');
+  } else {
+    lines.push(
+      '| Дата | По таймеру | Вне таймера (по памяти) | Итог | Энергия | Затыки | Главный факт дня | Первый шаг на завтра |',
+    );
+    lines.push('| --- | ---: | ---: | --- | --- | --- | --- | --- |');
+    for (const w of curOff.wrapUps) {
+      const tSec = timerByDay.get(w.dateKey) ?? 0;
+      const offMin = w.offTimerEntries.reduce((sum, e) => sum + e.durationMin, 0);
+      const blockersText = w.blockers.map((b) => formatDailyWrapUpBlockerLabel(b)).join(', ');
+      lines.push(
+        `| ${w.dateKey} | ${formatHm(tSec)} | ${offMin > 0 ? `${offMin} мин` : '0 мин'} | ${escapeCell(formatDailyWrapUpOutcomeShortLabel(w.dayOutcome))} | ${escapeCell(formatDailyWrapUpEnergyLabel(w.energyEvening))} | ${escapeCell(blockersText)} | ${escapeCell(w.mainResult || '—')} | ${escapeCell(w.nextDayFirstStep || '—')} |`,
+      );
+    }
+  }
+
+  if (curOff.offTimerRows.length > 0) {
+    lines.push('', '### Подходы вне таймера (по памяти)');
+    lines.push('| Дата | Режим | Тип | Мин (память) | Конкретный результат |');
+    lines.push('| --- | --- | --- | ---: | --- |');
+    for (const row of curOff.offTimerRows) {
+      lines.push(
+        `| ${row.dateKey} | ${escapeCell(row.entry.modeName)} | ${formatWorkTypeShort(row.entry.workType)} | ${row.entry.durationMin} | ${escapeCell(row.entry.artifact)} |`,
       );
     }
   }

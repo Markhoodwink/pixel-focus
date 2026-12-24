@@ -13,6 +13,9 @@ interface GlassSidebarRailProps {
   isSoundActive?: boolean;
   onToggleSound?: () => void;
   resolvePendingCount?: number;
+  wrapUpSavedToday?: boolean;
+  wrapUpShowPendingDot?: boolean;
+  onOpenDailyWrapUp?: () => void;
 }
 
 const RAIL_TABS: ReadonlyArray<{
@@ -81,6 +84,9 @@ export const GlassSidebarRail: React.FC<GlassSidebarRailProps> = ({
   isSoundActive = false,
   onToggleSound,
   resolvePendingCount = 0,
+  wrapUpSavedToday = false,
+  wrapUpShowPendingDot = false,
+  onOpenDailyWrapUp,
 }) => {
   const isDark = colorScheme === 'dark';
 
@@ -161,6 +167,39 @@ export const GlassSidebarRail: React.FC<GlassSidebarRailProps> = ({
         className="flex shrink-0 flex-row items-center gap-1 min-[760px]:flex-col min-[760px]:items-stretch min-[760px]:gap-1 min-[760px]:border-t min-[760px]:pt-3"
         style={{ borderColor: 'var(--pf-hairline)' }}
       >
+        {onOpenDailyWrapUp ? (
+          <button
+            type="button"
+            onClick={onOpenDailyWrapUp}
+            aria-label={wrapUpSavedToday ? 'Итоги записаны' : 'Итоги дня'}
+            title={wrapUpSavedToday ? 'Итоги записаны (открыть)' : 'Подвести итоги дня'}
+            className="flex h-9 w-9 items-center justify-center gap-2.5 rounded-[8px] px-2.5 text-[13px] font-medium transition-[background-color,color] duration-150 hover:bg-[var(--pf-surface-raised)] min-[760px]:w-full min-[760px]:justify-start"
+            style={{ color: wrapUpSavedToday ? 'var(--pf-success)' : 'var(--pf-text-secondary)' }}
+          >
+            <span className="flex w-4 shrink-0 items-center justify-center">
+              {wrapUpSavedToday ? (
+                <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+                  <polyline points="20 6 9 17 4 12" />
+                </svg>
+              ) : (
+                <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+                  <path d="M12 3a6 6 0 0 0 9 9 9 9 0 1 1-9-9Z" />
+                </svg>
+              )}
+            </span>
+            <span className="hidden truncate min-[760px]:inline">
+              {wrapUpSavedToday ? 'Итоги записаны' : 'Итоги дня'}
+            </span>
+            {wrapUpShowPendingDot ? (
+              <span
+                className="ml-auto hidden h-1.5 w-1.5 shrink-0 rounded-full min-[760px]:inline-block"
+                style={{ backgroundColor: 'var(--pf-text-secondary)' }}
+                aria-hidden="true"
+              />
+            ) : null}
+          </button>
+        ) : null}
+
         {onToggleSound ? (
           <button
             type="button"

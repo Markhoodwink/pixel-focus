@@ -13,6 +13,7 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
+import ru.markkun.pixelfocus.service.DailyWrapUpScheduler
 import ru.markkun.pixelfocus.service.FocusServiceCoordinator
 
 class PixelFocusRepository(private val appContext: Context) {
@@ -39,15 +40,26 @@ class PixelFocusRepository(private val appContext: Context) {
         onStatusChanged = { info -> _syncStatus.value = info },
     )
 
+    private var lastWrapUpScheduleKey: String = ""
+
     init {
         syncClient.start()
         syncMonitorService(_state.value)
+        syncWrapUpAlarm(_state.value.settings)
+    }
+
+    private fun syncWrapUpAlarm(settings: SyncedSettings) {
+        val key = "${settings.dailyWrapUpEnabled}|${settings.dailyWrapUpTime}"
+        if (key == lastWrapUpScheduleKey) return
+        lastWrapUpScheduleKey = key
+        DailyWrapUpScheduler.scheduleNext(appContext, settings)
     }
 
     private fun publishState(next: PublicSyncState) {
         _state.value = next
         _pendingCount.value = store.getPendingCount()
         syncMonitorService(next)
+        syncWrapUpAlarm(next.settings)
         if (next.customSounds.isNotEmpty()) {
             val cfg = _localConfig.value
             scope.launch {
@@ -680,6 +692,18 @@ class PixelFocusRepository(private val appContext: Context) {
         )
     }
 
+    fun upsertDailyWrapUp(input: DailyWrapUpInput) {
+        val now = Instant.now().toString()
+        dispatchMutation(
+            DailyWrapUpMutationFactory.upsert(
+                id = UUID.randomUUID().toString(),
+                timestamp = now,
+                clientId = _localConfig.value.clientId,
+                input = input,
+            ),
+        )
+    }
+
     fun updateSettings(
         themeId: String? = null,
         colorScheme: String? = null,
@@ -696,6 +720,8 @@ class PixelFocusRepository(private val appContext: Context) {
         musicWhitelistPatterns: List<String>? = null,
         messengerSnoozeLimitPerBlock: Int? = null,
         customBreakIdeas: List<String>? = null,
+        dailyWrapUpEnabled: Boolean? = null,
+        dailyWrapUpTime: String? = null,
     ) {
         val now = Instant.now().toString()
         dispatchMutation(
@@ -719,6 +745,8 @@ class PixelFocusRepository(private val appContext: Context) {
                 musicWhitelistPatterns = musicWhitelistPatterns,
                 messengerSnoozeLimitPerBlock = messengerSnoozeLimitPerBlock,
                 customBreakIdeas = customBreakIdeas,
+                dailyWrapUpEnabled = dailyWrapUpEnabled,
+                dailyWrapUpTime = dailyWrapUpTime,
             ),
         )
     }

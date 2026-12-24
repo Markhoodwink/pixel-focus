@@ -471,6 +471,8 @@ object SyncMutationFactory {
         messengerSnoozeLimitPerBlock: Int? = null,
         distractionRules: List<DistractionRule>? = null,
         customBreakIdeas: List<String>? = null,
+        dailyWrapUpEnabled: Boolean? = null,
+        dailyWrapUpTime: String? = null,
     ): SyncMutation = SyncMutation(
         id = id,
         timestamp = timestamp,
@@ -504,6 +506,12 @@ object SyncMutationFactory {
             }
             if (customBreakIdeas != null) {
                 put("customBreakIdeas", AppJson.encodeToJsonElement(normalizeCustomBreakIdeas(customBreakIdeas)))
+            }
+            if (dailyWrapUpEnabled != null) {
+                put("dailyWrapUpEnabled", dailyWrapUpEnabled)
+            }
+            if (dailyWrapUpTime != null) {
+                put("dailyWrapUpTime", DailyWrapUpHelpers.normalizeTime(dailyWrapUpTime))
             }
         },
     )

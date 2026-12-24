@@ -16,6 +16,7 @@ import { HonestMetricsCard } from '../components/stats/HonestMetricsCard';
 import { MobileScreenTimeCard } from '../components/stats/MobileScreenTimeCard';
 import { SessionExplorerCard } from '../components/stats/SessionExplorerCard';
 import { SessionJournalCard } from '../components/stats/SessionJournalCard';
+import { DailyWrapUpCard } from '../components/wrapup/DailyWrapUpCard';
 import { usePixelFocus } from '../hooks/usePixelFocus';
 import {
   formatDateRu,
@@ -25,9 +26,10 @@ import {
 
 interface StatsViewProps {
   controller: ReturnType<typeof usePixelFocus>;
+  onOpenDailyWrapUp?: (dateKey: string) => void;
 }
 
-export const StatsView: React.FC<StatsViewProps> = ({ controller }) => {
+export const StatsView: React.FC<StatsViewProps> = ({ controller, onOpenDailyWrapUp }) => {
   const {
     sessions,
     distractionEvents,
@@ -35,6 +37,7 @@ export const StatsView: React.FC<StatsViewProps> = ({ controller }) => {
     settings,
     mobileScreenTime,
     resolveQueue,
+    dailyWrapUps,
     lastAuditExportAt,
     lastNotebookExportAt,
   } = controller.snapshot.state;
@@ -405,11 +408,18 @@ export const StatsView: React.FC<StatsViewProps> = ({ controller }) => {
         settings={settings}
       />
 
+      <DailyWrapUpCard
+        sessions={sessions}
+        dailyWrapUps={dailyWrapUps}
+        onOpenDate={(dateKey) => onOpenDailyWrapUp?.(dateKey)}
+      />
+
       <AiExportCard
         sessions={sessions}
         distractionEvents={distractionEvents}
         modes={modes}
         resolveQueue={resolveQueue ?? []}
+        dailyWrapUps={dailyWrapUps}
         settings={settings}
         lastAuditExportAt={lastAuditExportAt}
         lastNotebookExportAt={lastNotebookExportAt}

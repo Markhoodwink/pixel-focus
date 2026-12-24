@@ -68,6 +68,13 @@ const bridge: PixelFocusBridge = {
     ipcRenderer.on(IPC_CHANNELS.WINDOW_MAXIMIZED_CHANGED, handler);
     return () => ipcRenderer.removeListener(IPC_CHANNELS.WINDOW_MAXIMIZED_CHANGED, handler);
   },
+  onOpenDailyWrapUp: (listener: (dateKey?: string) => void) => {
+    const handler = (_event: Electron.IpcRendererEvent, dateKey?: string) => {
+      listener(dateKey);
+    };
+    ipcRenderer.on(IPC_CHANNELS.UI_OPEN_DAILY_WRAPUP, handler);
+    return () => ipcRenderer.removeListener(IPC_CHANNELS.UI_OPEN_DAILY_WRAPUP, handler);
+  },
 };
 
 contextBridge.exposeInMainWorld('pixelFocus', bridge);
